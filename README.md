@@ -21,3 +21,9 @@ BATELECTRIC is a browser-based electrical design and simulation workspace.
 - Service-worker offline caching is same-origin and requires HTTPS (GitHub Pages provides HTTPS). The first visit must be online so the app shell can be cached.
 - Existing browser localStorage projects remain tied to their original site origin. Export project JSON before changing from a local-file copy or another domain to GitHub Pages, then import it in the deployed app.
 - The browser app is still a web app, not a native App Store binary.
+
+
+## v1.6 Responsive update
+- Improved iPhone safe-area handling and standalone display sizing.
+- Reworked mobile header, view switch, workspace, toolbar, and bottom controls for iPhone 14 Pro Max and smaller screens.
+- Preserved the existing circuit editor, simulation, PWA assets, and project features.

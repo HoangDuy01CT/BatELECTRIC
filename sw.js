@@ -1,4 +1,4 @@
-const CACHE_NAME = 'batelectric-pwa-v1.5.0';
+const CACHE_NAME = 'batelectric-pwa-v1.6.0';
 const APP_SHELL = [
   './', './index.html', './manifest.webmanifest',
   './apple-touch-icon.png', './batelectric-logo.png', './icon-192.png', './icon-512.png', './favicon-32.png'
