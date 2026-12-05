@@ -1,29 +1,28 @@
-# BATELECTRIC v1.5 – PWA package
+# BATELECTRIC — Electrical Design & Simulation
 
-BATELECTRIC is a browser-based electrical design and simulation workspace.
+Nền tảng web thiết kế, đấu nối và mô phỏng mạch điện (Vite + React + TypeScript).
 
-## What's included
-- Existing v1.4 hybrid 2D / schematic workspace and wire tools.
-- PWA manifest and service worker for installable, offline-capable app shell.
-- The exact supplied BATELECTRIC logo is used in the website header and as the iPhone Home Screen icon.
-- Apple web-app metadata, dark status bar and safe-area support.
+- Hai không gian làm việc: **Sơ đồ 2D** và **Sơ đồ nguyên lý**, dùng chung một dữ liệu mạch.
+- Thư viện **123 thiết bị** trong 12 nhóm (có nhóm Tải điện) (có tìm kiếm), đấu dây giữa các chân, 17 mạch mẫu thực hành.
+- Mô phỏng mức logic: contactor, rơ-le, timer, biến áp, nguồn DC, rơ-le mất pha, rơ-le nhiệt, biến tần (tần số + chiều quay), PLC (chương trình văn bản, TON/TOF), khí nén (van, xi lanh), cảm biến PNP/NPN, công tắc áp suất, volt kế.
+- Lưu dự án trong trình duyệt, xuất/nhập JSON, xuất PNG/PDF.
 
-## Deploy to GitHub Pages
-1. Upload all files in this folder to the same published directory (keep the filenames and folder structure).
-2. Enable GitHub Pages for the repository/branch as usual.
-3. Open the deployed HTTPS URL in Safari on iPhone.
-4. Tap Share → Add to Home Screen → Add.
-5. Launch BATELECTRIC from the new Home Screen icon. It opens in standalone app mode.
+> Mô phỏng **không** tính dòng điện, công suất hay quá độ; những thiết bị chưa mô phỏng chỉ vẽ và nối dây.
 
-## Notes
-- iPhone installation is done through Safari's Share → Add to Home Screen; a website cannot silently install itself.
-- The custom icon uses `apple-touch-icon.png`. The manifest icons are used by browsers/platforms that support PWA installation.
-- Service-worker offline caching is same-origin and requires HTTPS (GitHub Pages provides HTTPS). The first visit must be online so the app shell can be cached.
-- Existing browser localStorage projects remain tied to their original site origin. Export project JSON before changing from a local-file copy or another domain to GitHub Pages, then import it in the deployed app.
-- The browser app is still a web app, not a native App Store binary.
+Chi tiết: [`docs/DANH_SACH_CHUC_NANG.md`](docs/DANH_SACH_CHUC_NANG.md) (đã làm / chưa làm) và [`docs/HUONG_DAN_CAP_NHAT.md`](docs/HUONG_DAN_CAP_NHAT.md).
 
+Cài vào màn hình chính iPhone: mở trang bằng Safari → Chia sẻ → *Thêm vào MH chính*. Hoạt động ngoại tuyến sau lần mở đầu tiên.
 
-## v1.6 Responsive update
-- Improved iPhone safe-area handling and standalone display sizing.
-- Reworked mobile header, view switch, workspace, toolbar, and bottom controls for iPhone 14 Pro Max and smaller screens.
-- Preserved the existing circuit editor, simulation, PWA assets, and project features.
+## Chạy thử
+```bash
+npm install
+npm run dev      # http://localhost:5173
+npm test         # test đơn vị
+npm run build    # bản chạy thật trong dist/
+```
+
+## Đưa lên GitHub Pages
+Đẩy lên nhánh `main`, vào *Settings → Pages → Source: GitHub Actions*. Workflow `.github/workflows/pages.yml` sẽ test, build và đăng tự động.
+
+## Cấu trúc
+`src/model` dữ liệu mạch trung tâm · `src/devices` định nghĩa thiết bị · `src/renderers` vẽ 2D / nguyên lý · `src/wiring` dây · `src/simulation` bộ máy mô phỏng, PLC, mạch mẫu · `src/storage` lưu/nhập dự án · `src/export` PNG/PDF.

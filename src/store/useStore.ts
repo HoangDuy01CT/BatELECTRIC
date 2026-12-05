@@ -1,0 +1,553 @@
+import { create } from 'zustand';
+import { getDef } from '../devices';
+import {
+  addConnection,
+  addDevice as addDeviceToProject,
+  changeDeviceType,
+  removeConnection,
+  type ConnectResult,
+  createProject,
+  duplicateDevice,
+  movePlacement,
+  removeDevice,
+  rotateDevice,
+  setParam as setParamOnProject,
+  setTag as setTagOnProject,
+  type TagResult,
+} from '../model/circuit';
+import { fitBounds, screenToWorld, zoomAt } from '../model/camera';
+import { deviceBounds, sizeOf, unionBounds } from '../model/geometry';
+import { createSim, evaluate, isMomentary, needsTick, setInput, settle, step } from '../simulation/engine';
+import { forgetLast, listProjects, saveProject } from '../storage/projects';
+import { TEMPLATES } from '../simulation/templates';
+import type { SimResult, SimState } from '../simulation/types';
+import type { Camera, CircuitProject, PinRef, Point, Size, ViewMode } from '../model/types';
+
+export interface WiringState {
+  from: PinRef;
+  /** Vị trí con trỏ trên không gian làm việc của trang đang kéo dây. */
+  cursor: Point;
+  /** Chân đang rê chuột tới (nếu có). */
+  hover: PinRef | null;
+  /** Chế độ đi dây thủ công: dây không tự tìm đường mà đi qua các điểm người dùng bấm. */
+  manual: boolean;
+  /** Các điểm gấp khúc đã bấm (toạ độ không gian làm việc, đã bám lưới). */
+  points: Point[];
+  /** Trang đang đi dây (điểm gấp khúc chỉ lưu cho trang này). */
+  view: ViewMode;
+}
+
+const HISTORY_LIMIT = 100;
+const DEFAULT_CAMERA: Camera = { x: 40, y: 40, zoom: 1 };
+
+export interface AppState {
+  /** MỘT bộ dữ liệu mạch điện duy nhất; hai trang chỉ là hai cách thể hiện. */
+  project: CircuitProject;
+  view: ViewMode;
+  /** Thiết bị đang chọn: dùng chung cho cả hai trang nên trang nào cũng làm nổi bật đúng thiết bị. */
+  selectedId: string | null;
+  /** Dây đang chọn (loại trừ với thiết bị đang chọn). */
+  selectedWireId: string | null;
+  /** Dây đang được kéo từ một chân. */
+  wiring: WiringState | null;
+  /** Kiểu đi dây: tự động (tránh thiết bị) hoặc thủ công (bấm từng điểm gấp khúc). */
+  wireMode: 'auto' | 'manual';
+  /** Màu cho dây mới; null = tự động theo tên chân. */
+  wireColor: string | null;
+  setWireMode: (m: 'auto' | 'manual') => void;
+  setWireColor: (c: string | null) => void;
+  addWaypoint: (p: Point) => void;
+  /** Đổi màu một dây đã nối (null = trở về màu tự động). */
+  setConnectionColor: (id: string, color: string | null, end?: 'both' | 'A' | 'B') => void;
+  /** Đặt tiết diện (mm²) và chiều dài (m) của dây; null = xoá khai báo. */
+  setConnectionCable: (id: string, cable: { section?: number | null; length?: number | null }) => void;
+  /** Dời một điểm gấp khúc của dây thủ công. */
+  moveWaypoint: (id: string, index: number, p: Point) => void;
+  /** Xoá đường thủ công của dây trên trang hiện tại: dây tự động đi lại. */
+  clearWireRoute: (id: string) => void;
+  /** Vị trí nhìn riêng của từng trang, giữ nguyên khi chuyển trang. */
+  cameras: Record<ViewMode, Camera>;
+  canvasSize: Size;
+  past: CircuitProject[];
+  future: CircuitProject[];
+  /** Trạng thái mô phỏng; null = đang ở chế độ chỉnh sửa. */
+  sim: SimState | null;
+  simResult: SimResult | null;
+  /** Đang tạm dừng: thời gian, bộ định thời và thao tác đều đứng yên. */
+  simPaused: boolean;
+  /** Nhật ký trạng thái mô phỏng (bắt đầu, tạm dừng, tiếp tục, hoàn tất). */
+  simLog: { t: number; text: string }[];
+  /** Kết quả lần chạy vừa xong, hiện ở bảng mô phỏng cho tới khi đóng. */
+  lastRun: { t: number; errors: number; warns: number } | null;
+  pauseSim: () => void;
+  resumeSim: () => void;
+  dismissLastRun: () => void;
+  templateId: string | null;
+  /** Trạng thái lưu: saved = đã lưu, error = không lưu được (bộ nhớ trình duyệt đầy/bị chặn). */
+  saveState: 'idle' | 'saved' | 'error';
+  savedAt: number | null;
+  /** Lưu dự án hiện tại vào trình duyệt. Dự án trống chưa từng lưu thì bỏ qua. */
+  persist: () => boolean;
+  toast: { id: number; text: string; tone: 'ok' | 'error' | 'info' } | null;
+  notify: (text: string, tone?: 'ok' | 'error' | 'info') => void;
+  dialog: 'projects' | null;
+  setDialog: (d: 'projects' | null) => void;
+  busy: string | null;
+  setBusy: (b: string | null) => void;
+  /** Mở một dự án có sẵn (từ kho lưu hoặc tệp), thay thế dự án hiện tại. */
+  openProject: (p: CircuitProject) => void;
+
+  startSim: () => void;
+  stopSim: () => void;
+  simInput: (id: string, value: boolean) => void;
+  simTick: (dt: number) => void;
+  releaseMomentary: () => void;
+  loadTemplate: (id: string) => void;
+
+  setView: (v: ViewMode) => void;
+  select: (id: string | null) => void;
+  selectWire: (id: string | null) => void;
+  startWire: (from: PinRef, cursor: Point) => void;
+  moveWire: (cursor: Point, hover: PinRef | null) => void;
+  /** Kết thúc kéo dây: tạo kết nối nếu thả đúng chân hợp lệ. */
+  finishWire: () => ConnectResult | 'cancelled';
+  cancelWire: () => void;
+  changeType: (id: string, newType: string) => number;
+  setCamera: (view: ViewMode, cam: Camera) => void;
+  setCanvasSize: (s: Size) => void;
+  zoomBy: (factor: number) => void;
+  fitView: () => void;
+
+  /** Lưu mốc hoàn tác trước khi thay đổi. */
+  checkpoint: () => void;
+  addDevice: (type: string, at?: Point) => string;
+  moveDevice: (id: string, x: number, y: number) => void;
+  rotateSelected: () => void;
+  deleteSelected: () => void;
+  duplicateSelected: () => void;
+  setTag: (id: string, tag: string) => TagResult;
+  setParam: (id: string, key: string, value: string | number) => void;
+  setName: (name: string) => void;
+  newProject: () => void;
+  undo: () => void;
+  redo: () => void;
+}
+
+const initialProject = createProject();
+
+const fitFor = (project: CircuitProject, view: ViewMode, canvas: Size): Camera => {
+  const list = project.order.map((id) =>
+    deviceBounds(sizeOf(getDef(project.devices[id].type), view), project.layouts[view][id]),
+  );
+  const b = unionBounds(list);
+  return b ? fitBounds({ x: b.x - 30, y: b.y - 40, w: b.w + 60, h: b.h + 90 }, canvas) : DEFAULT_CAMERA;
+};
+
+const keepWire = (id: string | null, p: CircuitProject): string | null =>
+  id && p.connections.some((c) => c.id === id) ? id : null;
+
+export const useStore = create<AppState>()((set, get) => {
+  /** Áp dụng một thay đổi có lưu lịch sử. */
+  const commit = (next: CircuitProject) => {
+    const s = get();
+    if (next === s.project) return;
+    set({
+      project: next,
+      past: [...s.past, s.project].slice(-HISTORY_LIMIT),
+      future: [],
+    });
+  };
+
+  return {
+    project: initialProject,
+    view: 'view2d',
+    selectedId: null,
+    selectedWireId: null,
+    wiring: null,
+    simPaused: false,
+    simLog: [],
+    lastRun: null,
+    wireMode: 'auto',
+    wireColor: null,
+    cameras: { view2d: DEFAULT_CAMERA, schematic: DEFAULT_CAMERA },
+    canvasSize: { w: 1000, h: 700 },
+    past: [],
+    future: [],
+    sim: null,
+    simResult: null,
+    templateId: null,
+    saveState: 'idle',
+    savedAt: null,
+    toast: null,
+    notify: (text, tone = 'ok') => set({ toast: { id: Date.now() + Math.random(), text, tone } }),
+    dialog: null,
+    setDialog: (dialog) => set({ dialog }),
+    busy: null,
+    setBusy: (busy) => set({ busy }),
+
+    persist: () => {
+      const { project } = get();
+      if (project.order.length === 0 && !listProjects().some((m) => m.id === project.id)) return true;
+      const res = saveProject(project);
+      set(res.ok ? { saveState: 'saved', savedAt: Date.now() } : { saveState: 'error' });
+      return res.ok;
+    },
+    openProject: (project) => {
+      const canvas = get().canvasSize;
+      set({
+        project,
+        sim: null,
+        simResult: null,
+        templateId: null,
+        selectedId: null,
+        selectedWireId: null,
+        wiring: null,
+        past: [],
+        future: [],
+        saveState: 'idle',
+        cameras: { view2d: fitFor(project, 'view2d', canvas), schematic: fitFor(project, 'schematic', canvas) },
+      });
+    },
+
+    startSim: () => {
+      const { project } = get();
+      const sim = settle(project, createSim(project));
+      set({
+        sim,
+        simResult: evaluate(project, sim),
+        selectedId: null,
+        selectedWireId: null,
+        wiring: null,
+        simPaused: false,
+        simLog: [{ t: 0, text: 'Đã bắt đầu mô phỏng.' }],
+        lastRun: null,
+      });
+    },
+    stopSim: () => {
+      const { sim, simResult } = get();
+      const msgs = simResult?.messages ?? [];
+      set({
+        sim: null,
+        simResult: null,
+        simPaused: false,
+        simLog: [],
+        lastRun: sim
+          ? {
+              t: sim.time,
+              errors: msgs.filter((m) => m.tone === 'error').length,
+              warns: msgs.filter((m) => m.tone === 'warn').length,
+            }
+          : null,
+      });
+    },
+    pauseSim: () => {
+      const { sim, simPaused, simLog } = get();
+      if (!sim || simPaused) return;
+      set({ simPaused: true, simLog: [...simLog, { t: sim.time, text: 'Mô phỏng đã tạm dừng.' }] });
+    },
+    resumeSim: () => {
+      const { sim, simPaused, simLog } = get();
+      if (!sim || !simPaused) return;
+      set({ simPaused: false, simLog: [...simLog, { t: sim.time, text: 'Mô phỏng tiếp tục chạy.' }] });
+    },
+    dismissLastRun: () => set({ lastRun: null }),
+    simInput: (id, value) => {
+      const { sim, project, simPaused } = get();
+      if (!sim || simPaused) return;
+      const next = settle(project, setInput(sim, id, value));
+      if (next !== sim) set({ sim: next, simResult: evaluate(project, next) });
+    },
+    simTick: (dt) => {
+      const { sim, project, simPaused } = get();
+      if (!sim || simPaused || !needsTick(project, sim)) return;
+      const next = step(project, sim, dt);
+      set({ sim: next, simResult: evaluate(project, next) });
+    },
+    releaseMomentary: () => {
+      const { sim, project } = get();
+      if (!sim) return;
+      let cur = sim;
+      for (const key of Object.keys(cur.inputs)) {
+        const t = project.devices[key.split(':')[0]]?.type;
+        if (t && isMomentary(t) && cur.inputs[key]) cur = settle(project, setInput(cur, key, false));
+      }
+      if (cur !== sim) set({ sim: cur, simResult: evaluate(project, cur) });
+    },
+    loadTemplate: (id) => {
+      const tpl = TEMPLATES.find((t) => t.id === id);
+      if (!tpl) return;
+      const project = tpl.build();
+      const canvas = get().canvasSize;
+      set({
+        project,
+        sim: null,
+        simResult: null,
+        templateId: id,
+        saveState: 'idle',
+        selectedId: null,
+        selectedWireId: null,
+        wiring: null,
+        past: [],
+        future: [],
+        cameras: { view2d: fitFor(project, 'view2d', canvas), schematic: fitFor(project, 'schematic', canvas) },
+      });
+    },
+
+    setView: (view) => set({ view }),
+    select: (id) => set({ selectedId: id, selectedWireId: null }),
+    selectWire: (id) => set({ selectedWireId: id, selectedId: null }),
+
+    startWire: (from, cursor) =>
+      get().sim
+        ? undefined
+        : set((s) => ({
+            wiring: { from, cursor, hover: null, manual: s.wireMode === 'manual', points: [], view: s.view },
+            selectedId: null,
+            selectedWireId: null,
+          })),
+    setWireMode: (m) => set({ wireMode: m, wiring: null }),
+    setWireColor: (c) => set({ wireColor: c }),
+    addWaypoint: (p) =>
+      set((s) => {
+        if (!s.wiring) return {};
+        const last = s.wiring.points[s.wiring.points.length - 1];
+        if (last && last.x === p.x && last.y === p.y) return {};
+        return { wiring: { ...s.wiring, points: [...s.wiring.points, p] } };
+      }),
+    setConnectionColor: (id, color, end = 'both') => {
+      if (get().sim) return;
+      const { project } = get();
+      commit({
+        ...project,
+        connections: project.connections.map((c) => {
+          if (c.id !== id) return c;
+          if (end === 'B') {
+            const { colorB: _b, ...restB } = c;
+            void _b;
+            return color ? { ...restB, colorB: color } : restB;
+          }
+          const { color: _old, colorB: _oldB, ...rest } = c;
+          void _old;
+          void _oldB;
+          // 'both': cả dây một màu. 'A': chỉ đổi đầu A, giữ nguyên màu đầu B đã chọn.
+          const keepB = end === 'A' && c.colorB ? { colorB: c.colorB } : {};
+          return color ? { ...rest, color, ...keepB } : { ...rest, ...keepB };
+        }),
+      });
+    },
+    setConnectionCable: (id, cable) => {
+      if (get().sim) return;
+      const { project } = get();
+      commit({
+        ...project,
+        connections: project.connections.map((c) => {
+          if (c.id !== id) return c;
+          const next = { ...c };
+          for (const k of ['section', 'length'] as const) {
+            if (!(k in cable)) continue;
+            const v = cable[k];
+            if (v === null || v === undefined || !Number.isFinite(v) || v <= 0) delete next[k];
+            else next[k] = v;
+          }
+          return next;
+        }),
+      });
+    },
+    moveWaypoint: (id, index, p) => {
+      const { project, view } = get();
+      set({
+        project: {
+          ...project,
+          connections: project.connections.map((c) => {
+            const via = c.route?.[view];
+            if (c.id !== id || !via || !via[index]) return c;
+            const next = via.map((q, i) => (i === index ? p : q));
+            return { ...c, route: { ...c.route, [view]: next } };
+          }),
+        },
+      });
+    },
+    clearWireRoute: (id) => {
+      if (get().sim) return;
+      const { project, view } = get();
+      commit({
+        ...project,
+        connections: project.connections.map((c) => {
+          if (c.id !== id || !c.route) return c;
+          const route = { ...c.route };
+          delete route[view];
+          const { route: _r, ...rest } = c;
+          void _r;
+          return route.view2d || route.schematic ? { ...rest, route } : rest;
+        }),
+      });
+    },
+    moveWire: (cursor, hover) =>
+      set((s) => (s.wiring ? { wiring: { ...s.wiring, cursor, hover } } : {})),
+    cancelWire: () => set({ wiring: null }),
+    finishWire: () => {
+      if (get().sim) return 'cancelled';
+      const { wiring, project } = get();
+      set({ wiring: null });
+      if (!wiring || !wiring.hover) return 'cancelled';
+      const res = addConnection(project, wiring.from, wiring.hover);
+      if (res.result === 'ok') {
+        const { wireColor } = get();
+        const extra: { color?: string; route?: { view2d?: Point[]; schematic?: Point[] } } = {};
+        if (wireColor) extra.color = wireColor;
+        if (wiring.points.length > 0) extra.route = { [wiring.view]: wiring.points };
+        commit(
+          Object.keys(extra).length
+            ? { ...res.project, connections: res.project.connections.map((c) => (c.id === res.id ? { ...c, ...extra } : c)) }
+            : res.project,
+        );
+        set({ selectedWireId: res.id ?? null });
+      }
+      return res.result;
+    },
+    changeType: (id, newType) => {
+      if (get().sim) return 0;
+      const { project } = get();
+      const res = changeDeviceType(project, id, newType);
+      commit(res.project);
+      return res.dropped;
+    },
+    setCamera: (view, cam) => set((s) => ({ cameras: { ...s.cameras, [view]: cam } })),
+    setCanvasSize: (canvasSize) => set({ canvasSize }),
+
+    zoomBy: (factor) => {
+      const { view, cameras, canvasSize } = get();
+      const cam = zoomAt(cameras[view], factor, { x: canvasSize.w / 2, y: canvasSize.h / 2 });
+      set({ cameras: { ...cameras, [view]: cam } });
+    },
+
+    fitView: () => {
+      const { project, view, cameras, canvasSize } = get();
+      const list = project.order.map((id) =>
+        deviceBounds(sizeOf(getDef(project.devices[id].type), view), project.layouts[view][id]),
+      );
+      const b = unionBounds(list);
+      const cam = b
+        ? fitBounds({ x: b.x - 30, y: b.y - 40, w: b.w + 60, h: b.h + 90 }, canvasSize)
+        : DEFAULT_CAMERA;
+      set({ cameras: { ...cameras, [view]: cam } });
+    },
+
+    checkpoint: () => {
+      if (get().sim) return;
+      const s = get();
+      set({ past: [...s.past, s.project].slice(-HISTORY_LIMIT), future: [] });
+    },
+
+    addDevice: (type, at) => {
+      if (get().sim) return '';
+      const { project, view, cameras, canvasSize } = get();
+      const centre = at ?? screenToWorld({ x: canvasSize.w / 2, y: canvasSize.h / 2 }, cameras[view]);
+      const res = addDeviceToProject(project, type, view, { at: centre, avoidOverlap: !at });
+      commit(res.project);
+      set({ selectedId: res.id });
+      return res.id;
+    },
+
+    // Kéo thả không tạo mốc hoàn tác ở mỗi bước: người gọi gọi checkpoint() một lần khi bắt đầu kéo.
+    moveDevice: (id, x, y) => {
+      if (get().sim) return;
+      const { project, view } = get();
+      const next = movePlacement(project, view, id, x, y);
+      if (next !== project) set({ project: next });
+    },
+
+    rotateSelected: () => {
+      if (get().sim) return;
+      const { project, view, selectedId } = get();
+      if (selectedId) commit(rotateDevice(project, view, selectedId));
+    },
+
+    deleteSelected: () => {
+      if (get().sim) return;
+      const { project, selectedId, selectedWireId } = get();
+      if (selectedWireId) {
+        commit(removeConnection(project, selectedWireId));
+        set({ selectedWireId: null });
+        return;
+      }
+      if (!selectedId) return;
+      commit(removeDevice(project, selectedId));
+      set({ selectedId: null });
+    },
+
+    duplicateSelected: () => {
+      if (get().sim) return;
+      const { project, selectedId } = get();
+      if (!selectedId) return;
+      const res = duplicateDevice(project, selectedId);
+      if (!res) return;
+      commit(res.project);
+      set({ selectedId: res.id });
+    },
+
+    setTag: (id, tag) => {
+      if (get().sim) return 'ok';
+      const { project } = get();
+      const { project: next, result } = setTagOnProject(project, id, tag);
+      if (result === 'ok') commit(next);
+      return result;
+    },
+
+    setParam: (id, key, value) => {
+      if (get().sim) return;
+      commit(setParamOnProject(get().project, id, key, value));
+    },
+
+    // Đổi tên dự án không đi vào lịch sử hoàn tác.
+    setName: (name) => set((s) => ({ project: { ...s.project, name } })),
+
+    newProject: () => {
+      forgetLast();
+      set({
+        saveState: 'idle',
+        sim: null,
+        simResult: null,
+        templateId: null,
+        project: createProject(),
+        selectedId: null,
+        selectedWireId: null,
+        wiring: null,
+        past: [],
+        future: [],
+        cameras: { view2d: DEFAULT_CAMERA, schematic: DEFAULT_CAMERA },
+      });
+    },
+
+    undo: () => {
+      if (get().sim) return;
+      const { past, future, project } = get();
+      if (past.length === 0) return;
+      const prev = past[past.length - 1];
+      const restored = { ...prev, name: project.name };
+      set((s) => ({
+        project: restored,
+        past: past.slice(0, -1),
+        future: [project, ...future],
+        selectedId: s.selectedId && restored.devices[s.selectedId] ? s.selectedId : null,
+        selectedWireId: keepWire(s.selectedWireId, restored),
+      }));
+    },
+
+    redo: () => {
+      if (get().sim) return;
+      const { past, future, project } = get();
+      if (future.length === 0) return;
+      const next = { ...future[0], name: project.name };
+      set((s) => ({
+        project: next,
+        past: [...past, project],
+        future: future.slice(1),
+        selectedId: s.selectedId && next.devices[s.selectedId] ? s.selectedId : null,
+        selectedWireId: keepWire(s.selectedWireId, next),
+      }));
+    },
+  };
+});
+
+if (import.meta.env.DEV && typeof window !== 'undefined') (window as unknown as { __bx: typeof useStore }).__bx = useStore;

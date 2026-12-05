@@ -1,0 +1,305 @@
+import { useState } from 'react';
+import { CATEGORIES, DEVICES, getDef } from '../devices';
+import { connectionsOfPin } from '../model/circuit';
+import { DeviceThumb } from '../library/DeviceThumb';
+import type { ParamDef, Side } from '../model/types';
+import { useStore } from '../store/useStore';
+import { CommitInput } from './CommitInput';
+import { MODEL_PARAM, paramLabelOf, pinLabelOf, presetOf } from '../devices/models';
+import { WIRE_COLORS } from '../wiring/paths';
+import { Icon } from './icons';
+
+const SIDE_NAME: Record<Side, string> = { top: 'Trên', bottom: 'Dưới', left: 'Trái', right: 'Phải' };
+
+const SHORTCUTS: [string, string][] = [
+  ['R', 'Xoay thiết bị'],
+  ['Delete', 'Xoá thiết bị'],
+  ['Ctrl+D', 'Nhân bản'],
+  ['Ctrl+Z / Ctrl+Y', 'Hoàn tác / làm lại'],
+  ['Cuộn chuột', 'Phóng to / thu nhỏ'],
+  ['Kéo vùng trống', 'Di chuyển không gian làm việc'],
+];
+
+function ParamField({ id, def, value }: { id: string; def: ParamDef; value: string | number }) {
+  const setParam = useStore((s) => s.setParam);
+  if (def.kind === 'select') {
+    return (
+      <select
+        className="field"
+        value={String(value)}
+        aria-label={def.label}
+        onChange={(e) => setParam(id, def.key, e.target.value)}
+      >
+        {def.options?.map((o) => (
+          <option key={o} value={o}>
+            {o}
+          </option>
+        ))}
+      </select>
+    );
+  }
+  if (def.kind === 'number') {
+    return (
+      <CommitInput
+        type="number"
+        min={def.min}
+        value={value}
+        ariaLabel={def.label}
+        onCommit={(v) => {
+          const n = Number(v);
+          if (v.trim() === '' || Number.isNaN(n)) return;
+          setParam(id, def.key, def.min !== undefined ? Math.max(def.min, n) : n);
+        }}
+      />
+    );
+  }
+  return <CommitInput value={value} ariaLabel={def.label} multiline={def.kind === 'multiline'} onCommit={(v) => setParam(id, def.key, v)} />;
+}
+
+export function PropertiesPanel() {
+  const project = useStore((s) => s.project);
+  const selectedId = useStore((s) => s.selectedId);
+  const setTag = useStore((s) => s.setTag);
+  const selectedWireId = useStore((s) => s.selectedWireId);
+  const changeType = useStore((s) => s.changeType);
+  const deleteSelected = useStore((s) => s.deleteSelected);
+  const view = useStore((s) => s.view);
+  const setConnectionColor = useStore((s) => s.setConnectionColor);
+  const setConnectionCable = useStore((s) => s.setConnectionCable);
+  const simResult = useStore((s) => s.simResult);
+  const clearWireRoute = useStore((s) => s.clearWireRoute);
+  const running = useStore((s) => s.sim !== null);
+  const [typeNote, setTypeNote] = useState('');
+  const [expanded, setExpanded] = useState(false);
+  const [tagError, setTagError] = useState('');
+
+  const device = selectedId ? project.devices[selectedId] : undefined;
+  const def = device ? getDef(device.type) : undefined;
+  const wire = selectedWireId ? project.connections.find((c) => c.id === selectedWireId) : undefined;
+  const endText = (r: { deviceId: string; pinId: string }) => {
+    const d = project.devices[r.deviceId];
+    if (!d) return '?';
+    const pin = getDef(d.type).pins.find((p) => p.id === r.pinId);
+    return `${d.tag} · chân ${pin?.label ?? r.pinId}`;
+  };
+
+  return (
+    <aside className={`props${device || wire ? ' has-sel' : ''}${expanded ? ' expanded' : ''}`} aria-label="Thuộc tính thiết bị">
+      <div className="panel-head">
+        <h2>{wire ? 'Dây nối' : device ? 'Thuộc tính' : 'Dự án'}</h2>
+        {(device || wire) && (
+          <button
+            className="icon-btn small sheet-toggle"
+            onClick={() => setExpanded((e) => !e)}
+            aria-label={expanded ? 'Thu gọn' : 'Mở rộng'}
+          >
+            <span className={`chev${expanded ? ' open' : ''}`}>
+              <Icon name="chevron" size={18} />
+            </span>
+          </button>
+        )}
+      </div>
+
+      {wire ? (
+        <fieldset className="props-body lock" disabled={running}>
+          <h3>Kết nối</h3>
+          <div className="row">
+            <label>Từ</label>
+            <div className="conn-end">{endText(wire.from)}</div>
+          </div>
+          <div className="row">
+            <label>Đến</label>
+            <div className="conn-end">{endText(wire.to)}</div>
+          </div>
+          <h3>Màu dây</h3>
+          <div className="color-end">Đầu A · {endText(wire.from)}</div>
+          <div className="color-grid" role="group" aria-label="Màu dây đầu A">
+            <button className={`color-chip auto${!wire.color ? ' on' : ''}`} onClick={() => setConnectionColor(wire.id, null, 'A')} title="Tự động theo tên chân">A</button>
+            {WIRE_COLORS.map((c) => (
+              <button
+                key={c.value}
+                className={`color-chip${wire.color === c.value ? ' on' : ''}`}
+                style={{ background: c.value }}
+                title={`Đầu A: ${c.name}`}
+                aria-label={`Đầu A ${c.name}`}
+                onClick={() => setConnectionColor(wire.id, c.value, 'A')}
+              />
+            ))}
+          </div>
+          <div className="color-end">Đầu B · {endText(wire.to)}</div>
+          <div className="color-grid" role="group" aria-label="Màu dây đầu B">
+            <button className={`color-chip same${!wire.colorB ? ' on' : ''}`} onClick={() => setConnectionColor(wire.id, null, 'B')} title="Đầu B cùng màu đầu A">= A</button>
+            {WIRE_COLORS.map((c) => (
+              <button
+                key={c.value}
+                className={`color-chip${wire.colorB === c.value ? ' on' : ''}`}
+                style={{ background: c.value }}
+                title={`Đầu B: ${c.name}`}
+                aria-label={`Đầu B ${c.name}`}
+                onClick={() => setConnectionColor(wire.id, c.value, 'B')}
+              />
+            ))}
+          </div>
+          <h3>Dây dẫn (tính sụt áp)</h3>
+          <div className="row">
+            <label>Tiết diện (mm²)</label>
+            <input
+              type="number" min={0.5} step={0.5} inputMode="decimal" placeholder="bỏ qua"
+              list="cable-sections" value={wire.section ?? ''}
+              onChange={(e) => setConnectionCable(wire.id, { section: e.target.value === '' ? null : Number(e.target.value) })}
+            />
+          </div>
+          <div className="row">
+            <label>Chiều dài (m)</label>
+            <input
+              type="number" min={1} step={1} inputMode="decimal" placeholder="bỏ qua"
+              value={wire.length ?? ''}
+              onChange={(e) => setConnectionCable(wire.id, { length: e.target.value === '' ? null : Number(e.target.value) })}
+            />
+          </div>
+          <datalist id="cable-sections">{[1, 1.5, 2.5, 4, 6, 10, 16, 25, 35, 50].map((v) => <option key={v} value={v} />)}</datalist>
+          <p className="desc">
+            {wire.section && wire.length
+              ? simResult?.currents?.drops[wire.id] !== undefined
+                ? `Sụt áp trên dây này: ${simResult.currents.drops[wire.id].toFixed(2)} V (dòng ${(simResult.currents.pins[`${wire.from.deviceId}:${wire.from.pinId}`] ?? 0).toFixed(1)} A). Chỉ để hiển thị, chưa trừ vào điện áp tải.`
+                : 'Chạy mô phỏng để xem sụt áp (đồng, 20 °C).'
+              : 'Để trống = bỏ qua sụt áp (mặc định). Nhập cả tiết diện và chiều dài để tính.'}
+          </p>
+          <h3>Kiểu đi dây ({view === 'view2d' ? 'Sơ đồ 2D' : 'Nguyên lý'})</h3>
+          <p className="desc">
+            {wire.route?.[view]?.length
+              ? `Đang đi thủ công qua ${wire.route[view]!.length} điểm gấp khúc. Kéo các chấm tròn trên dây để chỉnh.`
+              : 'Đang đi tự động (tránh thiết bị). Chọn "Dây thủ công" ở thanh công cụ rồi nối dây mới để tự chọn đường đi.'}
+          </p>
+          {wire.route?.[view]?.length ? (
+            <button className="btn" onClick={() => clearWireRoute(wire.id)}>Về đi dây tự động</button>
+          ) : null}
+          <p className="desc">Dây này là một kết nối trong dữ liệu mạch, hiện ở cả Sơ đồ 2D và Sơ đồ nguyên lý.</p>
+          <button className="btn danger" onClick={deleteSelected}>Xoá dây</button>
+        </fieldset>
+      ) : !device || !def ? (
+        <fieldset className="props-body lock" disabled={running}>
+          <div className="stat-row">
+            <div className="stat">
+              <b>{project.order.length}</b>
+              <span>Thiết bị</span>
+            </div>
+            <div className="stat">
+              <b>{project.connections.length}</b>
+              <span>Kết nối</span>
+            </div>
+          </div>
+          <p className="empty-note">Chọn một thiết bị ở bất kỳ trang nào để xem và chỉnh thuộc tính.</p>
+          <h3>Phím tắt</h3>
+          <dl className="shortcuts">
+            {SHORTCUTS.map(([k, v]) => (
+              <div key={k}>
+                <dt>{k}</dt>
+                <dd>{v}</dd>
+              </div>
+            ))}
+          </dl>
+        </fieldset>
+      ) : (
+        <fieldset className="props-body lock" disabled={running}>
+          <div className="dev-head">
+            <span className="thumb big">
+              <DeviceThumb def={def} />
+            </span>
+            <div>
+              <div className="dev-name">{def.name}</div>
+              <div className="muted">{CATEGORIES.find((c) => c.id === def.category)?.name}</div>
+            </div>
+          </div>
+
+          <h3>Loại thiết bị</h3>
+          <div className="row">
+            <select
+              className="field"
+              aria-label="Loại thiết bị"
+              value={device.type}
+              onChange={(e) => {
+                const dropped = changeType(device.id, e.target.value);
+                setTagError('');
+                setTypeNote(
+                  dropped > 0
+                    ? `Đã xoá ${dropped} dây vì loại mới không có chân tương ứng.`
+                    : 'Đã đổi loại. Các dây vào chân cùng mã được giữ nguyên.',
+                );
+              }}
+            >
+              {DEVICES.filter((d) => d.category === def.category).map((d) => (
+                <option key={d.type} value={d.type}>
+                  {d.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          {typeNote && <p className="muted note">{typeNote}</p>}
+
+          <h3>Ký hiệu</h3>
+          <div className="row">
+            <label>Ký hiệu thiết bị</label>
+            <CommitInput
+              value={device.tag}
+              invalid={!!tagError}
+              ariaLabel="Ký hiệu thiết bị"
+              onCommit={(v) => {
+                const r = setTag(device.id, v);
+                setTagError(r === 'duplicate' ? 'Ký hiệu này đã được dùng.' : r === 'empty' ? 'Ký hiệu không được để trống.' : '');
+              }}
+            />
+          </div>
+          {tagError && <p className="error-note">{tagError}</p>}
+
+          {def.params.length > 0 && <h3>Thông số</h3>}
+          {def.params.filter((p) => !p.hidden).map((p) => (
+            <div className="row" key={p.key}>
+              <label>
+                {paramLabelOf(device, p)}
+                {p.unit ? <span className="unit"> ({p.unit})</span> : null}
+              </label>
+              <ParamField id={device.id} def={p} value={device.params[p.key] ?? p.default} />
+              {p.key === MODEL_PARAM && presetOf(device) && <p className="muted note">{presetOf(device)!.note}</p>}
+            </div>
+          ))}
+
+          <h3>Chân đấu dây ({def.pins.length})</h3>
+          <ul className="pin-list">
+            {def.pins.map((p) => {
+              const conns = connectionsOfPin(project, { deviceId: device.id, pinId: p.id });
+              const n = conns.length;
+              const peers = conns
+                .map((c) => {
+                  const o = c.from.deviceId === device.id && c.from.pinId === p.id ? c.to : c.from;
+                  const od = project.devices[o.deviceId];
+                  return `${od?.tag ?? '?'}:${o.pinId}`;
+                })
+                .join(', ');
+              return (
+                <li key={p.id}>
+                  <b>{pinLabelOf(device, p.id, p.label)}</b>
+                  <span className="muted">{SIDE_NAME[p.side]}</span>
+                  <span className={n ? 'linked' : 'muted'} title={peers}>{n ? peers : 'Chưa nối'}</span>
+                </li>
+              );
+            })}
+          </ul>
+
+          <h3>Thông số kỹ thuật cơ bản</h3>
+          <dl className="specs">
+            {def.specs.map(([k, v]) => (
+              <div key={k}>
+                <dt>{k}</dt>
+                <dd>{v}</dd>
+              </div>
+            ))}
+          </dl>
+
+          <h3>Nguyên lý hoạt động</h3>
+          <p className="desc">{def.description}</p>
+        </fieldset>
+      )}
+    </aside>
+  );
+}

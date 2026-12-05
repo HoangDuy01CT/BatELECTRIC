@@ -1,0 +1,109 @@
+# BATELECTRIC 0.11.0 — Chức năng đã làm và chưa làm
+
+## Đã hoàn thành (đã kiểm tra bằng test đơn vị và trình duyệt)
+
+**Thư viện 123 thiết bị, 12 nhóm** (11 nhóm A–K theo danh mục yêu cầu, thêm nhóm Tải điện theo SimuBus; đèn báo và động cơ chuyển sang nhóm này, mã thiết bị không đổi): mỗi thiết bị có tên tiếng Việt, hình 2D, ký hiệu nguyên lý, chân đấu nối đúng mã chân, bảng thông số riêng theo chức năng, tìm kiếm theo tên và từ khoá.
+
+**Hai chế độ, một dữ liệu**: Sơ đồ 2D và Sơ đồ nguyên lý dùng chung dữ liệu mạch; thêm, xoá, di chuyển, chọn, đấu dây ở bên này thì bên kia cập nhật.
+
+**Đấu dây**: kéo dây giữa chân, đi dây vuông góc tự động hoặc tự do, điểm gấp khúc, chỉnh màu / độ dày / kiểu nét / tiết diện, nhiều dây trên một chân, tránh đi xuyên thiết bị. Kết nối lưu trong dữ liệu mạch.
+
+**Mô phỏng mức logic** (dựa trên kết nối chân, trạng thái tiếp điểm và nguồn):
+- Nguồn AC 1 pha, AC 3 pha, DC; bộ nguồn AC/DC; biến áp 1 pha; chỉnh lưu cầu (xấp xỉ).
+- Nút nhấn START/STOP, nút dừng khẩn cấp (khoá giữ), công tắc chọn, công tắc hành trình.
+- Áp tô mát MCB / MCCB / ACB / MPCB / RCCB / RCBO (đóng/cắt tay), cầu chì.
+- Contactor, relay trung gian (tiếp điểm NO/NC), relay nhiệt (nhảy tay hoặc tự nhảy theo thời gian), timer ON/OFF-delay, relay bảo vệ mất pha.
+- Động cơ 1 pha, 3 pha (sao/tam giác, chiều quay, áp giảm), ngắn mạch, sai điện áp cuộn dây và đèn báo.
+- Biến tần: tần số đặt, chạy thuận / nghịch qua FWD-REV, báo lỗi (R1A-R1C).
+- PLC: chương trình dạng văn bản (I0-I3, Q0-Q3, M0-M7, T1-T4 với TON/TOF, AND/OR/NOT).
+- Cầu đấu, cầu đấu PE, thanh cái dẫn điện.
+- Khí nén (mức có áp / không áp): máy nén (có điện 3 pha 380 V thì cấp khí), bộ lọc, điều áp, tra dầu, van tiết lưu và van một chiều (chỉ cho khí đi qua), van 3/2, 5/2, 5/3 điều khiển bằng cuộn điện từ (kiểm tra điện áp cuộn), cổng xả, xi lanh đơn / kép / không trục (duỗi, thu tức thời), cảm biến từ xi lanh (gắn theo ký hiệu xi lanh), đồng hồ áp suất khí (có áp / không áp), van điện từ.
+- Cảm biến tiệm cận, quang, mức nước, laser (ngõ ra rời rạc) và công tắc áp suất: bấm vào cảm biến khi đang chạy mô phỏng để đặt "có vật / có nước / đủ áp". Ngõ ra PNP (kéo BK lên +) hoặc NPN (kéo BK xuống 0 V), NO hoặc NC; cần nguồn 10-30 V DC giữa BN và BU, nếu không ngõ ra không làm việc. Công tắc áp suất đổi COM-NO / COM-NC.
+- Đo lường: volt kế AC/DC (số đọc thật theo điện áp nguồn, báo sai loại và quá thang), đồng hồ tần số (50 Hz lưới hoặc tần số ngõ ra biến tần).
+- 16 mạch mẫu thực hành (DOL, đảo chiều, sao–tam giác, timer, tuần tự, khẩn cấp, biến áp, DC 24 V, mất pha, biến tần, 2 mạch PLC, xi lanh khí nén, cảm biến...).
+
+**Quản lý bản vẽ**: dự án mới / lưu / mở / nhân bản / xoá (lưu trong trình duyệt), nhập–xuất JSON (có kiểm tra định dạng), xuất PNG, xuất PDF, Undo/Redo, phóng to/thu nhỏ, kéo vùng làm việc, xoay, nhân bản, xoá thiết bị.
+
+**Giao diện**: điện thoại (kể cả iPhone 14 Pro Max: vùng an toàn, nút chạm ≥ 44 px, không tràn ngang) và laptop (thư viện / vùng vẽ / thuộc tính).
+**Giao diện 0.6.0 (theo ảnh SimuBus bạn gửi)**: nền sáng + lưới sáng; cực đồng có lỗ đen ở mọi thiết bị 2D, dây cáp nhiều màu bắt đầu từ tâm cực; cẩm nang linh kiện dạng lưới hình lớn, thanh nhóm bên phải; hình 2D mới (có khối, bóng) cho nút nhấn, đèn báo, áp tô mát, contactor, động cơ, bóng đèn, đèn huỳnh quang, còi. **Chưa làm**: phần lớn thiết bị còn lại (rơ le nhiệt, rơ le thời gian, cảm biến, đồng hồ, van khí nén...) vẫn là hình 2D kiểu cũ chỉ đổi cực đồng; cực xanh/vàng/xanh dương theo NO/NC; thiết bị "PRO"; chọn màu dây thủ công; hoạt ảnh dòng điện. Động cơ 2 tốc độ và động cơ rung mới chỉ vẽ/nối dây/lưu thông số, chưa mô phỏng quay.
+
+**PWA và GitHub Pages**: logo BATELECTRIC, thêm vào màn hình chính iPhone, chế độ độc lập, màn hình khởi động, service worker (chạy ngoại tuyến, cache theo phiên bản, báo khi có bản mới), mọi đường dẫn đều tương đối nên chạy được trong thư mục con của repository.
+
+## Chưa hoàn thành (nói rõ giới hạn)
+
+- **Không có bộ giải mạch đầy đủ** (xem mục 0.10.0 bên dưới): dòng tính theo đường đi từ thông số tải, không giải phương trình mạch; không có quá độ.
+- **Chỉ vẽ, nối dây và lưu thông số, chưa mô phỏng hành vi**: relay giám sát điện áp / dòng điện, timer đa chức năng, SSR, Safety Relay, relay xung, SPD, công tắc 3 vị trí, Cam Switch, động cơ DC / servo / stepper / động cơ có phanh, phanh điện từ, DOL, khởi động mềm, bộ sao–tam giác, các cảm biến nhiệt độ, encoder, load cell và cảm biến laser ngõ ra tương tự, bộ điều khiển nhiệt độ, toàn bộ linh kiện điện tử (điện trở, tụ, diode, transistor, IC...), các đồng hồ đo còn lại (ampe kế, watt kế, kWh, vạn năng, cos φ, oscilloscope, đo điện trở, đo cách điện, CT, PT, nhiệt độ, áp suất), toàn bộ thủy lực, ổ cắm công nghiệp, module PLC I/O, HMI, PID, bộ chuyển đổi tín hiệu, gateway Modbus. Khi chạy mô phỏng, phần mềm liệt kê các thiết bị này để bạn biết chúng không dẫn điện.
+- RCCB/RCBO không mô phỏng dòng rò; MPCB không mô phỏng quá tải.
+- Biến tần: chưa có thời gian tăng/giảm tốc, mô-men, dòng điện; không cấp từ nguồn do biến áp / chỉnh lưu tạo ra.
+- PLC: chưa có ladder dạng hình vẽ, bộ đếm, so sánh số, analog; chương trình viết dạng văn bản.
+- Cảm biến: trạng thái "có vật" do người dùng bật tắt bằng tay, không có khoảng cách hay vật chuyển động; công tắc áp suất không nối với đường khí nén mà do người dùng đặt trạng thái.
+- Khí nén: không tính áp suất, lưu lượng, tốc độ, thời gian hành trình; van tiết lưu và van xả nhanh chỉ cho khí đi qua.
+- Chuỗi biến áp nối tiếp, tải nối tiếp (chia áp) chưa tính.
+- Dự án lưu trong trình duyệt của thiết bị đang dùng; sao lưu bằng xuất JSON.
+- Chưa thử trên iPhone, iPad, Safari thật. Safari không hỗ trợ bộ lọc canvas nên PDF có thể bị tối. Vùng an toàn (Dynamic Island) mới chỉ được xử lý bằng `env(safe-area-inset-*)`, chưa kiểm tra trên máy thật.
+
+
+## Động cơ nhóm Tải điện (0.7.0)
+Đã làm và có mô phỏng, hình động cánh quạt quay (chiều và tốc độ theo trạng thái mạch):
+- **Động cơ 3 pha** (6 đầu cực, đấu Y/Δ, hỗ trợ cấp từ biến tần), **Động cơ KĐB 3 pha** (3 đầu cực U-V-W, đúng điện áp định mức, đảo pha thì quay ngược).
+- **Động cơ 2 tốc độ** kiểu Dahlander: tốc độ thấp (Δ, cấp U1-V1-W1, quạt quay chậm bằng một nửa), tốc độ cao (YY, nối ngắn U1-V1-W1 và cấp U2-V2-W2). Cấp cả hai nhóm cùng lúc hoặc đấu sai thì báo lỗi, không chạy.
+- **Động cơ DC**: cấp DC đúng định mức vào A+/A-; kích từ độc lập/song song cần thêm DC ở F+/F-; đảo cực thì quay ngược; cấp AC hoặc sai điện áp thì không chạy.
+- **Động cơ rung**: đấu như động cơ 3 pha 6 đầu cực; khi chạy thân động cơ rung và hai quả lệch tâm ở hai đầu quay.
+- Mạch mẫu số 17 "Các loại động cơ tải điện" để thử tất cả.
+**Chưa làm / lưu ý**: tốc độ quay hiển thị chỉ là hình minh hoạ theo tỉ lệ (không tính trượt, mô-men, dòng khởi động); động cơ 2 tốc độ chưa có mạch mẫu đổi tốc độ tự động; hình động chưa kiểm tra trên iPhone/Safari thật.
+
+
+## 0.8.0 — Đi dây, màu dây, công dụng, thông báo
+
+Đã làm: đi dây tự động/thủ công (điểm gấp khúc kéo chỉnh được), 12 màu dây, tần số đặt trên biến tần, công dụng thiết bị theo trạng thái có điện, 10 nhóm thông báo + tạm dừng/tiếp tục.
+
+Chưa làm / giới hạn (trung thực):
+- Vẽ lại 2D kiểu SimuBus: 0.8.1 đã vẽ riêng hầu hết thiết bị (xem CHANGELOG). Chưa có: ảnh chụp thật từ SimuBus để so từng chi tiết; một số thiết bị chỉ đổi trạng thái màu/đèn khi chạy, chưa có chuyển động riêng.
+- Thiết bị đo lường/điện tử/thủy lực chỉ báo "Có điện/không" và công dụng; chưa tính số đọc dòng, công suất, áp suất dầu.
+- "Quá tải / dòng vượt định mức / công suất bất thường" chưa tính được vì mô phỏng chưa có vật lý dòng điện; chỉ có quá tải theo thời gian của rơ-le nhiệt "tự nhảy".
+- Áp tô mát/RCD không tự nhảy khi ngắn mạch (chỉ báo ngắn mạch); "sai cực tính" chỉ kiểm tra ở động cơ DC.
+- Màu dây tùy chọn thay màu pha khi mô phỏng; dây tự động vẫn đổi màu theo pha.
+- Chưa thử trên iPhone/Safari thật; chưa đưa lên GitHub Pages.
+
+
+## 0.9.0 — Chân thiết bị, màu dây hai đầu, công tắc/ổ cắm/nút nhấn
+
+Đã làm: căn giữa chân và cách đều cho toàn bộ thiết bị ở trang 2D; màu dây riêng từng đầu A/B; 18 thiết bị mới có mô phỏng (3 chiều/trung gian điều khiển đèn nhiều nơi, thẻ từ, ổ cắm, GFCI bấm TEST/RESET, nút 2 tiếp điểm, hộp nút bấm riêng từng nút, hành trình, chân, thuận nghịch đảo hai pha, hẹn giờ theo chu kỳ).
+
+Chưa làm / giới hạn (trung thực):
+- Ký hiệu nguyên lý của thiết bị vẽ tay cũ giữ vị trí chân cũ (một số lệch tâm có chủ ý theo ký hiệu); mới căn giữa hoàn toàn ở thiết bị dạng bảng.
+- "Ngược chức năng": chỉ xác định và sửa được chỗ ngược rõ ràng (Động cơ rung). Nếu bạn thấy chỗ khác, hãy cho biết thiết bị cụ thể.
+- Màu đầu B hiển thị bằng nửa dây phía sau; khi mô phỏng, dây vẫn đổi màu theo pha.
+- GFCI chưa tính dòng rò thực; hẹn giờ dùng đồng hồ mô phỏng (giây), chưa theo giờ trong ngày; công tắc thuận nghịch chưa có vị trí 0; hộp nút chưa có đèn.
+- Nút dừng khẩn cấp và công tắc xoay trong ảnh đã có tương đương sẵn (Nút dừng khẩn cấp, Công tắc xoay 3 vị trí) nên không thêm trùng.
+- Chưa thử trên iPhone/Safari thật; chưa đưa lên GitHub Pages.
+
+## 0.10.0 — Dòng điện và bảo vệ thật
+
+### Đã làm (có test, tsc sạch, 175 test đạt)
+- Dòng/công suất từng nhánh theo tải: động cơ 3 pha/1 pha/KĐB/2 tốc độ/DC/rung, đèn, còi, cuộn dây, van điện từ, biến áp, nguồn xung, chỉnh lưu, khởi động mềm, biến tần. Dòng khởi động ~6,5 lần rồi về dòng ổn định. Hiện dòng nhỏ dưới thiết bị.
+- Sụt áp trên dây theo tiết diện/chiều dài (mặc định bỏ qua).
+- Bảo vệ tự nhảy theo đường cong thời gian–dòng, ngắn mạch nhảy ngay, rơ-le nhiệt "Theo dòng thật", reset bằng tay.
+- Ampe kế, watt kế, đồng hồ cosφ đọc giá trị tính được.
+- Dò lỗi: Y/Δ sai, thiếu PE, thiếu khoá chéo, ngắn mạch pha-pha/pha-N, tải sai điện áp (kèm nguyên nhân + cách sửa).
+- Mạch mẫu: khởi động mềm, bơm luân phiên, băng tải có cảm biến, đảo chiều công tắc thuận nghịch.
+
+### Giới hạn thật
+- Đây là mô hình "dòng theo đường đi", **không phải bộ giải mạch**: không chia dòng cho các nhánh song song bất kỳ, không tổng trở, không quá độ, không sóng hài.
+- Sụt áp chỉ hiển thị/cảnh báo, chưa trừ vào điện áp đặt lên tải (nên động cơ không chậm đi vì sụt áp).
+- Dòng khởi động, cosφ, hiệu suất là theo thông số người dùng/giá trị mặc định, không phải đặc tính thật của từng động cơ. Dòng cuộn dây contactor/rơ-le là ước tính (đánh dấu "ước tính").
+- Đường cong nhảy là dạng chuẩn hoá (B/C/D, từ tức thời), không thay thế tính chọn lọc bảo vệ thực tế; RCD chưa mô phỏng dòng rò theo thời gian.
+- Thiết bị tải chưa tính dòng hiển thị "chưa mô phỏng".
+- Chưa thử trên iPhone thật; chỉ kiểm tra bằng trình duyệt giả lập kích thước iPhone 14 Pro Max.
+
+## 0.11.0 — Hãng / mẫu Biến tần và PLC
+
+### Đã làm (có test, 191 test đạt)
+- Biến tần: 7 mẫu (chung, Mitsubishi FR-D700, Delta VFD-EL, Schneider ATV320, Siemens V20, ABB ACS355, LS iG5A) với nhãn chân, nhãn + mã tham số và giá trị mặc định theo hãng.
+- Thông số biến tần: tăng tốc, giảm tốc, tần số min/max, tốc độ cấp 1/2 qua DI3/DI4; tần số ra chạy theo dốc, đảo chiều qua 0.
+- PLC: 7 kiểu địa chỉ (I/Q, X/Y, I0.0/Q0.0, 0.00/100.00, %I/%Q, P00/P40), chương trình viết theo địa chỉ hãng, nhãn chân theo hãng.
+
+### Giới hạn thật
+- Là mẫu "theo kiểu hãng": tên chân, địa chỉ, mã tham số và giá trị mặc định mang tính tham khảo, có thể khác từng mã hàng và đời máy; luôn đối chiếu tài liệu hãng.
+- Biến tần chưa mô phỏng: quá dòng, quá tải điện tử, mô-men, quán tính, hãm, điều khiển vector, đặt tần số bằng tín hiệu analog, tần số cơ bản khác 50 Hz.
+- PLC vẫn cấu hình 4 vào / 4 ra rơ-le; chưa có bộ đếm, so sánh, analog, ladder đồ hoạ; chưa có model nhiều ngõ hơn.

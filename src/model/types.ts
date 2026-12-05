@@ -1,0 +1,193 @@
+/**
+ * Shared Circuit Data - kiểu dữ liệu trung tâm của BATELECTRIC.
+ *
+ * Nguyên tắc: chỉ có MỘT bộ dữ liệu mạch điện (devices + connections).
+ * Hai trang (Sơ đồ 2D / Sơ đồ nguyên lý) chỉ lưu thêm vị trí hiển thị riêng (layouts).
+ */
+
+export type ViewMode = 'view2d' | 'schematic';
+export type Side = 'top' | 'bottom' | 'left' | 'right';
+export type Rotation = 0 | 90 | 180 | 270;
+
+export interface Point {
+  x: number;
+  y: number;
+}
+export interface Size {
+  w: number;
+  h: number;
+}
+export interface Placement extends Point {
+  rot: Rotation;
+}
+
+/* ------------------------------ Hình vẽ ------------------------------ */
+
+export interface Paint {
+  fill?: string;
+  stroke?: string;
+  sw?: number;
+}
+
+/**
+ * `on`   : kiểu vẽ thay thế khi thiết bị đang hoạt động (dùng ở giai đoạn mô phỏng).
+ * `show` : chỉ vẽ khi thiết bị đang hoạt động ('on') hoặc đang nghỉ ('off').
+ */
+/** Gắn chữ với dữ liệu: `param` = thông số đặt của thiết bị, `readout` = số đọc/trạng thái khi mô phỏng. */
+export interface TextBind {
+  src: 'param' | 'readout';
+  key?: string;
+  pre?: string;
+  suf?: string;
+  /** Số chữ số thập phân khi giá trị là số. */
+  dec?: number;
+}
+
+export type Shape = (
+  | { t: 'rect'; x: number; y: number; w: number; h: number; r?: number }
+  | { t: 'circle'; cx: number; cy: number; r: number }
+  | { t: 'line'; x1: number; y1: number; x2: number; y2: number }
+  | { t: 'path'; d: string }
+  | {
+      t: 'text';
+      x: number;
+      y: number;
+      text: string;
+      size?: number;
+      anchor?: 'start' | 'middle' | 'end';
+      weight?: number;
+      /** Chữ động: lấy giá trị từ thông số thiết bị hoặc số đọc mô phỏng (thay cho `text`). */
+      bind?: TextBind;
+    }
+) &
+  Paint & {
+    on?: Paint;
+    show?: 'on' | 'off';
+    dash?: string;
+    cls?: string;
+    /** Số thứ tự nút (từ 1) trong thiết bị nhiều nút: vùng bấm riêng và trạng thái nhấn riêng. */
+    btn?: number;
+    /** Quay quanh (cx, cy) khi thiết bị hoạt động; period = số giây cho một vòng ở tốc độ định mức. */
+    spin?: { cx: number; cy: number; period: number };
+    /** Rung với biên độ (px) khi thiết bị hoạt động. */
+    shake?: number;
+  };
+
+/* ------------------------------ Thiết bị ------------------------------ */
+
+export type CategoryId =
+  // Nhóm theo thư viện BATELECTRIC (11 nhóm)
+  | 'protect'
+  | 'operator'
+  | 'load'
+  | 'drive'
+  | 'sensor'
+  | 'power'
+  | 'electronic'
+  | 'meter'
+  | 'pneumatic'
+  | 'wiring'
+  | 'automation'
+  | 'hydraulic'
+  // Nhóm cũ dùng nội bộ trong các tệp định nghĩa ban đầu; được chuyển sang nhóm mới trong devices/index.ts
+  | 'switching'
+  | 'control';
+
+export interface PinDef {
+  /** Mã chân trong thiết bị, ví dụ "A1", "13", "L1". Duy nhất trong một thiết bị. */
+  id: string;
+  /** Nhãn hiển thị (số chân / tên chân). */
+  label: string;
+  side: Side;
+  /** Vị trí chân trong hệ toạ độ cục bộ của hình 2D. */
+  pos2d: Point;
+  /** Vị trí chân trong hệ toạ độ cục bộ của ký hiệu nguyên lý. */
+  posSch: Point;
+}
+
+export interface ParamDef {
+  key: string;
+  label: string;
+  kind: 'number' | 'text' | 'select' | 'multiline';
+  default: string | number;
+  unit?: string;
+  options?: string[];
+  min?: number;
+  /** Thông số nội bộ (do mẫu/hãng đặt), không hiện trong bảng thuộc tính. */
+  hidden?: boolean;
+}
+
+export interface DeviceDef {
+  type: string;
+  name: string;
+  /** Tên tiếng Anh / từ khoá phụ để tìm kiếm. */
+  en: string;
+  category: CategoryId;
+  /** Tiền tố ký hiệu thiết bị (QF, KM, KA, ...). */
+  prefix: string;
+  size2d: Size;
+  sizeSch: Size;
+  pins: PinDef[];
+  shapes2d: Shape[];
+  shapesSch: Shape[];
+  params: ParamDef[];
+  /** Thông số kỹ thuật cơ bản (hiển thị tham khảo). */
+  specs: [string, string][];
+  /** Nguyên lý hoạt động. */
+  description: string;
+}
+
+export interface CategoryDef {
+  id: CategoryId;
+  name: string;
+}
+
+/* ------------------------------ Mạch điện ------------------------------ */
+
+export interface DeviceInstance {
+  id: string;
+  type: string;
+  tag: string;
+  params: Record<string, string | number>;
+}
+
+export interface PinRef {
+  deviceId: string;
+  pinId: string;
+}
+
+export interface Connection {
+  id: string;
+  from: PinRef;
+  to: PinRef;
+  /** Màu dây do người dùng chọn (mã #rrggbb). Không có = màu tự động theo tên chân. */
+  color?: string;
+  /** Màu riêng của đầu B (đầu "Đến"). Không có = đầu B cùng màu với đầu A. */
+  colorB?: string;
+  /** Dây đi thủ công: các điểm gấp khúc (không gồm hai đầu chân) riêng cho từng trang. Không có = tự động. */
+  route?: { view2d?: Point[]; schematic?: Point[] };
+  /** Tiết diện ruột dẫn (mm²) và chiều dài dây (m): dùng tính sụt áp khi mô phỏng. Không có = bỏ qua sụt áp. */
+  section?: number;
+  length?: number;
+}
+
+export interface Layouts {
+  view2d: Record<string, Placement>;
+  schematic: Record<string, Placement>;
+}
+
+export interface CircuitProject {
+  id: string;
+  name: string;
+  devices: Record<string, DeviceInstance>;
+  /** Thứ tự tạo thiết bị (ổn định cho hiển thị và lưu trữ). */
+  order: string[];
+  connections: Connection[];
+  layouts: Layouts;
+}
+
+export interface Camera {
+  x: number;
+  y: number;
+  zoom: number;
+}
