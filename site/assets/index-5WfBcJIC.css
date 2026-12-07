@@ -880,3 +880,51 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   body { overscroll-behavior: none; }
   .toolbar, .lib-scroll, .props .props-body, .menu { -webkit-overflow-scrolling: touch; }
 }
+
+
+/* 0.19.6: menu dự án vừa khít màn hình cảm ứng, không tràn khỏi viewport. */
+@media (max-width: 600px) and (orientation: portrait) {
+  .navbar .menu-wrap { position: static; }
+  .navbar .menu {
+    position: fixed; top: calc(var(--sat) + 92px);
+    left: max(8px, var(--sal)); right: max(8px, var(--sar));
+    width: auto; max-width: none;
+    max-height: calc(100dvh - var(--sat) - var(--sab) - 112px);
+    overflow-x: hidden; overflow-y: auto; padding: 8px;
+    border-radius: 14px; z-index: 51; overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+  .navbar .menu-head {
+    position: sticky; top: -8px; z-index: 2;
+    display: flex; align-items: center; justify-content: space-between;
+    min-height: 48px; margin: -8px -8px 6px; padding: 6px 10px 6px 14px;
+    background: var(--bg2); border-bottom: 1px solid var(--line2);
+    border-radius: 14px 14px 0 0;
+  }
+  .navbar .menu-head strong { font-size: 15px; }
+  .navbar .menu-close {
+    display: inline-grid; place-items: center; width: 40px; height: 40px; min-width: 40px;
+    border: 1px solid var(--line2); border-radius: 10px;
+    background: var(--bg3); color: var(--text);
+  }
+  .navbar .menu-item {
+    min-width: 0; min-height: 54px; padding: 10px 12px;
+    white-space: normal; overflow-wrap: anywhere; word-break: normal;
+  }
+  .navbar .menu-item b, .navbar .menu-item span {
+    display: block; max-width: 100%; white-space: normal; overflow-wrap: anywhere;
+  }
+  .navbar .menu-item b { font-size: 14px; line-height: 1.3; }
+  .navbar .menu-item span { font-size: 12px; line-height: 1.4; }
+  .navbar .menu-title { padding: 12px 10px 5px; }
+}
+@media (max-width: 600px) and (orientation: landscape) {
+  .navbar .menu-wrap { position: static; }
+  .navbar .menu {
+    position: fixed; top: calc(var(--sat) + 48px);
+    left: max(8px, var(--sal)); right: max(8px, var(--sar));
+    width: auto; max-width: none;
+    max-height: calc(100dvh - var(--sat) - var(--sab) - 58px);
+    overflow-x: hidden; overflow-y: auto; z-index: 51;
+  }
+}

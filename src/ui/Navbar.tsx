@@ -96,7 +96,13 @@ export function Navbar() {
           {menu && (
             <>
               <div className="menu-backdrop" onClick={() => setMenu(false)} />
-              <div className="menu" role="menu">
+              <div className="menu" role="menu" aria-label="Menu dự án">
+                <div className="menu-head">
+                  <strong>Dự án</strong>
+                  <button className="menu-close" type="button" onClick={() => setMenu(false)} aria-label="Đóng menu">
+                    <Icon name="close" size={20} />
+                  </button>
+                </div>
                 <button role="menuitem" className="menu-item" onClick={() => choose('blank')} aria-label="Dự án trống mới">
                   <b>Dự án trống mới</b>
                   <span>Bắt đầu một mạch mới từ đầu</span>

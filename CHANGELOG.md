@@ -1,4 +1,11 @@
-## 0.19.4 - Tối ưu thao tác đa thiết bị (điện thoại và laptop)
+# Changelog
+
+## 0.19.6 – Mobile menu repair
+- Fix project menu overflowing beyond the iPhone viewport.
+- Use a viewport-fixed, width-constrained, independently scrollable menu on phones.
+- Add a visible close control and improve wrapping and touch targets.
+- Keep desktop menu positioning and existing project actions unchanged.
+
 - Chuẩn hóa bố cục thanh công cụ trên màn hình nhỏ; ưu tiên vùng vẽ và hạn chế nút bị ép hoặc tràn.
 - Tăng vùng chạm cho các nút, trường nhập và điều khiển thư viện trên thiết bị cảm ứng.
 - Cải thiện bảng thuộc tính dạng bottom-sheet, thư viện dạng ngăn kéo, cuộn độc lập và vùng an toàn iPhone.
