@@ -52,6 +52,11 @@
         }
         window.addEventListener('error', function (e) {
           var t = e.target;
+          // Trang đang phục vụ mã nguồn (chưa build): chuyển sang bản build sẵn trong thư mục site/.
+          if (t && t !== window && /\/src\/main\.tsx/.test(t.src || '') && !/[?&]nosite=1/.test(location.search)) {
+            location.replace('./site/' + location.search.replace(/[?&]reset=1/, '') + location.hash);
+            return;
+          }
           if (t && t !== window && (t.src || t.href)) errs.push('Không tải được tệp: ' + (t.src || t.href));
           else errs.push(String(e.message || e.error) + (e.filename ? ' (' + e.filename + ':' + e.lineno + ')' : ''));
           if (!document.getElementById('root').children.length) show('Ứng dụng gặp lỗi khi tải hoặc khi chạy.');

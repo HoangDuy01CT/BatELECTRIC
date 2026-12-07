@@ -1,5 +1,11 @@
 # Nhật ký thay đổi
 
+## 0.19.3 - GitHub Pages không còn hiện lỗi khi phục vụ mã nguồn
+- Nguyên nhân màn hình trắng trên điện thoại: GitHub Pages đang để ở "Deploy from a branch" nên phục vụ thẳng `index.html` mã nguồn (tải `/src/main.tsx`), không phải bản build.
+- Gói mã nguồn nay có sẵn thư mục **site/** (bản đã build). Nếu trang gốc bị phục vụ dạng mã nguồn, nó **tự chuyển sang ./site/** và chạy bình thường, không cần đổi cài đặt Pages. Nếu dùng GitHub Actions thì vẫn chạy như cũ.
+- `npm run build` tự cập nhật thư mục site/ (scripts/sync-site.mjs). Sau khi sửa code, build rồi commit cả site/.
+- Đã thử: phục vụ nguyên cây mã nguồn (không build) bằng máy chủ tĩnh, mở trên giả lập iPhone: tự chuyển sang site/ và hiện giao diện.
+
 ## 0.19.2 - Chống màn hình trắng trên điện thoại
 - Thêm **khung bắt lỗi**: nếu giao diện gặp lỗi lúc vẽ, thay vì màn hình trắng sẽ hiện nội dung lỗi cùng hai nút "Mở lại, bỏ dự án gần nhất" và "Xoá toàn bộ dữ liệu rồi mở lại".
 - Mở dự án gần nhất khi vào trang được bọc để dự án hỏng không làm sập cả trang.

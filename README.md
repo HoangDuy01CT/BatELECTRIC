@@ -29,3 +29,6 @@ npm run build    # bản chạy thật trong dist/
 
 ## Gặp màn hình trắng?
 Mở địa chỉ trang kèm `?reset=1` (ví dụ `https://tên.github.io/repo/?reset=1`). Nếu vẫn lỗi, chụp màn hình dòng chữ đỏ hiện ra và gửi để tìm nguyên nhân. Đảm bảo Settings → Pages → Source là **GitHub Actions** và thư mục `.github/workflows` đã được đẩy lên (thư mục bắt đầu bằng dấu chấm hay bị bỏ sót khi tải lên bằng web).
+
+## Về thư mục site/
+`site/` là bản đã build, được `npm run build` cập nhật. Giữ nó trong repo: khi GitHub Pages để ở chế độ "Deploy from a branch", trang gốc sẽ tự chuyển sang `./site/`. Địa chỉ chạy được sẽ là `https://tên.github.io/repo/site/` (tự chuyển từ gốc). Muốn địa chỉ gốc chạy trực tiếp không chuyển hướng thì chọn Source = GitHub Actions.
