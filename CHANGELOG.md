@@ -1,3 +1,12 @@
+## 0.19.4 - Tối ưu thao tác đa thiết bị (điện thoại và laptop)
+- Chuẩn hóa bố cục thanh công cụ trên màn hình nhỏ; ưu tiên vùng vẽ và hạn chế nút bị ép hoặc tràn.
+- Tăng vùng chạm cho các nút, trường nhập và điều khiển thư viện trên thiết bị cảm ứng.
+- Cải thiện bảng thuộc tính dạng bottom-sheet, thư viện dạng ngăn kéo, cuộn độc lập và vùng an toàn iPhone.
+- Bổ sung bố cục riêng cho laptop có chiều rộng trung bình và điện thoại xoay ngang.
+- Cho phép phóng to trang theo cài đặt trợ năng của trình duyệt; thao tác zoom trên canvas vẫn dùng chụm hai ngón.
+- Đồng bộ CSS vào bản dựng sẵn trong site/ để GitHub Pages nhận được thay đổi ngay cả khi dùng gói site đã build.
+- Chưa thể chạy build/test tự động trong môi trường này do cài đặt dependencies bị timeout; cần kiểm tra trên thiết bị thật trước khi phát hành chính thức.
+
 # Nhật ký thay đổi
 
 ## 0.19.3 - GitHub Pages không còn hiện lỗi khi phục vụ mã nguồn

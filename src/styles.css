@@ -670,3 +670,116 @@ fieldset.lock-in { border: 0; margin: 0; padding: 0; min-width: 0; }
   .props .props-body { max-height: calc(72dvh - 56px); }
   .sim-body { max-height: 34dvh; }
 }
+
+/* ============ Responsive interaction pass: desktop + mobile ============ */
+html { min-height: 100%; }
+body { min-width: 320px; overscroll-behavior: none; }
+#root { min-height: 100%; }
+.app { min-height: 100vh; min-height: 100dvh; }
+button, input, select, textarea { touch-action: manipulation; }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 2px solid #e0a400; outline-offset: 2px;
+}
+
+/* Laptop nhỏ: không để hai panel chiếm hết vùng vẽ. */
+@media (min-width: 900px) and (max-width: 1199px) {
+  .main { grid-template-columns: 300px minmax(0, 1fr) 270px; }
+  .navbar { gap: 8px; padding-inline: 10px; }
+  .project-name { width: 170px; }
+  .view-switch button { padding-inline: 10px; }
+}
+
+/* Điện thoại và tablet dọc: ưu tiên vùng vẽ, mọi panel mở dạng lớp phủ. */
+@media (max-width: 899px) {
+  .app { grid-template-rows: auto minmax(0, 1fr); }
+  .navbar {
+    position: relative; display: flex; flex-wrap: wrap; align-content: center;
+    gap: 6px; padding: 7px max(10px, var(--sar)) 7px max(10px, var(--sal));
+  }
+  .brand { gap: 7px; }
+  .brand-mark { width: 32px; height: 32px; }
+  .project-name { flex: 1 1 90px; width: auto; max-width: 220px; min-height: 40px; }
+  .nav-actions { gap: 3px; }
+  .navbar > .run-btn { min-width: 42px; min-height: 42px; justify-content: center; }
+  .view-switch { order: 10; flex: 1 0 100%; min-width: 0; margin: 0; }
+  .view-switch button { min-height: 40px; white-space: nowrap; }
+  .main { min-height: 0; grid-template-columns: minmax(0, 1fr); overflow: hidden; }
+  .center { min-height: 0; width: 100%; }
+  .center > .workspace { min-height: 0; }
+  .canvas { touch-action: none; }
+  .toolbar { top: 8px; max-width: calc(100% - 16px); }
+  .toolbar .icon-btn { min-width: 44px; min-height: 44px; }
+  .fab-lib { bottom: calc(12px + var(--sab)); left: max(12px, var(--sal)); min-height: 46px; }
+  .has-sel .fab-lib { bottom: calc(12px + var(--sab)); }
+  .library-wrap {
+    top: var(--sat); bottom: var(--sab); left: var(--sal);
+    width: min(94vw, 440px); max-width: calc(100vw - var(--sal) - var(--sar));
+    padding: 0; border-radius: 0 14px 14px 0;
+  }
+  .library { min-height: 0; overflow: hidden; }
+  .lib-scroll, .lib-tabs { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+  .backdrop { inset: 0; }
+  .props {
+    left: var(--sal); right: var(--sar); bottom: var(--sab);
+    max-height: min(66dvh, 560px); padding-bottom: 0;
+    border-radius: 16px 16px 0 0;
+  }
+  .props .panel-head { min-height: 48px; padding: 7px 14px; }
+  .props .sheet-toggle { min-width: 44px; min-height: 44px; }
+  .props.expanded .props-body {
+    display: block; max-height: calc(min(66dvh, 560px) - 50px);
+    padding-bottom: max(18px, var(--sab)); overflow-y: auto;
+    overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  }
+  .props:not(.expanded) { max-height: 52px; }
+  .sim-panel { max-height: 32dvh; overflow: auto; overscroll-behavior: contain; }
+  .sim-body { max-height: 24dvh; padding-bottom: max(10px, var(--sab)); }
+  .modal-back { align-items: end; padding: 0; }
+  .modal { width: 100%; max-height: 88dvh; border-radius: 16px 16px 0 0; padding-bottom: max(18px, var(--sab)); }
+  .menu { max-height: min(72dvh, 620px); overflow-y: auto; overscroll-behavior: contain; }
+}
+
+@media (max-width: 520px) {
+  .navbar { gap: 5px; padding-inline: 8px; }
+  .brand-mark { width: 30px; height: 30px; }
+  .project-name { max-width: none; min-width: 0; padding-inline: 6px; font-size: 14px; }
+  .nav-actions { gap: 0; }
+  .nav-actions .icon-btn { width: 40px; min-width: 40px; height: 40px; }
+  .btn-menu { min-height: 40px; min-width: 40px; padding-inline: 9px; }
+  .navbar > .run-btn { min-width: 40px; min-height: 40px; padding-inline: 8px; }
+  .view-switch { padding: 2px; gap: 2px; }
+  .view-switch button { min-height: 42px; padding: 6px 4px; font-size: 10.5px; letter-spacing: 0; }
+  .toolbar { left: 6px; right: 6px; max-width: calc(100% - 12px); }
+  .toolbar .icon-btn { min-width: 42px; min-height: 42px; }
+  .sim-panel { max-height: 28dvh; }
+  .sim-body { max-height: 21dvh; }
+  .lib-body .lib-items { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lib-body .thumb { height: 76px; }
+  .props { max-height: min(70dvh, 600px); }
+  .props.expanded .props-body { max-height: calc(min(70dvh, 600px) - 50px); }
+}
+
+/* Điện thoại xoay ngang: giữ thanh điều khiển gọn để dành chiều cao cho sơ đồ. */
+@media (max-width: 899px) and (orientation: landscape) {
+  .navbar { flex-wrap: nowrap; gap: 5px; padding-block: 4px; }
+  .brand-text { display: none; }
+  .project-name { flex: 1 1 80px; }
+  .view-switch { order: 0; flex: 0 1 auto; width: auto; margin-left: auto; }
+  .view-switch button { min-height: 36px; padding: 4px 7px; font-size: 10px; }
+  .main { min-height: 0; }
+  .props { max-height: 76dvh; }
+  .props.expanded .props-body { max-height: calc(76dvh - 50px); }
+  .sim-panel { max-height: 38dvh; }
+}
+
+@media (pointer: coarse) {
+  .lib-item, .lib-group-head, .lib-tabs button, .btn, .btn-menu,
+  .run-btn, .view-switch button, .seg-btn, .wire-pick-btn, .color-chip,
+  .wp-cell, .wp-auto { min-height: 44px; }
+  .field, .props input, .props select, .props textarea { min-height: 42px; }
+  .pin-hit { r: 18px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .library-wrap, .props, .toolbar { transition: none !important; }
+}
