@@ -112,3 +112,100 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 @media (prefers-reduced-motion: reduce) {
   .library-wrap, .props, .toolbar { transition: none !important; }
 }
+
+/* ============ 0.19.5: iPhone-first responsive layout ============ */
+@media (max-width: 520px) and (orientation: portrait) {
+  /* Compacta vùng đầu trang: một hàng nhận diện + thao tác, một hàng chuyển chế độ. */
+  .navbar {
+    display: grid;
+    grid-template-columns: 34px minmax(0, 1fr) auto 42px;
+    grid-template-areas:
+      "brand project actions run"
+      "switch switch switch switch";
+    align-items: center;
+    gap: 6px;
+    padding: 7px max(8px, var(--sar)) 8px max(8px, var(--sal));
+    min-height: 0;
+  }
+  .navbar > .brand { grid-area: brand; width: 34px; }
+  .navbar .brand-mark { width: 32px; height: 32px; }
+  .navbar .brand-text { display: none; }
+  .navbar > .project-name {
+    grid-area: project;
+    width: 100%; max-width: none; min-width: 0;
+    min-height: 38px; padding: 5px 7px; font-size: 14px;
+  }
+  .navbar > .save-state { display: none; }
+  .navbar > .nav-actions { grid-area: actions; display: flex; gap: 1px; }
+  .navbar .nav-actions .icon-btn,
+  .navbar .nav-actions .btn-menu {
+    width: 38px; min-width: 38px; height: 40px; min-height: 40px; padding: 0;
+  }
+  .navbar > .run-btn {
+    grid-area: run; width: 42px; min-width: 42px; height: 42px; min-height: 42px;
+    padding: 0; justify-content: center; border-radius: 11px;
+  }
+  .navbar > .run-btn span { display: none; }
+  .navbar > .view-switch {
+    grid-area: switch; display: flex; width: 100%; min-width: 0; margin: 0;
+    padding: 2px; gap: 2px;
+  }
+  .navbar > .view-switch button {
+    flex: 1 1 50%; min-width: 0; min-height: 42px;
+    padding: 6px 3px; white-space: normal; line-height: 1.15;
+    font-size: clamp(10px, 2.7vw, 12px); letter-spacing: 0;
+  }
+
+  /* Thanh công cụ có nhiều hàng rõ ràng, không cắt mất nút bên phải. */
+  .toolbar {
+    left: 8px; right: 8px; top: 8px; transform: none;
+    width: auto; max-width: none; min-width: 0;
+    display: flex; flex-wrap: wrap; justify-content: flex-start;
+    gap: 3px; padding: 5px;
+    overflow: visible; border-radius: 12px;
+  }
+  .toolbar > .icon-btn { flex: 0 0 38px; width: 38px; min-width: 38px; height: 38px; min-height: 38px; }
+  .toolbar > .sep { display: none; }
+  .toolbar > .seg {
+    order: 5; flex: 1 0 100%; min-width: 0; display: flex;
+    width: 100%; gap: 2px;
+  }
+  .toolbar .seg-btn {
+    flex: 1 1 50%; min-width: 0; min-height: 38px;
+    padding: 6px 4px; font-size: 13px; white-space: nowrap;
+  }
+  .toolbar > .wire-color {
+    order: 6; flex: 1 1 145px; min-width: 0; min-height: 38px;
+    justify-content: center; padding-inline: 7px; font-size: 12px;
+  }
+  .toolbar > .zoom-pct { order: 8; flex: 0 0 42px; min-width: 42px; }
+  .toolbar > .icon-btn[aria-label="Thu nhỏ"] { order: 7; }
+  .toolbar > .icon-btn[aria-label="Phóng to"] { order: 9; }
+  .toolbar > .icon-btn[aria-label="Căn vừa màn hình"] { order: 10; }
+  .toolbar .icon-btn { min-width: 38px; min-height: 38px; }
+
+  /* Vùng vẽ tận dụng phần chiều cao còn lại; nút thư viện tránh Home Indicator. */
+  .center { min-height: 0; }
+  .workspace { inset: 0; }
+  .fab-lib {
+    left: max(12px, var(--sal));
+    bottom: calc(12px + var(--sab));
+    min-height: 44px; padding: 9px 14px;
+    box-shadow: 0 3px 12px rgba(0,0,0,.28);
+  }
+  .has-sel .fab-lib { bottom: calc(12px + var(--sab)); }
+  .props { bottom: var(--sab); }
+}
+
+/* Màn hình thấp hoặc iPhone xoay ngang: ưu tiên chiều cao vùng vẽ. */
+@media (max-width: 899px) and (orientation: landscape) {
+  .navbar { padding-top: max(4px, var(--sat)); }
+  .toolbar { max-height: calc(100% - 16px); }
+}
+
+/* iOS Safari: tránh kéo trang nền và giữ thao tác chạm ổn định. */
+@supports (-webkit-touch-callout: none) {
+  html, body, #root { height: 100%; min-height: 100%; }
+  body { overscroll-behavior: none; }
+  .toolbar, .lib-scroll, .props .props-body, .menu { -webkit-overflow-scrolling: touch; }
+}

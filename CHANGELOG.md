@@ -164,3 +164,9 @@
 
 ## 0.1.0
 - Bốn giai đoạn đầu: thư viện, đấu dây và đồng bộ hai chế độ, mô phỏng, lưu/xuất.
+
+## 0.19.5 — Tối ưu thao tác iPhone
+- Thu gọn thanh đầu trang thành bố cục hai hàng, giữ nguyên các thao tác dự án và chạy mô phỏng.
+- Chuyển thanh công cụ thành bố cục nhiều hàng trên iPhone để không bị cắt nút.
+- Cải thiện vùng chạm, vùng an toàn iOS và vị trí nút Thư viện.
+- Không thay đổi dữ liệu mạch hoặc logic mô phỏng.
