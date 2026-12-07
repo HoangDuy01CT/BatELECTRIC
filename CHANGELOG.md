@@ -170,3 +170,9 @@
 - Chuyển thanh công cụ thành bố cục nhiều hàng trên iPhone để không bị cắt nút.
 - Cải thiện vùng chạm, vùng an toàn iOS và vị trí nút Thư viện.
 - Không thay đổi dữ liệu mạch hoặc logic mô phỏng.
+
+
+## Bản đóng gói sửa lỗi triển khai 0.19.5
+- Đồng bộ stylesheet responsive vào cả `site/assets/` và `BATELECTRIC-site.zip` (bản build triển khai).
+- Tăng phiên bản cache Service Worker để iPhone không tiếp tục dùng CSS cũ đã lưu.
+- Không thay đổi logic mô phỏng hoặc dữ liệu dự án.
