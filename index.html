@@ -28,11 +28,21 @@
       <p id="boot-why" style="margin:0 0 12px"></p>
       <p style="margin:0 0 6px"><b>Nếu bạn đang mở trên GitHub Pages:</b> trang đang phục vụ <u>mã nguồn</u> thay vì <u>bản đã build</u>. Vào Settings → Pages → Source chọn <b>GitHub Actions</b> (rồi chạy lại workflow), hoặc tải lên nội dung của gói <b>BATELECTRIC-site.zip</b> (có sẵn index.html đã build).</p>
       <p style="margin:0 0 6px"><b>Nếu đã từng mở được:</b> xoá dữ liệu trang web (Cài đặt Safari → Nâng cao → Dữ liệu trang web) rồi mở lại.</p>
+      <p style="margin:0 0 6px"><b>Cách gỡ nhanh:</b> thêm <code>?reset=1</code> vào cuối địa chỉ trang rồi mở lại (gỡ bản lưu cũ, không xoá dự án).</p>
       <pre id="boot-err" style="white-space:pre-wrap;color:#ff8a82;font-size:12px"></pre>
     </div>
     <script>
       (function () {
-        var errs = [];
+        // Mở trang với ?reset=1 để gỡ service worker, xoá bộ nhớ đệm và dự án gần nhất rồi tải lại bản mới.
+        if (/[?&]reset=1/.test(location.search)) {
+          try { localStorage.removeItem('batelectric.last.v1'); } catch (e) {}
+          var jobs = [];
+          if (navigator.serviceWorker) jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); }));
+          if (window.caches) jobs.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }));
+          Promise.all(jobs).catch(function () {}).then(function () { location.replace(location.pathname); });
+          return;
+        }
+        var errs = window.__bootErrors = [];
         function show(why) {
           var m = document.getElementById('boot-msg');
           if (!m) return;

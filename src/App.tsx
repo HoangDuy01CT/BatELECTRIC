@@ -23,9 +23,13 @@ export default function App() {
 
   // Mở lại dự án gần nhất khi vào trang.
   useEffect(() => {
-    const id = lastProjectId();
-    const p = id ? loadProject(id) : null;
-    if (p) useStore.getState().openProject(p);
+    try {
+      const id = lastProjectId();
+      const p = id ? loadProject(id) : null;
+      if (p) useStore.getState().openProject(p);
+    } catch {
+      /* dự án cũ hỏng: bỏ qua, mở trang trống */
+    }
   }, []);
 
   // Tự lưu sau mỗi thay đổi (chờ 700 ms cho gọn).

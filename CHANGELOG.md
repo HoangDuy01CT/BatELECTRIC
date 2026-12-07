@@ -1,5 +1,12 @@
 # Nhật ký thay đổi
 
+## 0.19.2 - Chống màn hình trắng trên điện thoại
+- Thêm **khung bắt lỗi**: nếu giao diện gặp lỗi lúc vẽ, thay vì màn hình trắng sẽ hiện nội dung lỗi cùng hai nút "Mở lại, bỏ dự án gần nhất" và "Xoá toàn bộ dữ liệu rồi mở lại".
+- Mở dự án gần nhất khi vào trang được bọc để dự án hỏng không làm sập cả trang.
+- Thêm **?reset=1**: mở địa chỉ trang kèm `?reset=1` để gỡ service worker, xoá bộ nhớ đệm và dự án gần nhất rồi tải bản mới (không xoá các dự án đã lưu).
+- Màn hình lỗi khởi động ghi thêm thông báo lỗi của giao diện.
+- Giới hạn: tôi chưa tái hiện được lỗi màn hình trắng bạn gặp (đã thử cập nhật bản mới trên giả lập iPhone, mở 24 mạch mẫu ở dạng dự án đã lưu, kể cả thiếu thông số: đều chạy bình thường), nên bản này là biện pháp chẩn đoán và khôi phục chứ chưa chắc là sửa đúng nguyên nhân.
+
 ## 0.19.1 - Băng tải dài hơn
 - Băng tải (nhóm Tải điện) dài từ 300 lên 480 đơn vị; thùng hàng đi quãng đường dài hơn (220 thay vì 100), chạy chậm lại cho dễ nhìn. Chân, thông số, mô phỏng không đổi; hai mạch mẫu băng tải vẫn không bị chồng thiết bị.
 

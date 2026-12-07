@@ -26,3 +26,6 @@ npm run build    # bản chạy thật trong dist/
 
 ## Cấu trúc
 `src/model` dữ liệu mạch trung tâm · `src/devices` định nghĩa thiết bị · `src/renderers` vẽ 2D / nguyên lý · `src/wiring` dây · `src/simulation` bộ máy mô phỏng, PLC, mạch mẫu · `src/storage` lưu/nhập dự án · `src/export` PNG/PDF.
+
+## Gặp màn hình trắng?
+Mở địa chỉ trang kèm `?reset=1` (ví dụ `https://tên.github.io/repo/?reset=1`). Nếu vẫn lỗi, chụp màn hình dòng chữ đỏ hiện ra và gửi để tìm nguyên nhân. Đảm bảo Settings → Pages → Source là **GitHub Actions** và thư mục `.github/workflows` đã được đẩy lên (thư mục bắt đầu bằng dấu chấm hay bị bỏ sót khi tải lên bằng web).
