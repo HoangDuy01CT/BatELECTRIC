@@ -8,12 +8,12 @@ import { useStore } from '../src/store/useStore';
 describe('thư viện thiết bị', () => {
   it('đủ 11 nhóm, 114 thiết bị và mỗi thiết bị khai báo đầy đủ', () => {
     expect(CATEGORIES).toHaveLength(12);
-    expect(DEVICES).toHaveLength(141);
+    expect(DEVICES).toHaveLength(158);
     for (const c of CATEGORIES) expect(DEVICES.some((d) => d.category === c.id), c.id).toBe(true);
     // số thiết bị theo từng nhóm khớp danh mục yêu cầu
     const count = (id: string) => DEVICES.filter((d) => d.category === id).length;
     expect(Object.fromEntries(CATEGORIES.map((c) => [c.id, count(c.id)]))).toEqual({
-      protect: 20, operator: 25, load: 14, drive: 7, sensor: 9, power: 8, electronic: 16, meter: 14, pneumatic: 15, wiring: 4, automation: 6, hydraulic: 3,
+      protect: 34, operator: 25, load: 15, drive: 9, sensor: 9, power: 8, electronic: 16, meter: 14, pneumatic: 15, wiring: 4, automation: 6, hydraulic: 3,
     });
     for (const d of DEVICES) {
       expect(CATEGORIES.some((c) => c.id === d.category), d.type).toBe(true);

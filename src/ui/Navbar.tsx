@@ -168,7 +168,8 @@ export function Navbar() {
           onClick={paused ? resumeSim : pauseSim}
           aria-label={paused ? 'Tiếp tục mô phỏng' : 'Tạm dừng mô phỏng'}
         >
-          <span>{paused ? '▶ Tiếp tục' : '❚❚ Tạm dừng'}</span>
+          <span className="pz-ico">{paused ? '▶' : '❚❚'}</span>
+          <span className="pz-txt"> {paused ? 'Tiếp tục' : 'Tạm dừng'}</span>
         </button>
       )}
       <button

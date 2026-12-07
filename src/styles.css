@@ -279,6 +279,7 @@ h2, h3 { margin: 0; }
 /* ------------------------------ Giai đoạn 3: mô phỏng ------------------------------ */
 fieldset.props-body { border: 0; margin: 0; min-width: 0; }
 fieldset.lock:disabled { opacity: 0.55; }
+fieldset.lock-in { border: 0; margin: 0; padding: 0; min-width: 0; }
 .menu-wrap { position: relative; }
 .btn-menu {
   display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 10px; border-radius: 8px;
@@ -551,3 +552,121 @@ fieldset.lock:disabled { opacity: 0.55; }
 .wire-group.selected .wire-b, .wire-group:hover .wire-b { stroke: var(--wcb) !important; filter: none; }
 .color-end { margin: 6px 0 2px; font-size: 12px; font-weight: 700; color: var(--muted, #6b7280); }
 .color-chip.same { font-size: 11px; width: auto; padding: 0 8px; border-radius: 12px; }
+
+/* Bàn phím biến tần INVT */
+.kp { background: #1d2025; border: 1px solid #3a3d46; border-radius: 10px; padding: 10px; margin-bottom: 10px; color: #e7e9ee; }
+.kp-screen { background: #0b0b0d; border: 1px solid #2b2d34; border-radius: 6px; padding: 8px 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.kp-digits { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 34px; font-weight: 700; letter-spacing: 0.08em; color: #ff3b30; text-shadow: 0 0 8px rgba(255, 59, 48, 0.6); min-width: 6ch; }
+.kp-digits.flash { animation: kpflash 1s steps(2, start) infinite; }
+@keyframes kpflash { 50% { opacity: 0.35; } }
+.kp-units { display: grid; grid-template-columns: repeat(3, auto); gap: 2px 8px; font-size: 10px; font-weight: 700; color: #5a2a27; }
+.kp-unit.on { color: #ff3b30; text-shadow: 0 0 6px rgba(255, 59, 48, 0.7); }
+.kp-unit.run.on { color: #4ade80; text-shadow: 0 0 6px rgba(74, 222, 128, 0.7); }
+.kp-hint { margin: 6px 0 0; font-size: 12px; color: #c9ced8; min-height: 1.2em; }
+.kp-hint.small { font-size: 11px; color: #9097a3; }
+.kp-keys { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
+.kp-key { min-height: 40px; border-radius: 8px; border: 1px solid #4a4e58; background: linear-gradient(#3a3e47, #2a2d34); color: #e7e9ee; font-size: 12px; font-weight: 700; cursor: pointer; padding: 4px; }
+.kp-key:active { transform: translateY(1px); background: #23262c; }
+.kp-key.run { background: linear-gradient(#2f9e5b, #1f7a43); }
+.kp-key.stop { background: linear-gradient(#d24a42, #a8332c); }
+@media (pointer: coarse) { .kp-key { min-height: 46px; } }
+
+/* ============ 0.12.1: tối ưu điện thoại ============ */
+@media (max-width: 899px) {
+  /* Thanh công cụ: cuộn ngang thay vì bị cắt hai đầu */
+  .toolbar {
+    left: 8px; right: 8px; transform: none; max-width: none; justify-content: flex-start;
+    overflow-x: auto; overflow-y: hidden; scrollbar-width: none; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain;
+  }
+  .toolbar::-webkit-scrollbar { display: none; }
+  .toolbar > * { flex: none; }
+  .toolbar .icon-btn { min-width: 40px; min-height: 40px; }
+  .wire-color select { max-width: 96px; font-size: 13px; min-height: 36px; }
+  .seg-btn { padding: 8px 10px; font-size: 13px; min-height: 36px; }
+  /* Bảng mô phỏng gọn hơn, bảng thuộc tính không đè lên */
+  .sim-body { max-height: 20dvh; font-size: 13px; }
+  .has-sel .center { padding-bottom: calc(68px + var(--sab)); }
+  .has-sel .fab-lib { bottom: 12px; }
+  .props { max-height: 60dvh; overscroll-behavior: contain; }
+  .props .props-body { overflow-y: auto; -webkit-overflow-scrolling: touch; max-height: calc(60dvh - 56px); }
+  /* Thanh trên: tên dự án không bị ép */
+  .project-name { min-width: 80px; }
+  .navbar { padding-top: max(6px, var(--sat)); }
+  .modal { max-height: 88dvh; }
+  .field, select, input, textarea { font-size: 16px; } /* tránh iOS tự phóng to khi chạm ô nhập */
+}
+@media (max-width: 520px) {
+  .run-btn.pause .pz-txt { display: none; }
+  .run-btn.pause { padding: 0; min-width: 44px; justify-content: center; }
+  .lib-tabs { width: 72px; }
+  .lib-tabs button { font-size: 12px; padding: 12px 4px; }
+}
+
+/* ============ 0.13.0: bảng chọn màu dây ============ */
+.wire-picker { width: min(560px, 100%); }
+.wp-auto { width: 100%; margin: 8px 0; padding: 10px; border-radius: 10px; border: 1px solid #cbd5e1; background: #fff; color: #334155; font-weight: 600; cursor: pointer; }
+.wp-auto.on { border-color: #22c55e; box-shadow: 0 0 0 2px rgba(34,197,94,.3); }
+.wp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.wp-cell { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px; border-radius: 10px; border: 2px solid transparent; background: #f1f4f6; color: #334155; font-size: 12px; cursor: pointer; }
+.wp-cell.on { border-color: #22c55e; }
+.wp-custom { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; padding: 10px; border: 1.5px solid #22c55e; border-radius: 10px; color: #15803d; font-weight: 600; }
+.wp-custom label { display: inline-flex; align-items: center; gap: 8px; }
+.wp-custom input[type=color] { width: 44px; height: 36px; padding: 0; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; }
+.wire-color-btn { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line2, #cbd5e1); background: #fff; color: #334155; border-radius: 8px; padding: 2px 8px; font-size: 12px; cursor: pointer; min-height: 36px; }
+.wire-pick-btn { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 8px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; color: #334155; font-size: 13px; cursor: pointer; }
+@media (max-width: 899px) { .sheet-modal { align-items: end; padding: 0; } .sheet-modal .modal { border-radius: 16px 16px 0 0; max-height: 88dvh; } }
+
+/* Băng tải: nét đứt trên dây băng chạy khi thiết bị hoạt động, theo chiều quay */
+.is-active .belt-run { animation: beltrun 0.9s linear infinite; }
+.dir-rev.is-active .belt-run { animation-direction: reverse; }
+@keyframes beltrun { to { stroke-dashoffset: -20; } }
+
+/* Dây đang mang dòng: chấm sáng chạy dọc dây (chỉ báo "có dòng", chưa phản ánh chiều dòng thực) */
+.wire-flow { display: none; fill: none; pointer-events: none; }
+.wire-group.sim.flowing .wire-flow {
+  display: block; stroke: rgba(255, 255, 255, 0.92); stroke-width: 2.4; stroke-linecap: round;
+  stroke-dasharray: 0.1 15; animation: wireflow 0.9s linear infinite;
+}
+.wires-schematic .wire-group.sim.flowing .wire-flow { stroke: #f2c230; stroke-width: 2.2; }
+@keyframes wireflow { to { stroke-dashoffset: -15.1; } }
+@media (prefers-reduced-motion: reduce) { .wire-group.sim.flowing .wire-flow, .is-active .belt-run { animation: none; } }
+
+/* Xi lanh: cần piston duỗi / thu và con trượt xi lanh không cần chạy mượt */
+.cyl-rod, .cyl-car { transform-box: fill-box; transition: transform .7s ease-in-out; }
+.cyl-rod { transform-origin: left center; }
+.is-active .cyl-rod { transform: scaleX(1.55); }
+.is-active .cyl-car { transform: translateX(34px); }
+@media (prefers-reduced-motion: reduce) { .cyl-rod, .cyl-car { transition: none; } }
+
+/* Bảng mã chức năng INVT */
+.kp-table { margin-top: 8px; border-top: 1px solid #2b2d34; padding-top: 6px; }
+.kp-table summary { cursor: pointer; font-size: 12px; font-weight: 700; color: #f2c230; }
+.kp-tools { display: flex; gap: 6px; margin: 6px 0; }
+.kp-tools select, .kp-tools input { min-width: 0; font-size: 16px; background: #0b0b0d; color: #e7e9ee; border: 1px solid #3a3d46; border-radius: 6px; padding: 4px 6px; }
+.kp-tools input { flex: 1; }
+.kp-rows { list-style: none; margin: 0; padding: 0; max-height: 320px; overflow: auto; }
+.kp-rows li { padding: 6px 0; border-bottom: 1px solid #2b2d34; font-size: 12px; }
+.kp-rows li.bad .kp-rn { color: #f59e0b; }
+.kp-rv { display: flex; flex-direction: column; gap: 2px; margin-top: 3px; }
+.kp-rv select, .kp-rv input { font-size: 16px; background: #0b0b0d; color: #e7e9ee; border: 1px solid #3a3d46; border-radius: 6px; padding: 4px 6px; max-width: 100%; }
+.kp-rv small { color: #9097a3; font-size: 10.5px; }
+.kp-rv small.n { color: #c9a227; }
+.kp-tag { font-size: 9.5px; padding: 1px 5px; border-radius: 8px; margin-left: 4px; font-weight: 700; }
+.kp-tag.real { background: #14532d; color: #86efac; }
+.kp-tag.store { background: #3a3d46; color: #c9ced8; }
+.kp-tag.live { background: #1e3a5f; color: #93c5fd; }
+
+.kp-desc summary { cursor: pointer; font-size: 10.5px; color: #93c5fd; }
+.kp-desc pre { white-space: pre-wrap; font: 11px/1.4 inherit; font-family: inherit; color: #c9ced8; margin: 4px 0 0; max-height: 160px; overflow: auto; }
+
+/* ============ 0.18.0: điện thoại xoay ngang / màn hình thấp ============ */
+.run-btn.pause { min-width: 44px; justify-content: center; }
+.run-btn.pause .pz-ico { display: inline; }
+@media (max-height: 520px) and (orientation: landscape) {
+  .navbar { flex-wrap: nowrap; padding: 4px 10px; gap: 8px; }
+  .view-switch { order: 0; width: auto; flex: 1; max-width: 340px; margin-left: 8px; }
+  .view-switch button { min-height: 36px; padding: 4px 6px; white-space: nowrap; font-size: 11px; }
+  .props { max-height: 72dvh; }
+  .props .props-body { max-height: calc(72dvh - 56px); }
+  .sim-body { max-height: 34dvh; }
+}

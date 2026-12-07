@@ -13,7 +13,7 @@ import type { DeviceStatus, SimMessage } from './types';
 
 /** Thiết bị có vỏ kim loại cần nối PE khi có điện. */
 const NEEDS_PE = new Set([
-  'motor3', 'motor1', 'motor3_kdb', 'motor_2speed', 'motor_dc', 'motor_vibration', 'motor_brake', 'servo', 'stepper',
+  'motor3', 'motor1', 'motor3_kdb', 'conveyor', 'motor_2speed', 'motor_dc', 'motor_vibration', 'motor_brake', 'servo', 'stepper', 'servo_drive',
   'vfd', 'psu', 'compressor', 'socket',
 ]);
 

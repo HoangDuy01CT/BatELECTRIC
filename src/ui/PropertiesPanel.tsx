@@ -5,8 +5,11 @@ import { DeviceThumb } from '../library/DeviceThumb';
 import type { ParamDef, Side } from '../model/types';
 import { useStore } from '../store/useStore';
 import { CommitInput } from './CommitInput';
-import { MODEL_PARAM, paramLabelOf, pinLabelOf, presetOf } from '../devices/models';
+import { VfdKeypad } from './VfdKeypad';
+import { isInvt } from '../devices/invt';
+import { MODEL_PARAM, paramHidden, paramLabelOf, pinLabelOf, presetOf } from '../devices/models';
 import { WIRE_COLORS } from '../wiring/paths';
+import { WirePicker, WireSample } from './WirePicker';
 import { Icon } from './icons';
 
 const SIDE_NAME: Record<Side, string> = { top: 'Trên', bottom: 'Dưới', left: 'Trái', right: 'Phải' };
@@ -71,6 +74,7 @@ export function PropertiesPanel() {
   const running = useStore((s) => s.sim !== null);
   const [typeNote, setTypeNote] = useState('');
   const [expanded, setExpanded] = useState(false);
+  const [picker, setPicker] = useState<'A' | 'B' | null>(null);
   const [tagError, setTagError] = useState('');
 
   const device = selectedId ? project.devices[selectedId] : undefined;
@@ -113,33 +117,21 @@ export function PropertiesPanel() {
           </div>
           <h3>Màu dây</h3>
           <div className="color-end">Đầu A · {endText(wire.from)}</div>
-          <div className="color-grid" role="group" aria-label="Màu dây đầu A">
-            <button className={`color-chip auto${!wire.color ? ' on' : ''}`} onClick={() => setConnectionColor(wire.id, null, 'A')} title="Tự động theo tên chân">A</button>
-            {WIRE_COLORS.map((c) => (
-              <button
-                key={c.value}
-                className={`color-chip${wire.color === c.value ? ' on' : ''}`}
-                style={{ background: c.value }}
-                title={`Đầu A: ${c.name}`}
-                aria-label={`Đầu A ${c.name}`}
-                onClick={() => setConnectionColor(wire.id, c.value, 'A')}
-              />
-            ))}
-          </div>
+          <button className="wire-pick-btn" onClick={() => setPicker('A')} aria-label="Chọn màu dây đầu A">
+            <WireSample color={wire.color ?? null} size={0.8} /> <span>{wire.color ? (WIRE_COLORS.find((c) => c.value === wire.color)?.name ?? 'Màu tuỳ chỉnh') : 'Tự động theo tên chân'}</span>
+          </button>
           <div className="color-end">Đầu B · {endText(wire.to)}</div>
-          <div className="color-grid" role="group" aria-label="Màu dây đầu B">
-            <button className={`color-chip same${!wire.colorB ? ' on' : ''}`} onClick={() => setConnectionColor(wire.id, null, 'B')} title="Đầu B cùng màu đầu A">= A</button>
-            {WIRE_COLORS.map((c) => (
-              <button
-                key={c.value}
-                className={`color-chip${wire.colorB === c.value ? ' on' : ''}`}
-                style={{ background: c.value }}
-                title={`Đầu B: ${c.name}`}
-                aria-label={`Đầu B ${c.name}`}
-                onClick={() => setConnectionColor(wire.id, c.value, 'B')}
-              />
-            ))}
-          </div>
+          <button className="wire-pick-btn" onClick={() => setPicker('B')} aria-label="Chọn màu dây đầu B">
+            <WireSample color={wire.colorB ?? wire.color ?? null} size={0.8} /> <span>{wire.colorB ? (WIRE_COLORS.find((c) => c.value === wire.colorB)?.name ?? 'Màu tuỳ chỉnh') : 'Cùng màu đầu A'}</span>
+          </button>
+          {picker && (
+            <WirePicker
+              value={picker === 'A' ? wire.color ?? null : wire.colorB ?? null}
+              autoLabel={picker === 'A' ? 'Tự động theo tên chân' : 'Cùng màu đầu A'}
+              onPick={(c) => setConnectionColor(wire.id, c, picker)}
+              onClose={() => setPicker(null)}
+            />
+          )}
           <h3>Dây dẫn (tính sụt áp)</h3>
           <div className="row">
             <label>Tiết diện (mm²)</label>
@@ -201,7 +193,14 @@ export function PropertiesPanel() {
           </dl>
         </fieldset>
       ) : (
-        <fieldset className="props-body lock" disabled={running}>
+        <div className="props-body">
+          {device.type === 'vfd' && isInvt(device) && (
+            <>
+              <h3>Bàn phím vận hành</h3>
+              <VfdKeypad key={device.id} device={device} />
+            </>
+          )}
+        <fieldset className="lock-in lock" disabled={running}>
           <div className="dev-head">
             <span className="thumb big">
               <DeviceThumb def={def} />
@@ -253,7 +252,7 @@ export function PropertiesPanel() {
           {tagError && <p className="error-note">{tagError}</p>}
 
           {def.params.length > 0 && <h3>Thông số</h3>}
-          {def.params.filter((p) => !p.hidden).map((p) => (
+          {def.params.filter((p) => !p.hidden && !paramHidden(device, p.key)).map((p) => (
             <div className="row" key={p.key}>
               <label>
                 {paramLabelOf(device, p)}
@@ -299,6 +298,7 @@ export function PropertiesPanel() {
           <h3>Nguyên lý hoạt động</h3>
           <p className="desc">{def.description}</p>
         </fieldset>
+        </div>
       )}
     </aside>
   );

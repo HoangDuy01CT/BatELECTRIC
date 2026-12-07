@@ -18,6 +18,7 @@ export const MSG_CATS: { id: MsgCat; name: string }[] = [
   { id: 'guide', name: 'Hướng dẫn' },
 ];
 
+import { kindOf } from '../devices/variants';
 const BREAKERS = ['mcb', 'mccb', 'acb', 'rcd', 'rcbo', 'mpcb', 'fuse'];
 
 /** Xếp thông báo vào nhóm: theo nội dung trước, rồi theo loại thiết bị phát ra thông báo. */
@@ -32,7 +33,7 @@ export function classify(m: SimMessage, project: CircuitProject): MsgCat {
   const type = m.deviceId ? project.devices[m.deviceId]?.type : undefined;
   if (type) {
     if (type === 'voltmeter' || type === 'freqmeter') return 'measure';
-    if (type === 'thermal' || type === 'protection' || BREAKERS.includes(type)) return 'protect';
+    if (type === 'thermal' || type === 'protection' || BREAKERS.includes(kindOf(type))) return 'protect';
   }
   if (/mất pha|nhảy|rơ-le nhiệt|áp tô mát/i.test(t)) return 'protect';
   return 'device';
@@ -74,7 +75,8 @@ const REQUIRED: Record<string, string[][]> = {
   contactor: [['A1', 'A2']], relay: [['A1', 'A2']], timer: [['A1', 'A2']], solenoid: [['A1', 'A2']],
   lamp: [['X1', 'X2']], lamp_green: [['X1', 'X2']], lamp_red: [['X1', 'X2']], lamp_yellow: [['X1', 'X2']],
   bulb: [['X1', 'X2']], fluorescent: [['X1', 'X2']], buzzer: [['X1', 'X2']],
-  motor3: [['U1', 'V1', 'W1']], motor3_kdb: [['U1', 'V1', 'W1']], motor_2speed: [['U1', 'V1', 'W1']], motor_vibration: [['U1', 'V1', 'W1']],
+  motor3: [['U1', 'V1', 'W1']], motor3_kdb: [['U', 'V', 'W']], conveyor: [['U', 'V', 'W']], motor_2speed: [['U1', 'V1', 'W1']], motor_vibration: [['U1', 'V1', 'W1']],
+  stepper_driver: [['V+', 'V-']], servo_drive: [['L1', 'L2']],
   motor1: [['L', 'N']], motor_dc: [['A+', 'A-']], plc: [['L', 'N']], psu: [['L', 'N']], voltmeter: [['1', '2']],
   proximity: [['BN', 'BU']], photo: [['BN', 'BU']], level: [['BN', 'BU']], laser: [['BN', 'BU']],
 };
@@ -165,7 +167,7 @@ export function diagnose(ctx: DiagCtx): { messages: SimMessage[]; status: Record
       if (sim.inputs[id]) push('protect', 'error', `Relay nhiệt ${d.tag} đã nhảy do quá tải: tiếp điểm 95-96 hở, 97-98 đóng. Bấm vào relay để reset.`, id);
       else if (h > 0) push('overload', 'warn', `Quá tải: ${d.tag} đang tích nhiệt ${h.toFixed(1)}/${after} s, sắp nhảy nếu tải không giảm.`, id);
     }
-    if (BREAKERS.includes(d.type) && d.type !== 'fuse' && sim.inputs[id] === false)
+    if (BREAKERS.includes(kindOf(d.type)) && kindOf(d.type) !== 'fuse' && sim.inputs[id] === false)
       push('protect', 'info', `Thiết bị bảo vệ ${d.tag} đang CẮT (OFF): mạch phía sau không có điện. Bấm vào để đóng lại.`, id);
     if (d.type === 'timer') {
       const t = sim.timers[id];

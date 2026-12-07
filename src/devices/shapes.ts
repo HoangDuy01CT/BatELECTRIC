@@ -14,7 +14,7 @@ export const GREEN = '#2ea55b';
 export const BLUE = '#3b82d6';
 export const WHITE = '#f4f5f7';
 
-type Opt = Paint & { r?: number; on?: Paint; show?: 'on' | 'off'; dash?: string };
+type Opt = Paint & { r?: number; on?: Paint; show?: 'on' | 'off' | 'trip' | 'ok'; dash?: string };
 
 export const rect = (x: number, y: number, w: number, h: number, o: Opt = {}): Shape => ({
   t: 'rect',
@@ -52,7 +52,7 @@ export const text = (
     anchor?: 'start' | 'middle' | 'end';
     weight?: number;
     on?: Paint;
-    show?: 'on' | 'off';
+    show?: 'on' | 'off' | 'trip' | 'ok';
     bind?: TextBind;
   } = {},
 ): Shape => ({ t: 'text', x, y, text: s, size: 12, anchor: 'middle', fill: INK, ...o });

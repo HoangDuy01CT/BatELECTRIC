@@ -70,8 +70,10 @@ export const USAGE: Record<string, [string, string]> = {
   hyd_valve: ['Van phân phối: đổi hướng dầu', 'Đang có điện: van đổi hướng (chưa mô phỏng dầu)'],
   hyd_cyl: ['Xi lanh thủy lực: tạo lực đẩy lớn', 'Đang hoạt động (chưa mô phỏng dầu)'],
   /* Còn lại (chưa mô phỏng chức năng) */
-  servo: ['Servo: điều khiển vị trí/tốc độ chính xác', 'Đang có điện: servo'],
-  stepper: ['Động cơ bước: quay từng bước theo xung', 'Đang có điện: động cơ bước'],
+  servo: ['Servo: quay theo lệnh của driver, có encoder phản hồi', 'Đang chạy theo driver servo'],
+  stepper: ['Động cơ bước: quay từng bước theo xung từ driver', 'Đang chạy theo driver bước'],
+  stepper_driver: ['Driver bước: biến xung PUL/DIR thành dòng cấp cho 2 cuộn dây', 'Đang có điện: driver bước'],
+  servo_drive: ['Driver servo: cấp điện U-V-W cho servo theo lệnh SON/CCW/CW', 'Đang có điện: driver servo'],
   brake: ['Phanh điện từ: giữ/dừng trục động cơ', 'Đang có điện: phanh nhả'],
   dol: ['Khởi động trực tiếp động cơ', 'Đang có điện: khởi động trực tiếp'],
   softstart: ['Khởi động mềm: tăng điện áp từ từ', 'Đang có điện: khởi động mềm'],

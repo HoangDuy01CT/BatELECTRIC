@@ -1,4 +1,5 @@
 import type { DeviceInstance, ParamDef } from '../model/types';
+import { INVT_MODEL, invtDefaults } from './invt';
 
 /**
  * Mẫu / thương hiệu cho Biến tần và PLC.
@@ -19,6 +20,8 @@ export interface ModelPreset {
   pinLabels?: Record<string, string>;
   /** Nhãn thông số theo hãng (có mã tham số), khoá là khoá thông số. */
   paramLabels?: Record<string, string>;
+  /** Thông số chung không dùng ở mẫu này (ẩn khỏi bảng thuộc tính). */
+  hideParams?: string[];
   /** Giá trị đặt khi chọn mẫu này. */
   params: Record<string, string | number>;
 }
@@ -127,6 +130,15 @@ export const VFD_MODELS: ModelPreset[] = [
       speed2: 'St2 Tần số đa cấp 2 (P2)',
     },
     params: { accel: 5, decel: 10, minFreq: 1, maxFreq: 50, speed1: 10, speed2: 20 },
+  },
+  {
+    name: INVT_MODEL,
+    brand: 'INVT',
+    note:
+      'Có bàn phím vận hành và mã chức năng P00.xx, P01.xx, P02.xx, P05.xx, P06.xx, P10.xx như Goodrive: sửa mã trên bàn phím sẽ đổi cách chạy. Mặc định xuất xưởng: lệnh chạy bằng bàn phím (P00.01 = 0) - muốn chạy bằng S1/S2 đặt P00.01 = 1. Mã theo trí nhớ về dòng Goodrive, đối chiếu tài liệu hãng.',
+    pinLabels: { L1: 'R', L2: 'S', L3: 'T', FWD: 'S1', REV: 'S2', COM: 'COM', DI3: 'S3', DI4: 'S4', R1A: 'RO1A', R1C: 'RO1C' },
+    hideParams: ['frequency', 'accel', 'decel', 'minFreq', 'maxFreq', 'speed1', 'speed2'],
+    params: { ...invtDefaults() },
   },
 ];
 
@@ -237,6 +249,9 @@ export function presetParams(type: string, name: string): Record<string, string 
 export function pinLabelOf(d: Pick<DeviceInstance, 'type' | 'params'>, pinId: string, base: string): string {
   return presetOf(d)?.pinLabels?.[pinId] ?? base;
 }
+
+export const paramHidden = (d: Pick<DeviceInstance, 'type' | 'params'>, key: string): boolean =>
+  !!presetOf(d)?.hideParams?.includes(key);
 
 export function paramLabelOf(d: Pick<DeviceInstance, 'type' | 'params'>, def: ParamDef): string {
   return presetOf(d)?.paramLabels?.[def.key] ?? def.label;

@@ -4,7 +4,7 @@ import { terminal } from '../parts2d';
 import { bot, left, right, top } from '../pins';
 import { operatorDevices, pilot2d } from './operator';
 import type { DeviceDef, ParamDef, Shape } from '../../model/types';
-import { GOLD, INK, circle, line, path, rect } from '../shapes';
+import { GOLD, INK, circle, line, path, rect, text } from '../shapes';
 import { fan, motorBody, motorSymbol, plate } from '../motors2d';
 
 /** Nhóm "Tải điện": đèn báo, bóng đèn, đèn huỳnh quang, còi, động cơ (kiểu thư viện SimuBus). */
@@ -272,6 +272,79 @@ const motorVib = defineDevice({
     'Động cơ rung 3 pha dùng cho sàng, băng tải rung. Đấu và cấp điện như động cơ 3 pha có 6 đầu cực; khi chạy thân động cơ rung và hai quả lệch tâm quay.',
 });
 
+
+/** Băng tải mini: motor giảm tốc bên trái, dây băng chạy, thùng hàng trượt theo chiều quay (thuận = sang phải). */
+function conveyor2d(w: number, h: number): Shape[] {
+  const beltL = 104, beltR = w - 12, beltY = 96, beltH = 30;
+  const box = (x: number, y: number, bw: number, bh: number, period: number, fill: string): Shape[] => {
+    const sl = { dx: 220, period };
+    const mk = (sh: Shape): Shape => ({ ...sh, slide: sl }) as Shape;
+    return [
+      mk(rect(x, y, bw, bh, { r: 2, fill, stroke: '#6b4a1f', sw: 1.2 })),
+      mk(rect(x + bw / 2 - 5, y, 10, bh, { fill: '#ecd29a', stroke: 'none' })),
+      mk(rect(x + 4, y + bh - 12, 12, 8, { r: 1, fill: '#fff', stroke: '#9a7b3d', sw: 0.6 })),
+    ];
+  };
+  return [
+    rect(0, h - 8, w, 6, { r: 3, fill: 'rgba(0,0,0,0.18)', stroke: 'none' }),
+    // chân đế
+    rect(150, 124, 8, h - 134, { fill: '#5b6672', stroke: '#2f3640', sw: 1 }),
+    rect(420, 124, 8, h - 134, { fill: '#5b6672', stroke: '#2f3640', sw: 1 }),
+    rect(140, h - 14, 28, 6, { r: 2, fill: '#3d4450', stroke: 'none' }),
+    rect(410, h - 14, 28, 6, { r: 2, fill: '#3d4450', stroke: 'none' }),
+    // khung và dây băng
+    rect(beltL - 4, beltY - 2, beltR - beltL + 8, beltH + 4, { r: 15, fill: G.metal, stroke: '#6b7380', sw: 1.4 }),
+    rect(beltL, beltY, beltR - beltL, beltH, { r: 14, fill: '#2a2d33', stroke: '#0e1013', sw: 1.2 }),
+    { ...line(beltL + 14, beltY + 5, beltR - 14, beltY + 5, { stroke: '#6b7380', sw: 2.4 }), dash: '9 11', cls: 'belt-run' } as Shape,
+    { ...line(beltL + 14, beltY + beltH - 5, beltR - 14, beltY + beltH - 5, { stroke: '#4a4f58', sw: 2.4 }), dash: '9 11', cls: 'belt-run' } as Shape,
+    // con lăn hai đầu
+    circle(beltL + 14, beltY + beltH / 2, 11, { fill: G.metal, stroke: '#6b7380', sw: 1.2 }),
+    circle(beltR - 14, beltY + beltH / 2, 11, { fill: G.metal, stroke: '#6b7380', sw: 1.2 }),
+    { ...line(beltL + 14, beltY + beltH / 2 - 8, beltL + 14, beltY + beltH / 2 + 8, { stroke: '#5b6672', sw: 2 }), spin: { cx: beltL + 14, cy: beltY + beltH / 2, period: 1.2 } } as Shape,
+    { ...line(beltR - 14, beltY + beltH / 2 - 8, beltR - 14, beltY + beltH / 2 + 8, { stroke: '#5b6672', sw: 2 }), spin: { cx: beltR - 14, cy: beltY + beltH / 2, period: 1.2 } } as Shape,
+    // thùng hàng (đứng yên giữa băng khi dừng, trượt khi chạy)
+    ...box(215, 58, 44, 36, 7, '#c8975a'),
+    ...box(320, 70, 30, 24, 7, '#d9a86a'),
+    // hộp số + motor
+    ...motorBody(8, 78, 62, 54),
+    rect(66, 84, 34, 44, { r: 6, fill: G.blue, stroke: '#123f80', sw: 1.4 }),
+    rect(70, 90, 26, 12, { r: 2, fill: '#e9ecef', stroke: '#8d95a1', sw: 0.8 }),
+    text(83, 99.5, 'i=30', { size: 7, weight: 700, fill: '#1f242c' }),
+    circle(83, 116, 7, { fill: G.metal, stroke: '#5b6672', sw: 1 }),
+    ...fan(24, 108, 16, 0.5),
+    rect(22, 62, 50, 18, { r: 3, fill: '#4b5260', stroke: '#2a2f38', sw: 1 }),
+    line(25, 12, 25, 62, { stroke: '#3a3e46', sw: 2 }), line(55, 12, 55, 62, { stroke: '#3a3e46', sw: 2 }), line(85, 12, 85, 62, { stroke: '#3a3e46', sw: 2 }),
+    text(w / 2 + 20, 146, '◀ NGHỊCH        THUẬN ▶', { size: 8, weight: 700, fill: '#5b6672' }),
+    ...T([25, 55, 85], 10),
+    ...terminal(25, h - 10, 7),
+  ];
+}
+
+const conveyorDev = defineDevice({
+  type: 'conveyor',
+  name: 'Băng tải (motor giảm tốc)',
+  en: 'conveyor belt gear motor băng tải thùng hàng',
+  category: 'load',
+  prefix: 'M',
+  size2d: { w: 480, h: 170 },
+  sizeSch: { w: 120, h: 120 },
+  pitch2d: 30,
+  offset2d: 25,
+  pins: [top('U', 0), top('V', 1), top('W', 2), bot('PE', 0)],
+  shapes2d: conveyor2d(480, 170),
+  shapesSch: motorSymbol(120, 120, '3~', 'Băng tải'),
+  params: [
+    { key: 'voltage', label: 'Điện áp', kind: 'number', default: 380, unit: 'V', min: 1 },
+    { key: 'power', label: 'Công suất motor', kind: 'number', default: 0.75, unit: 'kW', min: 0 },
+    { key: 'speed', label: 'Tốc độ motor', kind: 'number', default: 1450, unit: 'vòng/phút', min: 1 },
+    { key: 'ratio', label: 'Tỉ số truyền hộp số', kind: 'number', default: 30, min: 1 },
+    ...motorElec(),
+  ],
+  specs: [['Đầu cực', 'U V W'], ['Tiếp địa', 'PE'], ['Chiều chạy', 'Thuận: thùng đi sang phải; nghịch: sang trái']],
+  description:
+    'Băng tải mini có sẵn motor 3 pha giảm tốc. Cấp 3 pha đúng điện áp thì băng tải chạy: thứ tự pha thuận → thùng hàng đi sang phải, đổi hai pha (hoặc đảo chiều bằng contactor/biến tần) → thùng đi sang trái. Qua biến tần, tần số càng thấp băng chạy càng chậm.',
+});
+
 export const loadDevices: DeviceDef[] = [
-  lampGreen, lampRed, lampYellow, bulb, fluorescent, buzzer, motor3kdb, motor2s, motorDc, motorVib,
+  lampGreen, lampRed, lampYellow, bulb, fluorescent, buzzer, motor3kdb, motor2s, motorDc, motorVib, conveyorDev,
 ];

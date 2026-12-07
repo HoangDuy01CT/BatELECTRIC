@@ -23,6 +23,35 @@
   </head>
   <body>
     <div id="root"></div>
+    <div id="boot-msg" hidden style="position:fixed;inset:0;z-index:99999;overflow:auto;padding:24px 18px;background:#0d0d0f;color:#e9ebef;font:15px/1.5 -apple-system,system-ui,sans-serif">
+      <h2 style="color:#f2c230;margin:0 0 8px">BATELECTRIC chưa khởi động được</h2>
+      <p id="boot-why" style="margin:0 0 12px"></p>
+      <p style="margin:0 0 6px"><b>Nếu bạn đang mở trên GitHub Pages:</b> trang đang phục vụ <u>mã nguồn</u> thay vì <u>bản đã build</u>. Vào Settings → Pages → Source chọn <b>GitHub Actions</b> (rồi chạy lại workflow), hoặc tải lên nội dung của gói <b>BATELECTRIC-site.zip</b> (có sẵn index.html đã build).</p>
+      <p style="margin:0 0 6px"><b>Nếu đã từng mở được:</b> xoá dữ liệu trang web (Cài đặt Safari → Nâng cao → Dữ liệu trang web) rồi mở lại.</p>
+      <pre id="boot-err" style="white-space:pre-wrap;color:#ff8a82;font-size:12px"></pre>
+    </div>
+    <script>
+      (function () {
+        var errs = [];
+        function show(why) {
+          var m = document.getElementById('boot-msg');
+          if (!m) return;
+          document.getElementById('boot-why').textContent = why;
+          document.getElementById('boot-err').textContent = errs.join('\n');
+          m.hidden = false;
+        }
+        window.addEventListener('error', function (e) {
+          var t = e.target;
+          if (t && t !== window && (t.src || t.href)) errs.push('Không tải được tệp: ' + (t.src || t.href));
+          else errs.push(String(e.message || e.error) + (e.filename ? ' (' + e.filename + ':' + e.lineno + ')' : ''));
+          if (!document.getElementById('root').children.length) show('Ứng dụng gặp lỗi khi tải hoặc khi chạy.');
+        }, true);
+        window.addEventListener('unhandledrejection', function (e) { errs.push('Lỗi: ' + (e.reason && e.reason.message || e.reason)); });
+        setTimeout(function () {
+          if (!document.getElementById('root').children.length) show('Sau vài giây vẫn chưa thấy giao diện.');
+        }, 6000);
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

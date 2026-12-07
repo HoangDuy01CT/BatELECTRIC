@@ -24,8 +24,8 @@ export function wireColor(view: ViewMode, fromPin: string, toPin: string, id: st
   return PALETTE[h % PALETTE.length];
 }
 
-const wireClass = (w?: { phase: string; live: boolean; short: boolean }) =>
-  !w ? '' : w.short ? ' sim short' : w.live ? ` sim live ph-${w.phase.replace('+', 'P').replace('-', 'M')}` : ' sim dead';
+const wireClass = (w?: { phase: string; live: boolean; short: boolean; flow?: number }) =>
+  !w ? '' : w.short ? ' sim short' : w.live ? ` sim live${(w.flow ?? 0) > 0.001 ? ' flowing' : ''} ph-${w.phase.replace('+', 'P').replace('-', 'M')}` : ' sim dead';
 
 /**
  * Vẽ mọi dây của dự án trên một trang. Dữ liệu là danh sách kết nối dùng chung;
@@ -76,6 +76,7 @@ export const WireLayer = memo(function WireLayer({ view }: { view: ViewMode }) {
           <path className="wire-casing" d={w.d} />
           <path className="wire" d={w.d} />
           <path className="wire-hl" d={w.d} />
+          <path className="wire-flow" d={w.d} />
           {w.dB && <path className="wire wire-b" d={w.dB} />}
           <circle className="ferrule" cx={w.a.x} cy={w.a.y} r={4.2} />
           <circle className="ferrule" cx={w.b.x} cy={w.b.y} r={4.2} />

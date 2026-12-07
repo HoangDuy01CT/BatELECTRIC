@@ -58,6 +58,10 @@ export interface DeviceStatus {
   speed?: number;
   /** Số đọc hiển thị trên thiết bị (ví dụ tần số ra của biến tần). */
   readout?: string;
+  /** Đã nhảy / đứt (áp tô mát, rơ-le nhiệt, cầu chì): dùng để vẽ cờ báo nhảy. */
+  tripped?: boolean;
+  /** Tần số ra (Hz) của biến tần. */
+  freq?: number;
   /** Trạng thái từng nút (thiết bị nhiều nút như hộp nút nhấn). */
   bits?: boolean[];
   /** Công dụng của thiết bị ở trạng thái hiện tại (hiện dưới tên thiết bị khi mô phỏng). */
@@ -77,7 +81,7 @@ export interface DeviceStatus {
 export interface SimResult {
   status: Record<string, DeviceStatus>;
   /** Màu/pha của từng dây (id kết nối). */
-  wires: Record<string, { phase: Phase; live: boolean; short: boolean }>;
+  wires: Record<string, { phase: Phase; live: boolean; short: boolean; /** Dòng (A) của thiết bị lớn nhất nối vào dây này; > 0 nghĩa là dây đang mang dòng. */ flow?: number }>;
   messages: SimMessage[];
   shorted: boolean;
   /** Dòng điện từng chân / từng nhánh. Không có khi chưa tính được. */

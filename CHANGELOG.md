@@ -1,5 +1,71 @@
 # Nhật ký thay đổi
 
+## 0.19.1 - Băng tải dài hơn
+- Băng tải (nhóm Tải điện) dài từ 300 lên 480 đơn vị; thùng hàng đi quãng đường dài hơn (220 thay vì 100), chạy chậm lại cho dễ nhìn. Chân, thông số, mô phỏng không đổi; hai mạch mẫu băng tải vẫn không bị chồng thiết bị.
+
+## 0.19.0 - Động cơ DC chỉnh tốc độ, servo và động cơ bước
+- **DC:** tốc độ tỉ lệ điện áp phần ứng (ví dụ nguồn 12 V cho động cơ 24 V quay 50 %); quá 110 % định mức thì dừng, dưới 15 % không quay.
+- **Thiết bị mới:** Bộ điều khiển bước và Bộ điều khiển servo (158 thiết bị).
+- **Động cơ bước:** tốc độ theo tần số xung, vi bước và góc bước; DIR đảo chiều, ENA ngắt dòng, giữ vị trí khi chưa có xung, báo mất bước khi quá tốc độ, báo lỗi khi sai cặp cuộn dây hoặc thiếu dây.
+- **Servo:** chế độ tốc độ nội, SON/CCW/CW, kiểm tra U-V-W và encoder, giới hạn theo tốc độ định mức.
+- **Mạch mẫu mới:** bước + driver, servo + driver (24 mạch).
+- Giới hạn: không điều khiển vị trí, không quán tính/mô-men; servo chỉ chế độ tốc độ; hình driver là kiểu mặc định.
+
+## 0.18.0 - Vẽ lại thiết bị điều khiển và sửa giao diện điện thoại xoay ngang
+- **Hình 2D mới** (chân, thông số, ký hiệu nguyên lý giữ nguyên): contactor 3P (nút test cam nhấn xuống, đèn ON, khối tiếp điểm phụ NC/NO), rơ-le trung gian (vỏ trong, cuộn đồng, cần tiếp điểm đổi sang NO khi hút), timer ON-delay và đa chức năng (2 núm RANGE/TIME, đèn Ur/REL), SSR, rơ-le an toàn (vỏ vàng, đèn POWER/K1/K2), rơ-le xung, PLC và module DI/DO, AI/AO.
+- **PLC:** đèn I0-I3 và Q0-Q3 sáng theo trạng thái thật khi mô phỏng (PLC chính; module DI/DO, AI/AO chỉ vẽ).
+- **Giao diện điện thoại:** thanh trên gọn lại khi xoay ngang, nút Tạm dừng không còn bị bóp hẹp, bảng mô phỏng mở sẵn dạng thu gọn trên màn hình thấp (iPhone SE, xoay ngang) để chừa chỗ cho mạch. Đã kiểm tra bằng giả lập iPhone 14 Pro Max, iPhone SE, Pixel 7, iPad Mini: không có tràn ngang, không lỗi script.
+- Giới hạn: chưa thử trên máy thật; ACB và tủ điện chính chưa vẽ lại; module DI/DO, AI/AO chưa mô phỏng.
+
+## 0.17.0 - Nhập đủ bảng mã chức năng INVT theo tài liệu GD20
+- Nhập **393 mã** (P00-P11, P13, P14, P17) trích từ tài liệu GD20 tiếng Việt do bạn gửi: tên, mặc định xuất xưởng, khoảng giá trị, danh sách lựa chọn và mô tả gốc (xem trong bảng mã, mục "Mô tả trong tài liệu").
+- **Sửa các mã tôi từng nhập sai từ trí nhớ:** chế độ 2 dây/3 dây là **P05.13** (P05.11 là thời gian lọc); P04.00 chỉ có 2 kiểu (0 tuyến tính, 1 giảm mô-men); P00.00 gồm SVC0/SVC1/SVPWM; danh sách chức năng đầu cuối và RO1 theo tài liệu; bỏ các mã không có trong tài liệu (P00.17, P01.21, P01.22, P02.00).
+- Mô phỏng vẫn tác động thật cho: V/f, chạy nhích, tạm dừng, lỗi ngoài, tăng/giảm tốc bộ 2, 2 dây kiểu 2, RO1, đa cấp tốc độ, nguồn lệnh, giới hạn tần số, chiều quay. Mã còn lại chỉ lưu giá trị. P17 chỉ có số đo cho 8 mã (tần số, điện áp, dòng, tốc độ, công suất, bus DC); mã đọc khác hiện "----".
+- Mặc định của bộ mô phỏng khác xuất xưởng ở một số mã (P00.00 = 2, S1-S4, đa cấp P10.02-08, thời gian tăng/giảm tốc, thông số động cơ) và được ghi rõ cạnh mã.
+- Giới hạn: khoảng giá trị và danh sách lựa chọn được trích tự động từ PDF nên một số mã có thể lệch hoặc để khoảng rộng; luôn đối chiếu phần "mô tả trong tài liệu". Tài liệu là bản dịch V1.3, không có P12, P15, P16 và các nhóm P18 trở đi.
+
+## 0.16.0 - Mở rộng mã chức năng biến tần INVT
+- Từ 29 lên 125 mã chức năng kiểu Goodrive GD20 (nhóm P00 đến P11, P14, P17). Mã và giá trị theo trí nhớ về dòng Goodrive, chưa đối chiếu catalogue từng đời máy.
+- **Bảng mã chức năng** trong bảng thuộc tính của biến tần: lọc theo nhóm, tìm theo mã/tên, sửa trực tiếp (khi dừng mô phỏng), hiện khoảng giá trị, mặc định và nhãn "có mô phỏng / chỉ lưu / đo trực tiếp".
+- **Có tác dụng thật khi mô phỏng:** đường cong V/f và tăng mô-men (P04.00-02, P02.04); chạy nhích thuận/ngược (đầu cuối 4/5, P08.06-08); tạm dừng (8); lỗi ngoài (9); thời gian tăng/giảm tốc bộ 2 (đầu cuối 21, P08.00/01); điều khiển 2 dây kiểu 2 (P05.11 = 1); rơ-le RO1 báo chạy thuận/ngược/nhích/sẵn sàng (P06.03 = 2/3/4/12).
+- **Nhóm P17 chỉ đọc:** tần số đặt/ra, điện áp ra, dòng ra, tốc độ, công suất ước tính, điện áp bus DC ước tính; xem được trên bàn phím và trong bảng.
+- **Chỉ lưu** (nhập, sửa, khôi phục được nhưng mô phỏng chưa dùng): sóng mang, hãm DC, vector P03, V/f nhiều điểm, PID P09, bảo vệ P11, truyền thông P14, hiển thị P07... Khi chạy, thông báo liệt kê mã chỉ lưu mà bạn đã đổi.
+- Dự án cũ mở bình thường (mã mới lấy mặc định). Thứ tự mã trong bàn phím thay đổi vì có thêm mã.
+- Giới hạn: dốc tăng/giảm tốc, kể cả bộ 2 và chạy nhích, chỉ áp dụng khi P00.11 hoặc P00.12 > 0; điều khiển 3 dây, tốc độ AI/PID/Modbus, vector, hãm DC, tần số nhảy, đường cong V/f nhiều điểm chưa mô phỏng; lỗi không chốt nên đầu cuối reset (7) không có tác dụng.
+
+## 0.15.0 - Hoạt ảnh thiết bị chạy và băng tải có motor giảm tốc
+- **Băng tải mới** (nhóm Tải điện, 156 thiết bị): motor giảm tốc gắn sẵn (U, V, W, PE), băng tải và thùng hàng. Chạy thuận thì thùng trượt sang phải, quạt/con lăn quay, vạch băng chạy; đảo 2 pha thì chạy nghịch, thùng trượt sang trái. Nhãn "Băng tải chạy thuận →/nghịch ←" hiện trên thiết bị. Dùng chung mô phỏng với motor 3 pha (khởi động, quá tải, mất pha, đảo chiều) nên dự án cũ không bị ảnh hưởng.
+- Mẫu mới "Băng tải đảo chiều" (22 mẫu).
+- Hoạt ảnh: cờ báo nhảy trên MCB/MCCB/MPCB/rơ-le nhiệt, cầu chì hiện trạng thái đứt, dây dẫn có chấm chạy khi có dòng, piston xi lanh trượt mượt, quạt biến tần quay.
+- Giới hạn: chấm chạy trên dây chỉ báo "dây có dòng", không chỉ chiều dòng điện; chưa có hình trạng thái riêng cho nút chọn, dừng khẩn, cam; người dùng bật "giảm chuyển động" của hệ điều hành sẽ không thấy hoạt ảnh.
+
+## 0.14.0 - Vẽ lại hình nhóm đóng cắt, điều khiển và bảo vệ
+- Hình 2D mới (theo ảnh SimuBus) cho: rơ-le nhiệt (núm xanh, STOP/RESET, khối đấu NO/NC), áp tô mát bảo vệ động cơ MPCB (thân đen, STOP đỏ/START), MCCB (thân sáng, cần gạt ON/OFF lớn), cầu chì (thân trắng, chấm đỏ), RCCB/RCBO (cần gạt từng cực, nút T/R), SPD (4 cửa sổ báo trạng thái), rơ-le bảo vệ mất pha và rơ-le giám sát dòng điện (nhãn "Motor Protection Relay", núm xanh, đèn FAULT/RUN).
+- Chỉ đổi hình: chân, vị trí chân, thông số, ký hiệu nguyên lý và mô phỏng giữ nguyên nên dự án cũ mở bình thường.
+- Chưa vẽ lại: contactor, relay trung gian, timer, PLC, SSR, safety relay, relay xung, ACB, tủ điện chính (vẫn kiểu cũ).
+## 0.13.1 - Chẩn đoán màn hình trắng
+- Trang tự hiện thông báo (kèm nội dung lỗi) khi ứng dụng không tải/khởi động được, thay vì để trắng.
+- Thêm gói `BATELECTRIC-site.zip` chỉ gồm bản đã build để tải thẳng lên GitHub Pages; hướng dẫn xử lý màn hình trắng trong docs.
+## 0.13.0 - Thêm thiết bị bảo vệ nhiều cực và bảng chọn màu dây
+
+- **14 thiết bị mới** (155 thiết bị): cầu chì 2P/3P/4P; MCB 1P/2P/4P; MCB nút gạt đen 1P/2P; RCD 1P+N, 2P, 3P; dao cách ly 3P/4P; tủ điện chính (công tắc tổng). Cùng bộ mô phỏng với thiết bị gốc: đóng/cắt bằng tay, tự nhảy khi quá tải/ngắn mạch (MCB), nhảy khi dòng rò (RCD), đứt dây chì (cầu chì), thông báo sự cố và reset như cũ. Thiết bị cũ (MCB 3P, cầu chì, RCD 4P) giữ nguyên nên dự án đã lưu vẫn mở được.
+- **Bảng "Chọn màu dây dẫn"** kiểu SimuBus: mỗi màu là hình sợi dây có đầu tuốt lộ lõi đồng, dây xanh-vàng sọc, mục "tự động", và "Tuỳ chỉnh màu dây" chọn bất kỳ màu nào. Dùng cho dây mới (thanh công cụ) và cho từng đầu A/B của dây đã nối.
+- Giới hạn: tủ điện chính chỉ là công tắc tổng (chưa có bảo vệ bên trong); dao cách ly không tự nhảy; chưa thêm rơ-le nhiệt kiểu thứ hai và hai kiểu rơ-le bảo vệ động cơ trong ảnh SimuBus.
+## 0.12.1 - Tối ưu cho điện thoại
+
+- Thanh công cụ (xoay, nhân bản, xoá, kiểu dây, màu dây, thu/phóng) cuộn ngang được, không còn bị cắt mất nút ở hai đầu.
+- Nút Tạm dừng chỉ còn biểu tượng trên màn hình hẹp, nhường chỗ cho tên dự án.
+- Bảng mô phỏng thấp hơn (20% chiều cao); khi chọn thiết bị, bảng thuộc tính dạng ngăn kéo không còn đè lên nội dung bảng mô phỏng.
+- Ngăn thuộc tính cuộn được trong giới hạn 60% màn hình; ô nhập chữ 16px để iOS không tự phóng to khi chạm.
+- Cột thư viện hẹp hơn trên màn hình nhỏ. Giới hạn: chỉ kiểm tra bằng trình giả lập iPhone 14 Pro Max, chưa thử máy thật.
+## 0.12.0 - Bàn phím biến tần INVT và mã chức năng
+
+- **Mẫu mới "INVT Goodrive GD20"** (biến tần có 8 mẫu): chân R/S/T, S1-S4, COM, RO1; khi chọn mẫu này bảng thuộc tính hiện **bàn phím vận hành**: màn hình LED, phím PRG/ESC, DATA/ENT, ▲, ▼, SHIFT, RUN, STOP/RST. PRG vào nhóm (P00...P10), DATA/ENT vào mã (P00.01...), sửa giá trị bằng ▲▼ và SHIFT (chọn chữ số), DATA/ENT lưu, PRG huỷ.
+- **Mã chức năng thật sự đổi cách chạy**: P00.00 chế độ điều khiển (chỉ V/F), P00.01 kênh lệnh chạy (bàn phím / đầu cuối), P00.03-05 tần số tối đa / giới hạn trên / dưới, P00.06 nguồn tần số (bàn phím / đa cấp), P00.10 tần số đặt, P00.11-12 thời gian tăng/giảm tốc, P00.13 chiều chạy, P00.18 khôi phục mặc định, P01.08 dừng giảm tốc / tự do, P02.02-03 tần số và tốc độ định mức (tính vòng/phút), P05.01-04 chức năng S1-S4 (thuận, ngược, dừng tự do, đa cấp 1-2), P06.03 rơ-le RO1 (đang chạy / báo lỗi), P10.02-08 tốc độ đa cấp (% tần số tối đa).
+- Mặc định xuất xưởng P00.01 = 0 (chạy bằng bàn phím): lệnh S1/S2 bị bỏ qua và có gợi ý đặt P00.01 = 1. Mã nào chưa mô phỏng (AI, PLC đơn giản, PID, Modbus, vector, hãm DC...) vẫn nhập được nhưng có cảnh báo và không giả hành vi.
+- Khi đang mô phỏng: RUN/STOP và ▲▼ (tần số đặt) dùng được; sửa các mã khác chỉ khi đã dừng mô phỏng.
+- Giới hạn: mã và giá trị theo trí nhớ về dòng Goodrive, một số mặc định là của bộ mô phỏng (S1-S4, đa cấp, RO1 chọn để mạch mẫu chạy được); chưa mô phỏng quá dòng/lỗi, JOG, hãm, điều khiển 3 dây, tần số cơ bản khác 50 Hz.
+
 ## 0.11.0 - Chọn hãng / mẫu cho Biến tần và PLC
 
 - **Biến tần có 7 mẫu**: chung (BATELECTRIC), Mitsubishi FR-D700, Delta VFD-EL, Schneider ATV320, Siemens SINAMICS V20, ABB ACS355, LS iG5A. Chọn mẫu thì nhãn chân (STF/STR/SD, LI1/LI2, DI1/DI2, FX/RX...) và nhãn thông số (kèm mã như Pr.7, 01.09, ACC, P1120, 2202) đổi theo hãng, giá trị mặc định đặt theo mẫu.

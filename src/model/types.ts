@@ -62,7 +62,8 @@ export type Shape = (
 ) &
   Paint & {
     on?: Paint;
-    show?: 'on' | 'off';
+    /** on/off: theo trạng thái tác động; trip/ok: chỉ hiện khi thiết bị đã nhảy/đứt (hoặc còn nguyên). */
+    show?: 'on' | 'off' | 'trip' | 'ok';
     dash?: string;
     cls?: string;
     /** Số thứ tự nút (từ 1) trong thiết bị nhiều nút: vùng bấm riêng và trạng thái nhấn riêng. */
@@ -71,6 +72,8 @@ export type Shape = (
     spin?: { cx: number; cy: number; period: number };
     /** Rung với biên độ (px) khi thiết bị hoạt động. */
     shake?: number;
+    /** Trượt qua lại dọc theo trục x (băng tải): dx = quãng đường (px), period = giây cho một lượt ở tốc độ định mức; chiều theo chiều quay. */
+    slide?: { dx: number; period: number };
   };
 
 /* ------------------------------ Thiết bị ------------------------------ */

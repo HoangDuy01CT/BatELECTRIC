@@ -7,6 +7,10 @@ import { catalogDevices } from './definitions/catalog';
 import { controlDevices } from './definitions/control';
 import { electronicDevices } from './definitions/electronic';
 import { operatorDevices } from './definitions/operator';
+import { REDRAW } from './protectArt';
+import { CONTROL_REDRAW } from './controlArt';
+const ALL_REDRAW = { ...REDRAW, ...CONTROL_REDRAW };
+import { protect2Devices } from './definitions/protect2';
 import { powerDevices } from './definitions/power';
 import { switchingDevices } from './definitions/switching';
 import { switchDevices } from './definitions/switches';
@@ -24,6 +28,7 @@ const GROUP_OF: Record<string, CategoryId> = {
 
 const BASE_DEVICES: DeviceDef[] = [
   ...switchingDevices,
+  ...protect2Devices,
   ...controlDevices,
   ...operatorDevices,
   ...powerDevices,
@@ -32,7 +37,7 @@ const BASE_DEVICES: DeviceDef[] = [
 ].map((d) => ({ ...d, category: GROUP_OF[d.type] ?? d.category })).concat(catalogDevices, loadDevices, switchDevices);
 
 /** Phủ mặt nạ kiểu SimuBus cho các thiết bị khai báo riêng; giữ nguyên chân đấu nối và ký hiệu nguyên lý. */
-export const DEVICES: DeviceDef[] = BASE_DEVICES.map((d) => {
+const OVERLAID: DeviceDef[] = BASE_DEVICES.map((d) => {
   const o = OVERLAY[d.type];
   if (!o) return d;
   const { w, h } = d.size2d;
@@ -53,6 +58,9 @@ export const DEVICES: DeviceDef[] = BASE_DEVICES.map((d) => {
     ],
   };
 });
+
+/** Hình vẽ riêng cho nhóm bảo vệ thay hoàn toàn hình chung (giữ nguyên chân, vị trí chân và ký hiệu nguyên lý). */
+export const DEVICES: DeviceDef[] = OVERLAID.map((d) => (ALL_REDRAW[d.type] ? { ...d, shapes2d: ALL_REDRAW[d.type](d) } : d));
 
 export const CATEGORIES: CategoryDef[] = [
   { id: 'operator', name: 'Công tắc và nút nhấn' },

@@ -16,7 +16,8 @@ export function SimPanel() {
   const lastRun = useStore((s) => s.lastRun);
   const dismiss = useStore((s) => s.dismissLastRun);
   const [open, setOpen] = useState(true);
-  useEffect(() => setOpen(running), [running, templateId]);
+  // Màn hình thấp (iPhone SE, điện thoại xoay ngang): mở bảng mô phỏng thu gọn để chừa chỗ cho mạch.
+  useEffect(() => setOpen(running && window.innerHeight >= 780), [running, templateId]);
   const tpl = TEMPLATES.find((t) => t.id === templateId);
   if (!running && !tpl && !lastRun) return null;
   if (!running && !tpl && lastRun)

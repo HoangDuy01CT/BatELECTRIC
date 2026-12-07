@@ -28,6 +28,8 @@ interface Props {
   readout?: string;
   /** Trạng thái nhấn từng nút của thiết bị nhiều nút (theo `shape.btn`). */
   bits?: boolean[];
+  /** Thiết bị đã nhảy / đứt (cờ báo nhảy, dây chì đứt). */
+  tripped?: boolean;
 }
 
 function boundText(bind: TextBind | undefined, fallback: string, params?: Record<string, string | number>, readout?: string): string {
@@ -41,10 +43,12 @@ function boundText(bind: TextBind | undefined, fallback: string, params?: Record
 }
 
 /** Vẽ một hình cơ bản từ dữ liệu khai báo thiết bị. */
-export const ShapeView = memo(function ShapeView({ shape, active: activeAll, view, dir = 1, speed = 1, params, readout, bits }: Props) {
+export const ShapeView = memo(function ShapeView({ shape, active: activeAll, view, dir = 1, speed = 1, params, readout, bits, tripped = false }: Props) {
   const active = shape.btn ? !!bits?.[shape.btn - 1] : activeAll;
   if (shape.show === 'on' && !active) return null;
   if (shape.show === 'off' && active) return null;
+  if (shape.show === 'trip' && !tripped) return null;
+  if (shape.show === 'ok' && tripped) return null;
 
   const paint: Paint = active && shape.on ? { ...shape, ...shape.on } : shape;
   const sch = view === 'schematic';
@@ -72,6 +76,17 @@ export const ShapeView = memo(function ShapeView({ shape, active: activeAll, vie
         dur={`${(period / Math.max(0.05, speed)).toFixed(3)}s`}
         repeatCount="indefinite"
       />
+    );
+  } else if (active && shape.slide) {
+    // Băng tải: vật đi từ đầu này sang đầu kia theo chiều quay, hiện dần rồi mờ dần ở hai đầu.
+    const { dx, period } = shape.slide;
+    const dur = `${(period / Math.max(0.05, speed)).toFixed(3)}s`;
+    const a = (-dx / 2) * dir, b = (dx / 2) * dir;
+    anim = (
+      <>
+        <animateTransform attributeName="transform" type="translate" from={`${a} 0`} to={`${b} 0`} dur={dur} repeatCount="indefinite" />
+        <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.12;0.88;1" dur={dur} repeatCount="indefinite" />
+      </>
     );
   } else if (active && shape.shake) {
     const a = shape.shake;

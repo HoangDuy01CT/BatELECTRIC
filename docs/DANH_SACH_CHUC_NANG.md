@@ -1,4 +1,4 @@
-# BATELECTRIC 0.11.0 — Chức năng đã làm và chưa làm
+# BATELECTRIC 0.12.0 — Chức năng đã làm và chưa làm
 
 ## Đã hoàn thành (đã kiểm tra bằng test đơn vị và trình duyệt)
 
@@ -32,7 +32,7 @@
 ## Chưa hoàn thành (nói rõ giới hạn)
 
 - **Không có bộ giải mạch đầy đủ** (xem mục 0.10.0 bên dưới): dòng tính theo đường đi từ thông số tải, không giải phương trình mạch; không có quá độ.
-- **Chỉ vẽ, nối dây và lưu thông số, chưa mô phỏng hành vi**: relay giám sát điện áp / dòng điện, timer đa chức năng, SSR, Safety Relay, relay xung, SPD, công tắc 3 vị trí, Cam Switch, động cơ DC / servo / stepper / động cơ có phanh, phanh điện từ, DOL, khởi động mềm, bộ sao–tam giác, các cảm biến nhiệt độ, encoder, load cell và cảm biến laser ngõ ra tương tự, bộ điều khiển nhiệt độ, toàn bộ linh kiện điện tử (điện trở, tụ, diode, transistor, IC...), các đồng hồ đo còn lại (ampe kế, watt kế, kWh, vạn năng, cos φ, oscilloscope, đo điện trở, đo cách điện, CT, PT, nhiệt độ, áp suất), toàn bộ thủy lực, ổ cắm công nghiệp, module PLC I/O, HMI, PID, bộ chuyển đổi tín hiệu, gateway Modbus. Khi chạy mô phỏng, phần mềm liệt kê các thiết bị này để bạn biết chúng không dẫn điện.
+- **Chỉ vẽ, nối dây và lưu thông số, chưa mô phỏng hành vi**: relay giám sát điện áp / dòng điện, timer đa chức năng, SSR, Safety Relay, relay xung, SPD, công tắc 3 vị trí, Cam Switch, động cơ có phanh, phanh điện từ, DOL, khởi động mềm, bộ sao–tam giác, các cảm biến nhiệt độ, encoder, load cell và cảm biến laser ngõ ra tương tự, bộ điều khiển nhiệt độ, toàn bộ linh kiện điện tử (điện trở, tụ, diode, transistor, IC...), các đồng hồ đo còn lại (ampe kế, watt kế, kWh, vạn năng, cos φ, oscilloscope, đo điện trở, đo cách điện, CT, PT, nhiệt độ, áp suất), toàn bộ thủy lực, ổ cắm công nghiệp, module PLC I/O, HMI, PID, bộ chuyển đổi tín hiệu, gateway Modbus. Khi chạy mô phỏng, phần mềm liệt kê các thiết bị này để bạn biết chúng không dẫn điện.
 - RCCB/RCBO không mô phỏng dòng rò; MPCB không mô phỏng quá tải.
 - Biến tần: chưa có thời gian tăng/giảm tốc, mô-men, dòng điện; không cấp từ nguồn do biến áp / chỉnh lưu tạo ra.
 - PLC: chưa có ladder dạng hình vẽ, bộ đếm, so sánh số, analog; chương trình viết dạng văn bản.
@@ -107,3 +107,73 @@ Chưa làm / giới hạn (trung thực):
 - Là mẫu "theo kiểu hãng": tên chân, địa chỉ, mã tham số và giá trị mặc định mang tính tham khảo, có thể khác từng mã hàng và đời máy; luôn đối chiếu tài liệu hãng.
 - Biến tần chưa mô phỏng: quá dòng, quá tải điện tử, mô-men, quán tính, hãm, điều khiển vector, đặt tần số bằng tín hiệu analog, tần số cơ bản khác 50 Hz.
 - PLC vẫn cấu hình 4 vào / 4 ra rơ-le; chưa có bộ đếm, so sánh, analog, ladder đồ hoạ; chưa có model nhiều ngõ hơn.
+
+## 0.12.0 — Bàn phím biến tần INVT
+
+### Đã làm (có test, 207 test đạt)
+- Bàn phím vận hành (màn hình LED, PRG, ENT, ▲, ▼, SHIFT, RUN, STOP) và menu mã chức năng P00-P10 cho mẫu INVT Goodrive GD20.
+- Các mã P00.00-P10.08 liệt kê trong CHANGELOG đọc trực tiếp vào mô phỏng: kênh lệnh chạy, nguồn tần số, giới hạn tần số, tăng/giảm tốc, chiều chạy, dừng tự do, chức năng S1-S4, đa cấp tốc độ, RO1, khôi phục mặc định.
+
+### Giới hạn thật
+- Mã chức năng và ý nghĩa theo trí nhớ về dòng Goodrive; chưa đối chiếu catalogue từng đời máy. Một số mặc định là của bộ mô phỏng.
+- Chưa mô phỏng: điều khiển vector, tần số AI/xung/PID/Modbus/PLC đơn giản, hãm DC, bám tốc độ, JOG, điều khiển 3 dây, quá dòng/quá áp/lỗi và mã lỗi, đường cong V/F tuỳ chỉnh, tần số cơ bản khác 50 Hz.
+- Sửa mã chức năng chỉ khi dừng mô phỏng; khi chạy chỉ dùng RUN/STOP và ▲▼ chỉnh tần số đặt.
+- Các hãng khác (Mitsubishi, Delta...) vẫn dùng thông số chung, chưa có bàn phím/mã riêng.
+
+## 0.13.0 — Thiết bị bảo vệ nhiều cực, bảng chọn màu dây
+
+### Đã làm (có test)
+- Cầu chì 2P/3P/4P, MCB 1P/2P/4P, MCB nút gạt đen 1P/2P, RCD 1P+N/2P/3P, dao cách ly 3P/4P, tủ điện chính: hình 2D, ký hiệu nguyên lý, mô phỏng đóng/cắt và bảo vệ.
+- Bảng chọn màu dây có hình dây thật + màu tuỳ chỉnh.
+
+### Chưa làm
+- Rơ-le nhiệt kiểu thứ hai, hai kiểu rơ-le bảo vệ động cơ (như ảnh SimuBus); bảo vệ bên trong tủ điện chính; dao cách ly có cầu chì.
+
+## 0.14.0 — Hình nhóm đóng cắt / bảo vệ
+Đã vẽ lại: rơ-le nhiệt, MPCB, MCCB, cầu chì, RCCB, RCBO, SPD, rơ-le mất pha, rơ-le giám sát dòng. Chưa vẽ lại: contactor, relay, timer, PLC, SSR, safety relay, relay xung, ACB, tủ điện chính.
+
+## 0.15.0 — Hoạt ảnh thiết bị chạy + băng tải
+### Đã làm
+- Băng tải có motor giảm tốc và thùng hàng (thuận → phải, nghịch ← trái), nhãn chiều chạy, mẫu "Băng tải đảo chiều".
+- Cờ báo nhảy trên thiết bị bảo vệ, cầu chì đứt, chấm chạy trên dây có dòng, piston trượt mượt, quạt biến tần quay.
+### Chưa làm
+- Chấm chạy trên dây không thể hiện chiều dòng điện thật.
+- Hình trạng thái riêng cho nút chọn, dừng khẩn, cam.
+- Băng tải chưa mô phỏng tải thùng hàng, cảm biến vị trí thùng hay hành trình dừng.
+
+## 0.16.0 — Mã chức năng INVT mở rộng
+### Đã làm (có test)
+- 125 mã (P00-P11, P14, P17), bảng xem/sửa, bàn phím vào được mọi nhóm.
+- Mô phỏng thật: V/f + boost, chạy nhích, tạm dừng, lỗi ngoài, tăng/giảm tốc bộ 2, 2 dây kiểu 2, RO1 thuận/ngược/nhích/sẵn sàng; P17 đo trực tiếp.
+### Chưa làm
+- Điều khiển 3 dây, nguồn tần số AI/PID/Modbus/PLC, vector, hãm DC, tần số nhảy, S-curve, V/f nhiều điểm, tự dò động cơ, tự reset lỗi, đầu cuối reset lỗi chốt.
+- Các mã chỉ lưu chưa tác động lên mô phỏng; mã P17 về đầu cuối vào/ra, nhiệt độ, mô-men chưa có.
+
+## 0.17.0 — Bảng mã INVT đủ theo tài liệu GD20
+### Đã làm
+- 393 mã theo tài liệu (P00-P11, P13, P14, P17) kèm mặc định xuất xưởng, khoảng giá trị, lựa chọn, mô tả gốc; sửa lại mã sai (P05.13, P04.00...).
+### Chưa làm / hạn chế
+- Khoảng giá trị trích tự động có thể lệch ở vài mã; chưa đối chiếu từng mã bằng tay.
+- Nhóm không có trong tài liệu (P12, P15, P16, P18+) chưa có.
+- Phần lớn mã chỉ lưu giá trị; mô phỏng thật chỉ cho nhóm mã đã liệt kê ở 0.16.0 và 0.17.0.
+- Chưa mô phỏng: 3 dây, AI/HDI/PID/Modbus làm nguồn tần số, vector, hãm DC, tần số nhảy, tự dò, tự reset lỗi, lịch sử lỗi.
+
+## 0.18.0 — Hình thiết bị điều khiển và điện thoại
+### Đã làm
+- Vẽ lại contactor, rơ-le trung gian, timer (2 loại), SSR, rơ-le an toàn, rơ-le xung, PLC, module DI/DO và AI/AO; đèn I/Q của PLC theo mô phỏng.
+- Sửa giao diện điện thoại xoay ngang và màn hình thấp; kiểm tra 5 kích thước giả lập.
+### Chưa làm
+- Thử trên điện thoại thật (cần bạn kiểm tra và báo lỗi); ACB và tủ điện chính chưa vẽ lại; module DI/DO, AI/AO chưa mô phỏng.
+
+## 0.19.0 — Động cơ DC, servo và động cơ bước
+### Đã làm
+- Động cơ DC: tốc độ tỉ lệ điện áp phần ứng (kích từ không đổi); dưới 15 % định mức không quay, trên 110 % định mức coi là quá áp và dừng.
+- Thiết bị mới: Bộ điều khiển bước (V+/V-, PUL, DIR, ENA, A+/A-/B+/B-) và Bộ điều khiển servo (L1/L2/PE, SON/CCW/CW/COM, U/V/W, encoder). Tổng 158 thiết bị.
+- Động cơ bước: tốc độ = tần số xung × góc bước / (6 × vi bước) vg/ph; DIR đảo chiều; ENA ngắt dòng; chưa có xung thì giữ vị trí; quá tốc độ không mất bước thì báo mất bước; sai cặp cuộn dây thì báo lỗi; nguồn sai cực/AC/ngoài 12-48 V thì driver không chạy.
+- Servo: chế độ tốc độ nội; SON bật, CCW/CW chọn chiều, cả hai cùng đóng thì không chạy; kiểm tra thứ tự U-V-W và dây encoder (EA, EB, 5V, 0V); tốc độ bị giới hạn bởi định mức động cơ.
+- Mạch mẫu mới: "Động cơ bước và driver", "Servo và driver" (tổng 24 mạch mẫu).
+### Chưa làm / hạn chế
+- Không có điều khiển vị trí, không mô phỏng số bước/vòng, quán tính, mô-men, tải; xung PUL được coi là chuỗi xung ở tần số cài đặt khi có điện áp tín hiệu 3-30 V.
+- Servo chỉ có chế độ tốc độ nội; chưa có chế độ vị trí/mô-men, cảnh báo quá tải, hãm.
+- Hình driver dùng kiểu vẽ mặc định, chưa vẽ lại chi tiết.
+- Động cơ DC chưa mô phỏng dòng theo tải hay quán tính; dòng phần ứng vẫn là giá trị cố định.

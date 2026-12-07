@@ -190,6 +190,51 @@ const reversing = (): CircuitProject =>
     ],
   );
 
+
+/* ------------------------------ 22. Băng tải thuận / nghịch ------------------------------ */
+const conveyorRev = (): CircuitProject =>
+  make(
+    'Băng tải chạy thuận / nghịch',
+    [
+      { key: 'G', type: 'source_ac3', tag: 'G1', at: [0.5, 0] },
+      { key: 'QF', type: 'mcb', tag: 'QF1', at: [0.5, 1] },
+      { key: 'KM1', type: 'contactor', tag: 'KM1', at: [0, 2] },
+      { key: 'KM2', type: 'contactor', tag: 'KM2', at: [1.1, 2] },
+      { key: 'FR', type: 'thermal', tag: 'FR1', at: [0.5, 3] },
+      { key: 'M', type: 'conveyor', tag: 'M1', at: [0.2, 4] },
+      { key: 'SB1', type: 'pb_stop', tag: 'SB1', at: [2.6, 0.9] },
+      { key: 'SB2', type: 'pb_start', tag: 'SB2', at: [3.5, 1.9] },
+      { key: 'SB3', type: 'pb_start', tag: 'SB3', at: [4.4, 1.9] },
+    ],
+    [
+      ...trio('G', 'QF', L3, UP),
+      ...trio('QF', 'KM1', DOWN, UP),
+      ...trio('QF', 'KM2', DOWN, UP),
+      ...trio('KM1', 'FR', DOWN, UP),
+      ['KM2.2', 'FR.5'],
+      ['KM2.4', 'FR.3'],
+      ['KM2.6', 'FR.1'],
+      ['FR.2', 'M.U'],
+      ['FR.4', 'M.V'],
+      ['FR.6', 'M.W'],
+      ['G.PE', 'M.PE'],
+      ['G.L1', 'FR.95'],
+      ['FR.96', 'SB1.11'],
+      ['SB1.12', 'SB2.13'],
+      ['SB1.12', 'SB3.13'],
+      ['SB1.12', 'KM1.13'],
+      ['SB1.12', 'KM2.13'],
+      ['SB2.14', 'KM1.14'],
+      ['SB3.14', 'KM2.14'],
+      ['SB2.14', 'KM2.22'],
+      ['KM2.21', 'KM1.A1'],
+      ['SB3.14', 'KM1.22'],
+      ['KM1.21', 'KM2.A1'],
+      ['KM1.A2', 'G.N'],
+      ['KM2.A2', 'G.N'],
+    ],
+  );
+
 /* ------------------------------ 5. Khởi động sao – tam giác ------------------------------ */
 const starDelta = (): CircuitProject =>
   make(
@@ -850,6 +895,53 @@ const revSwitch = (): CircuitProject =>
     ],
   );
 
+
+/* ------------------------------ Động cơ bước + driver ------------------------------ */
+const stepperTpl = (): CircuitProject =>
+  make(
+    'Động cơ bước và driver',
+    [
+      { key: 'G', type: 'source_ac3', tag: 'G1', at: [0, 0] },
+      { key: 'PS', type: 'psu', tag: 'PS1', params: { output: 24 }, at: [1.2, 0] },
+      { key: 'SA1', type: 'selector', tag: 'SA1', at: [0, 1.2] },
+      { key: 'SA2', type: 'selector', tag: 'SA2', at: [1.2, 1.2] },
+      { key: 'DR', type: 'stepper_driver', tag: 'DR1', params: { pulseFreq: 1000, microstep: '1' }, at: [2.6, 1.4] },
+      { key: 'M', type: 'stepper', tag: 'M1', at: [2.6, 2.8] },
+    ],
+    [
+      ['G.L1', 'PS.L'], ['G.N', 'PS.N'],
+      ['PS.+', 'DR.V+'], ['PS.-', 'DR.V-'],
+      // SA1: cấp tín hiệu xung PUL (có xung thì quay).
+      ['PS.+', 'SA1.COM'], ['SA1.P1', 'DR.PUL+'], ['DR.PUL-', 'PS.-'],
+      // SA2: tín hiệu DIR đảo chiều.
+      ['PS.+', 'SA2.COM'], ['SA2.P1', 'DR.DIR+'], ['DR.DIR-', 'PS.-'],
+      ['DR.A+', 'M.A+'], ['DR.A-', 'M.A-'], ['DR.B+', 'M.B+'], ['DR.B-', 'M.B-'],
+    ],
+  );
+
+/* ------------------------------ Servo + driver ------------------------------ */
+const servoTpl = (): CircuitProject =>
+  make(
+    'Servo và driver',
+    [
+      { key: 'G', type: 'source_ac3', tag: 'G1', at: [0, 0] },
+      { key: 'SA1', type: 'selector', tag: 'SA1', at: [1.2, 0.2] },
+      { key: 'SA2', type: 'selector', tag: 'SA2', at: [2.2, 0.2] },
+      { key: 'SA3', type: 'selector', tag: 'SA3', at: [3.2, 0.2] },
+      { key: 'DR', type: 'servo_drive', tag: 'DR1', params: { speed: 1500 }, at: [1.2, 1.5] },
+      { key: 'M', type: 'servo', tag: 'M1', at: [1.2, 3] },
+    ],
+    [
+      ['G.L1', 'DR.L1'], ['G.N', 'DR.L2'], ['G.PE', 'DR.PE'], ['G.PE', 'M.PE'],
+      // SA1 = SON, SA2 = CCW, SA3 = CW: mỗi công tắc nối chân lệnh với COM.
+      ['DR.COM', 'SA1.COM'], ['SA1.P1', 'DR.SON'],
+      ['DR.COM', 'SA2.COM'], ['SA2.P1', 'DR.CCW'],
+      ['DR.COM', 'SA3.COM'], ['SA3.P1', 'DR.CW'],
+      ['DR.U', 'M.U'], ['DR.V', 'M.V'], ['DR.W', 'M.W'],
+      ['DR.EA', 'M.EA'], ['DR.EB', 'M.EB'], ['DR.EZ', 'M.EZ'], ['DR.5V', 'M.5V'], ['DR.0V', 'M.0V'],
+    ],
+  );
+
 export const TEMPLATES: Template[] = [
   {
     id: 'lamp',
@@ -1066,6 +1158,17 @@ export const TEMPLATES: Template[] = [
     build: conveyor,
   },
   {
+    id: 'conveyor-rev',
+    name: 'Băng tải chạy thuận / nghịch',
+    summary: 'Băng tải có motor giảm tốc và thùng hàng: SB2 chạy thuận (thùng đi sang phải), SB3 chạy nghịch (sang trái), có khoá liên động KM1/KM2.',
+    howTo: [
+      'Nhấn SB2: KM1 hút, băng tải chạy thuận, thùng hàng đi sang phải.',
+      'Nhấn SB1 (STOP) rồi SB3: KM2 hút (đổi 2 pha), băng tải chạy nghịch, thùng đi sang trái.',
+      'Nhấn SB3 khi đang chạy thuận: không đổi chiều được vì khoá liên động (phải dừng trước).',
+    ],
+    build: conveyorRev,
+  },
+  {
     id: 'revswitch',
     name: 'Đảo chiều bằng công tắc thuận nghịch',
     summary: 'Công tắc thuận nghịch SA1 đổi thứ tự hai pha; contactor KM1 đóng cắt bằng START/STOP.',
@@ -1075,5 +1178,27 @@ export const TEMPLATES: Template[] = [
       'Đảo SA1 khi động cơ đang chạy cũng đảo chiều ngay (đảo ngược khi đang quay gây dòng và va đập lớn ngoài đời).',
     ],
     build: revSwitch,
+  },
+  {
+    id: 'stepper',
+    name: 'Động cơ bước và driver',
+    summary: 'Nguồn 24 V DC cấp cho driver bước; công tắc SA1 cấp xung PUL, SA2 đổi chiều DIR. Tốc độ theo tần số xung và vi bước.',
+    howTo: [
+      'Chạy mô phỏng: có điện, chưa có xung nên động cơ giữ vị trí.',
+      'Bật SA1 (có xung PUL 1000 Hz): động cơ quay khoảng 300 vg/ph.',
+      'Bật SA2 để đảo chiều. Thử tăng tần số xung lên rất cao: động cơ mất bước và đứng yên. Thử đổi dây A+ với B+ để thấy lỗi sai cặp cuộn dây.',
+    ],
+    build: stepperTpl,
+  },
+  {
+    id: 'servo',
+    name: 'Servo và driver',
+    summary: 'Driver servo 220 V chạy chế độ tốc độ nội: SA1 = SON, SA2 = CCW (thuận), SA3 = CW (nghịch). Có kiểm tra thứ tự U-V-W và encoder.',
+    howTo: [
+      'Bật SA1 (SON) rồi SA2 (CCW): servo quay thuận 1500 vg/ph.',
+      'Tắt SA2, bật SA3 (CW): servo quay nghịch.',
+      'Thử đổi dây U và V giữa driver và động cơ, hoặc bỏ dây encoder: driver báo lỗi, không chạy.',
+    ],
+    build: servoTpl,
   },
 ];

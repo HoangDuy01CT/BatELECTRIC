@@ -53,3 +53,9 @@ export function label(cx: number, cy: number, lines: string[], color = '#e9ebef'
 /** Đường kẻ ngang mảnh trang trí. */
 export const groove = (x1: number, x2: number, y: number): Shape =>
   line(x1, y, x2, y, { stroke: 'rgba(255,255,255,0.12)', sw: 1 });
+
+/** Cờ báo "đã nhảy": hình thoi cam có dấu ! ở (cx, cy); chỉ hiện khi thiết bị đã nhảy / đứt. */
+export const tripFlag = (cx: number, cy: number, r = 7): Shape[] => [
+  { t: 'path', d: `M${cx} ${cy - r} L${cx + r} ${cy} L${cx} ${cy + r} L${cx - r} ${cy} Z`, fill: '#ff8a1f', stroke: '#8a3d00', sw: 1.2, show: 'trip' } as Shape,
+  { t: 'text', x: cx, y: cy + 3.2, text: '!', size: 9, weight: 700, fill: '#fff', anchor: 'middle', show: 'trip' } as Shape,
+];

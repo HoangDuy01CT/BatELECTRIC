@@ -127,6 +127,8 @@ export interface AppState {
   duplicateSelected: () => void;
   setTag: (id: string, tag: string) => TagResult;
   setParam: (id: string, key: string, value: string | number) => void;
+  /** Chỉnh thông số cho phép khi đang chạy mô phỏng (tần số đặt trên bàn phím biến tần). */
+  simSetParam: (id: string, key: string, value: number) => void;
   setName: (name: string) => void;
   newProject: () => void;
   undo: () => void;
@@ -497,6 +499,15 @@ export const useStore = create<AppState>()((set, get) => {
     setParam: (id, key, value) => {
       if (get().sim) return;
       commit(setParamOnProject(get().project, id, key, value));
+    },
+
+    simSetParam: (id, key, value) => {
+      const { sim, project } = get();
+      if (!sim || key !== 'P00.10') return;
+      const np = setParamOnProject(project, id, key, value);
+      if (np === project) return;
+      const next = settle(np, sim);
+      set({ project: np, sim: next, simResult: evaluate(np, next) });
     },
 
     // Đổi tên dự án không đi vào lịch sử hoàn tác.

@@ -1,6 +1,6 @@
 import { defineDevice } from '../build';
 import { bot, left, right, top } from '../pins';
-import type { DeviceDef } from '../../model/types';
+import type { DeviceDef, Shape } from '../../model/types';
 import {
   at2d,
   body,
@@ -11,8 +11,9 @@ import {
   screwsRight,
   screwsTop,
 } from '../parts2d';
+import { INVT_PARAMS } from '../invt';
 import { GENERIC_VFD, MODEL_PARAM, VFD_MODELS, modelNames } from '../models';
-import { GOLD, GREEN, INK, RED, STEEL, STEEL_DK, box, line, path, rect, text } from '../shapes';
+import { GOLD, GREEN, INK, RED, STEEL, STEEL_DK, box, circle, line, path, rect, text } from '../shapes';
 
 /* ---------------------------- Biến tần ---------------------------- */
 
@@ -58,6 +59,11 @@ const vfd = defineDevice({
     rect(92, 112, 24, 14, { r: 2, fill: '#2a2d33', stroke: STEEL_DK, sw: 1 }),
     led(40, 142, GREEN),
     led(110, 142, RED),
+    // Quạt làm mát: quay khi biến tần đang xuất tần số.
+    circle(75, 144, 12, { fill: '#15181c', stroke: STEEL_DK, sw: 1.2 }),
+    { ...line(75, 135, 75, 153, { stroke: '#aeb4bd', sw: 2.4 }), spin: { cx: 75, cy: 144, period: 0.35 } } as Shape,
+    { ...line(66, 144, 84, 144, { stroke: '#aeb4bd', sw: 2.4 }), spin: { cx: 75, cy: 144, period: 0.35 } } as Shape,
+    circle(75, 144, 2.4, { fill: '#5b616b', stroke: 'none' }),
   ],
   shapesSch: [
     ...box(200, 240, 'INV', 'Biến tần'),
@@ -81,6 +87,8 @@ const vfd = defineDevice({
     { key: 'maxFreq', label: 'Tần số tối đa', kind: 'number', default: 50, unit: 'Hz', min: 1 },
     { key: 'speed1', label: 'Tốc độ cấp 1 (DI3 nối COM)', kind: 'number', default: 10, unit: 'Hz', min: 0.1 },
     { key: 'speed2', label: 'Tốc độ cấp 2 (DI4 nối COM)', kind: 'number', default: 25, unit: 'Hz', min: 0.1 },
+    // Mã chức năng của mẫu INVT (đặt bằng bàn phím trên bảng thuộc tính).
+    ...INVT_PARAMS.filter((q) => !q.ro).map((q) => ({ key: q.code, label: `${q.code} ${q.name}`, kind: 'number' as const, default: q.def, hidden: true })),
   ],
   specs: [
     ['Ngõ vào lực', 'L1, L2, L3'],

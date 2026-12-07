@@ -1,6 +1,8 @@
 import { useStore } from '../store/useStore';
 import { WIRE_COLORS } from '../wiring/paths';
 import { Icon } from './icons';
+import { useState } from 'react';
+import { WirePicker, WireSample } from './WirePicker';
 
 export function CanvasToolbar() {
   const view = useStore((s) => s.view);
@@ -14,6 +16,7 @@ export function CanvasToolbar() {
   const { setWireMode, setWireColor, cancelWire } = useStore.getState();
   const { rotateSelected, duplicateSelected, deleteSelected, zoomBy, fitView } = useStore.getState();
   void view;
+  const [pickerOpen, setPickerOpen] = useState(false);
 
   return (
     <div className="toolbar" role="toolbar" aria-label="Công cụ thao tác">
@@ -45,20 +48,11 @@ export function CanvasToolbar() {
           Dây thủ công
         </button>
       </div>
-      <label className="wire-color" title="Màu dây cho dây mới">
-        <span className="swatch" style={{ background: wireColor ?? 'conic-gradient(#e6b800,#1fa35c,#d6483c,#2f7fd6,#e6b800)' }} />
-        <select
-          value={wireColor ?? ''}
-          onChange={(e) => setWireColor(e.target.value || null)}
-          disabled={running}
-          aria-label="Màu dây mới"
-        >
-          <option value="">Màu tự động</option>
-          {WIRE_COLORS.map((c) => (
-            <option key={c.value} value={c.value}>{c.name}</option>
-          ))}
-        </select>
-      </label>
+      <button className="wire-color wire-color-btn" onClick={() => setPickerOpen(true)} disabled={running} title="Chọn màu dây cho dây mới" aria-label="Màu dây mới">
+        <WireSample color={wireColor} size={0.55} />
+        <span>{wireColor ? (WIRE_COLORS.find((c) => c.value === wireColor)?.name ?? 'Tuỳ chỉnh') : 'Màu tự động'}</span>
+      </button>
+      {pickerOpen && <WirePicker value={wireColor} autoLabel="Màu tự động theo tên chân" onPick={setWireColor} onClose={() => setPickerOpen(false)} />}
       {wiringNow && wireMode === 'manual' && (
         <button className="btn small" onClick={cancelWire}>Huỷ dây</button>
       )}

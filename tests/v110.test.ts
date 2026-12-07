@@ -172,8 +172,8 @@ describe('0.11: chọn hãng / mẫu', () => {
     expect(r.msgs()).toContain('REV (STR)');
   });
 
-  it('mọi mẫu chỉ nhắc tới chân và thông số có thật của thiết bị; có đủ 7 mẫu biến tần, 7 mẫu PLC', () => {
-    expect(VFD_MODELS).toHaveLength(7);
+  it('mọi mẫu chỉ nhắc tới chân và thông số có thật của thiết bị; có đủ 8 mẫu biến tần, 7 mẫu PLC', () => {
+    expect(VFD_MODELS).toHaveLength(8);
     expect(PLC_MODELS).toHaveLength(7);
     for (const [type, list] of [['vfd', VFD_MODELS], ['plc', PLC_MODELS]] as const) {
       const def = getDef(type);

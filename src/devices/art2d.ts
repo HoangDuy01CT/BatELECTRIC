@@ -201,14 +201,12 @@ function cylinder(b: Box, kind: 'single' | 'double' | 'rodless'): Shape[] {
   if (kind === 'rodless') {
     out.push(
       rect(x0 - 2, cy - 11, bw + 18, 22, { r: 6, fill: G.blue, stroke: '#123f80', sw: 1.2 }),
-      rect(x0 + 10, cy - 7, 24, 14, { r: 3, fill: G.metal, stroke: '#6b7280', sw: 1.2, show: 'off' }),
-      rect(x0 + 44, cy - 7, 24, 14, { r: 3, fill: G.metal, stroke: '#6b7280', sw: 1.2, show: 'on' }),
+      { ...rect(x0 + 10, cy - 7, 24, 14, { r: 3, fill: G.metal, stroke: '#6b7280', sw: 1.2 }), cls: 'cyl-car' } as Shape,
     );
     return out;
   }
   out.push(
-    rect(x0 + 40, cy - 3, 40, 6, { fill: G.metal, stroke: '#6b7280', sw: 1, show: 'off' }),
-    rect(x0 + 40, cy - 3, 62, 6, { fill: G.metal, stroke: '#6b7280', sw: 1, show: 'on' }),
+    { ...rect(x0 + 40, cy - 3, 40, 6, { fill: G.metal, stroke: '#6b7280', sw: 1 }), cls: 'cyl-rod' } as Shape,
     rect(x0, cy - 14, bw, 28, { r: 5, fill: G.blue, stroke: '#123f80', sw: 1.2 }),
     rect(x0 + bw - 8, cy - 16, 8, 32, { r: 2, fill: '#cfd4db', stroke: '#6b7280', sw: 1 }),
     rect(x0, cy - 16, 8, 32, { r: 2, fill: '#cfd4db', stroke: '#6b7280', sw: 1 }),
@@ -320,8 +318,7 @@ function hydCyl(b: Box): Shape[] {
   const { cy } = b;
   const x0 = b.x0 + 2;
   return [
-    rect(x0 + 40, cy - 5, 36, 10, { fill: G.metal, stroke: '#6b7280', sw: 1, show: 'off' }),
-    rect(x0 + 40, cy - 5, 58, 10, { fill: G.metal, stroke: '#6b7280', sw: 1, show: 'on' }),
+    { ...rect(x0 + 40, cy - 5, 36, 10, { fill: G.metal, stroke: '#6b7280', sw: 1 }), cls: 'cyl-rod' } as Shape,
     rect(x0, cy - 17, 74, 34, { r: 4, fill: '#d8861b', stroke: '#7a4509', sw: 1.4 }),
     rect(x0 + 10, cy - 13, 54, 5, { r: 2, fill: 'rgba(255,255,255,0.4)', stroke: 'none' }),
     rect(x0, cy - 19, 9, 38, { r: 2, fill: '#5d6c7c', stroke: '#2f3a46', sw: 1 }),

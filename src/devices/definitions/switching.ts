@@ -1,6 +1,6 @@
 import { defineDevice, pairedPins } from '../build';
 import { G } from '../gradients';
-import { terminal } from '../parts2d';
+import { tripFlag, terminal } from '../parts2d';
 import type { DeviceDef, ParamDef, Shape } from '../../model/types';
 import {
   BODY,
@@ -72,6 +72,7 @@ function breaker2d(
     shapes.push(circle(cx, h / 2 - 27, 2.6, { fill: '#2a6b3c', on: { fill: '#4ade80' } }));
   }
   shapes.push(text(w / 2, h / 2 + 34, title, { size: 10, weight: 700, fill: dark ? '#e9ebef' : '#2a2f38' }));
+  shapes.push(...tripFlag(w - 12, h / 2 + 34));
   return shapes;
 }
 
