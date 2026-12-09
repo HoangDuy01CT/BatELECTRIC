@@ -12,6 +12,7 @@ import {
   screwsTop,
 } from '../parts2d';
 import { INVT_PARAMS } from '../invt';
+import { onlyGeneric, vfdBrandShapes } from '../vfdArt';
 import { GENERIC_VFD, MODEL_PARAM, VFD_MODELS, modelNames } from '../models';
 import { GOLD, GREEN, INK, RED, STEEL, STEEL_DK, box, circle, line, path, rect, text } from '../shapes';
 
@@ -42,28 +43,35 @@ const vfd = defineDevice({
   ],
   shapes2d: [
     ...body(150, 170, '#3a3f47'),
+    // Mặt riêng của từng hãng (chọn ở thông số "Hãng / mẫu"); mẫu chung dùng phần bên dưới.
+    ...vfdBrandShapes(),
     ...screwsTop(at2d([1, 2, 3])),
     ...screwsBottom(at2d([1, 2, 3]), 170),
     ...screwsLeft(at2d([1, 2, 3, 4, 5])),
     ...screwsRight(at2d([1, 2]), 150),
-    rect(30, 28, 90, 38, { r: 3, fill: '#0c1410', stroke: STEEL_DK, sw: 1.5 }),
-    // Dòng trên: tần số cài đặt (luôn hiện, đổi theo thông số "Tần số đặt").
-    text(75, 42, 'SET 50.0 Hz', { size: 10, weight: 600, fill: '#fbbf24', bind: { src: 'param', key: 'frequency', pre: 'SET ', suf: ' Hz', dec: 1 } }),
-    // Dòng dưới: STOP khi dừng; khi chạy hiện tần số ra thực tế.
-    text(75, 59, 'STOP', { size: 14, weight: 700, fill: '#2a6b45', show: 'off' }),
-    text(75, 59, 'RUN', { size: 14, weight: 700, fill: '#4ade80', show: 'on', bind: { src: 'readout', pre: 'OUT ', suf: '' } }),
-    text(75, 88, 'BIẾN TẦN', { size: 11, weight: 700, fill: '#e9ebef' }),
-    text(75, 101, 'VFD 3 pha', { size: 8, fill: '#e9ebef', bind: { src: 'param', key: 'model' } }),
-    rect(34, 112, 24, 14, { r: 2, fill: '#2a2d33', stroke: STEEL_DK, sw: 1 }),
-    rect(63, 112, 24, 14, { r: 2, fill: '#2a2d33', stroke: STEEL_DK, sw: 1 }),
-    rect(92, 112, 24, 14, { r: 2, fill: '#2a2d33', stroke: STEEL_DK, sw: 1 }),
-    led(40, 142, GREEN),
-    led(110, 142, RED),
-    // Quạt làm mát: quay khi biến tần đang xuất tần số.
-    circle(75, 144, 12, { fill: '#15181c', stroke: STEEL_DK, sw: 1.2 }),
-    { ...line(75, 135, 75, 153, { stroke: '#aeb4bd', sw: 2.4 }), spin: { cx: 75, cy: 144, period: 0.35 } } as Shape,
-    { ...line(66, 144, 84, 144, { stroke: '#aeb4bd', sw: 2.4 }), spin: { cx: 75, cy: 144, period: 0.35 } } as Shape,
-    circle(75, 144, 2.4, { fill: '#5b616b', stroke: 'none' }),
+    ...onlyGeneric([
+      rect(30, 28, 90, 38, { r: 3, fill: '#0c1410', stroke: STEEL_DK, sw: 1.5 }),
+      // Dòng trên: tần số cài đặt (luôn hiện, đổi theo thông số "Tần số đặt").
+      text(75, 42, 'SET 50.0 Hz', { size: 10, weight: 600, fill: '#fbbf24', bind: { src: 'param', key: 'frequency', pre: 'SET ', suf: ' Hz', dec: 1 } }),
+      // Dòng dưới: STOP khi dừng; khi chạy hiện tần số ra thực tế; báo lỗi thì hiện Err.
+      text(75, 59, 'STOP', { size: 14, weight: 700, fill: '#2a6b45', show: 'off' }),
+      text(75, 59, 'RUN', { size: 14, weight: 700, fill: '#4ade80', show: 'on', bind: { src: 'readout', pre: 'OUT ', suf: '' } }),
+      rect(30, 28, 90, 38, { r: 3, fill: '#0c1410', stroke: STEEL_DK, sw: 1.5, show: 'trip' }),
+      text(75, 55, 'Err', { size: 20, weight: 800, fill: '#ff4d3d', show: 'trip' }),
+      text(75, 88, 'BIẾN TẦN', { size: 11, weight: 700, fill: '#e9ebef' }),
+      text(75, 101, 'VFD 3 pha', { size: 8, fill: '#e9ebef', bind: { src: 'param', key: 'model' } }),
+      rect(34, 112, 24, 14, { r: 2, fill: '#2a2d33', stroke: STEEL_DK, sw: 1 }),
+      rect(63, 112, 24, 14, { r: 2, fill: '#2a2d33', stroke: STEEL_DK, sw: 1 }),
+      rect(92, 112, 24, 14, { r: 2, fill: '#2a2d33', stroke: STEEL_DK, sw: 1 }),
+      led(40, 142, GREEN),
+      circle(110, 142, 4, { fill: '#2b2e34', stroke: STEEL_DK, sw: 1 }),
+      circle(110, 142, 4, { fill: RED, stroke: STEEL_DK, sw: 1, show: 'trip' }),
+    ]),
+    // Quạt làm mát: quay khi biến tần đang xuất tần số (nhanh hay chậm theo tần số).
+    circle(75, 146, 11, { fill: '#15181c', stroke: STEEL_DK, sw: 1.2 }),
+    { ...line(75, 138, 75, 154, { stroke: '#aeb4bd', sw: 2.4 }), spin: { cx: 75, cy: 146, period: 0.35 } } as Shape,
+    { ...line(67, 146, 83, 146, { stroke: '#aeb4bd', sw: 2.4 }), spin: { cx: 75, cy: 146, period: 0.35 } } as Shape,
+    circle(75, 146, 2.4, { fill: '#5b616b', stroke: 'none' }),
   ],
   shapesSch: [
     ...box(200, 240, 'INV', 'Biến tần'),

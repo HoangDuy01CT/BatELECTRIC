@@ -63,7 +63,14 @@ export type Shape = (
   Paint & {
     on?: Paint;
     /** on/off: theo trạng thái tác động; trip/ok: chỉ hiện khi thiết bị đã nhảy/đứt (hoặc còn nguyên). */
-    show?: 'on' | 'off' | 'trip' | 'ok';
+    show?: 'on' | 'off' | 'trip' | 'ok' | 'fwd' | 'rev';
+    /** Chỉ vẽ khi thông số thiết bị khớp (ví dụ chọn hãng/mẫu biến tần): `is` = một trong các giá trị, `not` = không thuộc các giá trị. */
+    when?: { key: string; is?: string[]; not?: string[]; gte?: number; lt?: number };
+    /** Chỉ vẽ khi cờ trạng thái mô phỏng của thiết bị (status.flags) đang bật / đang tắt. */
+    flag?: string;
+    noflag?: string;
+    /** Xoay quanh (cx, cy) theo giá trị một thông số số: góc = a0 + (a1 - a0) × giá trị / max (núm xoay chỉ thời gian đặt). */
+    rot?: { cx: number; cy: number; key: string; max: number; a0: number; a1: number };
     dash?: string;
     cls?: string;
     /** Số thứ tự nút (từ 1) trong thiết bị nhiều nút: vùng bấm riêng và trạng thái nhấn riêng. */

@@ -9,6 +9,8 @@ import { electronicDevices } from './definitions/electronic';
 import { operatorDevices } from './definitions/operator';
 import { REDRAW } from './protectArt';
 import { CONTROL_REDRAW } from './controlArt';
+import { applyContactorLayout } from './contactorLayout';
+import { applyRelayLayout } from './relayLayout';
 const ALL_REDRAW = { ...REDRAW, ...CONTROL_REDRAW };
 import { protect2Devices } from './definitions/protect2';
 import { powerDevices } from './definitions/power';
@@ -60,7 +62,7 @@ const OVERLAID: DeviceDef[] = BASE_DEVICES.map((d) => {
 });
 
 /** Hình vẽ riêng cho nhóm bảo vệ thay hoàn toàn hình chung (giữ nguyên chân, vị trí chân và ký hiệu nguyên lý). */
-export const DEVICES: DeviceDef[] = OVERLAID.map((d) => (ALL_REDRAW[d.type] ? { ...d, shapes2d: ALL_REDRAW[d.type](d) } : d));
+export const DEVICES: DeviceDef[] = OVERLAID.map((d) => applyRelayLayout(applyContactorLayout(ALL_REDRAW[d.type] ? { ...d, shapes2d: ALL_REDRAW[d.type](d) } : d)));
 
 export const CATEGORIES: CategoryDef[] = [
   { id: 'operator', name: 'Công tắc và nút nhấn' },

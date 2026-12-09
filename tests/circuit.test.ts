@@ -1,4 +1,5 @@
 import { TERMINAL_INSET } from '../src/devices/build';
+import { isRelayLayoutType } from '../src/devices/relayLayout';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { CATEGORIES, DEVICES, getDef } from '../src/devices';
 import { addDevice, createProject, nextTag, rotateDevice, removeDevice, setTag } from '../src/model/circuit';
@@ -8,12 +9,12 @@ import { useStore } from '../src/store/useStore';
 describe('thư viện thiết bị', () => {
   it('đủ 11 nhóm, 114 thiết bị và mỗi thiết bị khai báo đầy đủ', () => {
     expect(CATEGORIES).toHaveLength(12);
-    expect(DEVICES).toHaveLength(158);
+    expect(DEVICES).toHaveLength(176);
     for (const c of CATEGORIES) expect(DEVICES.some((d) => d.category === c.id), c.id).toBe(true);
     // số thiết bị theo từng nhóm khớp danh mục yêu cầu
     const count = (id: string) => DEVICES.filter((d) => d.category === id).length;
     expect(Object.fromEntries(CATEGORIES.map((c) => [c.id, count(c.id)]))).toEqual({
-      protect: 34, operator: 25, load: 15, drive: 9, sensor: 9, power: 8, electronic: 16, meter: 14, pneumatic: 15, wiring: 4, automation: 6, hydraulic: 3,
+      protect: 52, operator: 25, load: 15, drive: 9, sensor: 9, power: 8, electronic: 16, meter: 14, pneumatic: 15, wiring: 4, automation: 6, hydraulic: 3,
     });
     for (const d of DEVICES) {
       expect(CATEGORIES.some((c) => c.id === d.category), d.type).toBe(true);
@@ -39,6 +40,11 @@ describe('thư viện thiết bị', () => {
 
   it('chân nằm trên mép hộp ở cả hai trang', () => {
     for (const d of DEVICES) {
+      // Họ contactor đặt chân 2D theo bố cục thực tế (hàng cuộn dây, hàng L, T, tiếp điểm phụ giữa thân): chỉ cần nằm trong hộp.
+      if ((d.type.startsWith('contactor') || isRelayLayoutType(d.type))) {
+        for (const p of d.pins) expect(p.pos2d.x >= 0 && p.pos2d.x <= d.size2d.w && p.pos2d.y >= 0 && p.pos2d.y <= d.size2d.h, `${d.type}:${p.id}`).toBe(true);
+        continue;
+      }
       for (const p of d.pins) {
         for (const [pos, size] of [
           [p.pos2d, d.size2d],
@@ -55,6 +61,7 @@ describe('thư viện thiết bị', () => {
 
   it('chân trên hai trang có cùng cạnh khi chưa xoay', () => {
     for (const d of DEVICES) {
+      if ((d.type.startsWith('contactor') || isRelayLayoutType(d.type))) continue;
       for (const p of d.pins) {
         const edge = (pos: { x: number; y: number }, s: { w: number; h: number }, k: number) =>
           p.side === 'top' ? pos.y === k : p.side === 'bottom' ? pos.y === s.h - k : p.side === 'left' ? pos.x === k : pos.x === s.w - k;

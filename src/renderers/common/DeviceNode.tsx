@@ -78,7 +78,7 @@ export const DeviceNode = memo(function DeviceNode(props: DeviceNodeProps) {
         <rect className="hit" x={-12} y={-12} width={size.w + 24} height={size.h + 24} fill="transparent" />
         <g className="shape-layer">
           {shapes.map((s, i) => (
-            <ShapeView key={i} shape={s} active={isActive} view={view} dir={status?.dir} speed={status?.speed} params={device.params} readout={status?.readout} bits={status?.bits} tripped={status?.tripped} />
+            <ShapeView key={i} shape={s} active={isActive} view={view} dir={status?.dir} speed={status?.speed} params={device.params} readout={status?.readout} bits={status?.bits} tripped={status?.tripped} flags={status?.flags} />
           ))}
         </g>
       </g>

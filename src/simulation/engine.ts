@@ -170,17 +170,33 @@ function polePairs(d: DeviceInstance): [string, string][] {
 }
 
 /** Các cặp chân thông nhau bên trong thiết bị ở trạng thái hiện tại. */
+/** Rơ le đế cắm: các bộ tiếp điểm đổi [chung, thường mở, thường đóng] theo số chân ghi trên đế (8 chân: 1-3-4 và 8-6-5; 11 chân: 1-3-4, 6-7-5, 11-9-8). */
+const RELAY_SETS: Record<string, [string, string, string][]> = {
+  relay_8: [['1', '3', '4'], ['8', '6', '5']],
+  relay_11: [['1', '3', '4'], ['6', '7', '5'], ['11', '9', '8']],
+};
+
 function internalLinks(d: DeviceInstance, sim: SimState): [string, string][] {
   const on = !!sim.coils[d.id];
   const inp = !!sim.inputs[d.id];
   const links: [string, string][] = [];
   switch (kindOf(d.type)) {
-    case 'contactor':
-      if (on) links.push(['1', '2'], ['3', '4'], ['5', '6'], ['13', '14']);
-      else links.push(['21', '22']);
+    case 'contactor': {
+      // Cực chính: k - k+1 (k lẻ, một chữ số). Phụ NO: x3-x4. Phụ NC: x1-x2 (x >= 2). Chỉ tính cặp chân thật sự có trên thiết bị.
+      const ids = new Set(getDef(d.type)?.pins.map((p) => p.id));
+      const has = (a: string, b: string) => ids.has(a) && ids.has(b);
+      if (ids.has('A2T')) links.push(['A2', 'A2T']); // hai đầu A2 (trên và dưới) thông nhau
+      for (let k = 1; k <= 7; k += 2) if (on && has(String(k), String(k + 1))) links.push([String(k), String(k + 1)]);
+      for (let x = 1; x <= 8; x++) {
+        if (on && has(`${x}3`, `${x}4`)) links.push([`${x}3`, `${x}4`]);
+        if (!on && x >= 2 && has(`${x}1`, `${x}2`)) links.push([`${x}1`, `${x}2`]);
+      }
       break;
+    }
     case 'relay':
-      if (on) links.push(['11', '14'], ['21', '24']);
+      if (RELAY_SETS[d.type]) for (const [c, no, nc] of RELAY_SETS[d.type]) links.push([c, on ? no : nc]);
+      else if (getDef(d.type)?.pins.some((p) => p.id === 'COM')) links.push(on ? ['COM', 'NO'] : ['COM', 'NC']);
+      else if (on) links.push(['11', '14'], ['21', '24']);
       else links.push(['11', '12'], ['21', '22']);
       break;
     case 'protection':
@@ -724,7 +740,7 @@ function phaseOk(project: CircuitProject, net: Net, d: DeviceInstance): boolean 
 /* ---------------------------- Tải ---------------------------- */
 
 function coilPins(d: DeviceInstance): [string, string] | null {
-  if (d.type === 'contactor' || d.type === 'relay' || d.type === 'timer') return ['A1', 'A2'];
+  if (['contactor', 'relay', 'timer'].includes(kindOf(d.type))) return ['A1', 'A2'];
   return null;
 }
 
@@ -1262,7 +1278,7 @@ export function settle(project: CircuitProject, sim0: SimState, dt = 0): SimStat
         if (t) timers[id] = timerTick(t, 'ON-delay', num(d.params.rampUp, 10), !!t.powered, dt);
         continue;
       }
-      if (d.type !== 'timer') continue;
+      if (kindOf(d.type) !== 'timer') continue;
       const t = timers[id];
       timers[id] = timerTick(t, String(d.params.mode), num(d.params.delay, 5), !!t?.powered, dt);
     }
@@ -1304,7 +1320,7 @@ function settleLoop(project: CircuitProject, sim0: SimState): SimState {
     let changed = false;
     for (const id of project.order) {
       const d = project.devices[id];
-      if (d.type === 'contactor' || d.type === 'relay') {
+      if (kindOf(d.type) === 'contactor' || kindOf(d.type) === 'relay') {
         const want = coilDrive(project, net, d).st === 'ok';
         if (want !== !!sim.coils[id]) {
           sim = { ...sim, coils: { ...sim.coils, [id]: want } };
@@ -1389,7 +1405,7 @@ function settleLoop(project: CircuitProject, sim0: SimState): SimState {
           changed = true;
           break;
         }
-      } else if (d.type === 'timer') {
+      } else if (kindOf(d.type) === 'timer') {
         const want = coilDrive(project, net, d).st === 'ok';
         const cur = sim.timers[id];
         if (want !== !!cur?.powered) {
@@ -1548,11 +1564,11 @@ function gatherLoads(project: CircuitProject, sim: SimState, net: Net): Gathered
       case 'contactor':
       case 'relay':
       case 'timer': {
-        const on = d.type === 'timer' ? !!sim.timers[id]?.powered : !!sim.coils[id];
+        const on = kindOf(d.type) === 'timer' ? !!sim.timers[id]?.powered : !!sim.coils[id];
         if (!on) break;
         const c = parseCoil(d.params.coilVoltage);
         // Công suất giữ cuộn dây chưa có trong thông số: dùng giá trị điển hình (đánh dấu là ước tính).
-        const va = d.type === 'contactor' ? 8 : d.type === 'relay' ? 1.5 : 2;
+        const va = kindOf(d.type) === 'contactor' ? 8 : kindOf(d.type) === 'relay' ? 1.5 : 2;
         fixed(d, ['A1'], ['A2'], va / c.v, c.kind === 'DC' ? va : va * 0.4, va, c.v, true);
         break;
       }
@@ -1830,7 +1846,15 @@ function evaluateInner(project: CircuitProject, sim: SimState): SimResult {
         let label = 'Chờ';
         if (t?.out) label = off && !t.powered ? `Giữ ${Math.max(0, delay - t.elapsed).toFixed(1)} s` : 'Đã tác động';
         else if (t?.powered) label = `Đếm ${Math.min(t.elapsed, delay).toFixed(1)}/${delay} s`;
-        st = { active: !!t?.out, label, tone: t?.out ? 'ok' : t?.powered ? 'warn' : 'info' };
+        const counting = off ? !!t?.out && !t.powered : !!t?.powered && !t.out;
+        const remain = counting ? Math.max(0, delay - (t?.elapsed ?? 0)) : !off && t?.out ? 0 : undefined;
+        st = {
+          active: !!t?.out,
+          label,
+          tone: t?.out ? 'ok' : t?.powered ? 'warn' : 'info',
+          flags: { pwr: !!t?.powered, cnt: counting },
+          readout: remain === undefined ? undefined : remain.toFixed(1),
+        };
         break;
       }
       case 'lamp':
@@ -1882,7 +1906,7 @@ function evaluateInner(project: CircuitProject, sim: SimState): SimResult {
       case 'servo': {
         const m = d.type === 'stepper' ? evalStepper(project, net, d) : evalServo(project, net, d);
         if (m.reason && m.powered && sim.time > 0) messages.push({ tone: m.alarm ? 'error' : 'warn', cat: m.alarm ? 'wiring' : 'device', text: `${d.tag}: ${m.reason}`, deviceId: id });
-        st = { active: m.run, label: m.run || m.hold || m.label !== 'Dừng' ? m.label : 'Dừng', tone: m.alarm ? 'error' : m.run ? 'ok' : 'info', dir: m.dir, speed: m.speed };
+        st = { active: m.run, label: m.run || m.hold || m.label !== 'Dừng' ? m.label : 'Dừng', tone: m.alarm ? 'error' : m.run ? 'ok' : 'info', dir: m.dir, speed: m.speed, tripped: !!m.alarm };
         break;
       }
       case 'stepper_driver':
@@ -1896,7 +1920,7 @@ function evaluateInner(project: CircuitProject, sim: SimState): SimResult {
         }
         const link = motorOfDriver(project, net, d);
         if (!link) st = { active: true, label: 'Có điện, chưa nối động cơ', tone: 'warn' };
-        else st = { active: true, label: link.r.alarm ? `Báo lỗi: ${link.r.label === 'Dừng' ? 'kiểm tra dây' : link.r.label}` : link.r.label, tone: link.r.alarm ? 'error' : link.r.run ? 'ok' : 'info', readout: link.r.run ? `${Math.round(link.r.rpm)} vg/ph` : undefined };
+        else st = { active: true, label: link.r.alarm ? `Báo lỗi: ${link.r.label === 'Dừng' ? 'kiểm tra dây' : link.r.label}` : link.r.label, tone: link.r.alarm ? 'error' : link.r.run ? 'ok' : 'info', readout: link.r.run ? `${Math.round(link.r.rpm)}` : undefined, tripped: !!link.r.alarm };
         break;
       }
       case 'motor_vibration': {
@@ -2106,6 +2130,9 @@ function evaluateInner(project: CircuitProject, sim: SimState): SimResult {
           tone: o ? 'ok' : s.fault ? 'error' : 'info',
           freq: o ? o.freq : 0,
           readout: o ? `${o.freq!.toFixed(1)} Hz` : undefined,
+          dir: o ? (o.dir === -1 ? -1 : 1) : undefined,
+          speed: o ? Math.max(0.15, Math.min(1.5, (o.freq ?? 0) / Math.max(1, cfg.maxF))) : undefined,
+          tripped: s.fault,
         };
         break;
       }
@@ -2437,7 +2464,7 @@ export function needsTick(project: CircuitProject, sim: SimState): boolean {
   const timer = project.order.some((id) => {
     const d = project.devices[id];
     const t = sim.timers[id];
-    if (d.type !== 'timer' || !t) return false;
+    if (kindOf(d.type) !== 'timer' || !t) return false;
     return d.params.mode === 'OFF-delay' ? !t.powered && t.out : t.powered && !t.out;
   });
   if (timer) return true;

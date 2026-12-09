@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { secondHalf } from '../src/wiring/paths';
 import { DEVICES } from '../src/devices';
+import { isRelayLayoutType } from '../src/devices/relayLayout';
 
 describe('màu dây từng đầu', () => {
   it('nửa sau bắt đầu ở giữa chiều dài và kết thúc ở đầu B', () => {
@@ -15,6 +16,7 @@ describe('màu dây từng đầu', () => {
 describe('chân căn giữa, cách đều', () => {
   it('mọi nhóm chân 2D nằm đối xứng trên cạnh thiết bị', () => {
     for (const d of Object.values(DEVICES)) {
+      if ((d.type.startsWith('contactor') || isRelayLayoutType(d.type))) continue; // bố cục thực tế riêng, xem v210.test.ts
       for (const side of ['top', 'bottom', 'left', 'right'] as const) {
         const v = d.pins.filter((p) => p.side === side).map((p) => (side === 'top' || side === 'bottom' ? p.pos2d.x : p.pos2d.y));
         if (!v.length) continue;

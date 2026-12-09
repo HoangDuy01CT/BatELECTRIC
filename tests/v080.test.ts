@@ -133,6 +133,6 @@ describe('hình 2D kiểu SimuBus', () => {
   });
   it('số chân và vị trí chân không đổi sau khi vẽ lại', () => {
     for (const d of DEVICES) for (const p of d.pins) expect(Number.isFinite(p.pos2d.x) && Number.isFinite(p.pos2d.y)).toBe(true);
-    expect(DEVICES.length).toBe(158);
+    expect(DEVICES.length).toBe(176);
   });
 });

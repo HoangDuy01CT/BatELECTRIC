@@ -62,6 +62,8 @@ export interface DeviceStatus {
   tripped?: boolean;
   /** Tần số ra (Hz) của biến tần. */
   freq?: number;
+  /** Cờ trạng thái phụ để vẽ (ví dụ timer: pwr = có điện cuộn, cnt = đang đếm giờ). */
+  flags?: Record<string, boolean>;
   /** Trạng thái từng nút (thiết bị nhiều nút như hộp nút nhấn). */
   bits?: boolean[];
   /** Công dụng của thiết bị ở trạng thái hiện tại (hiện dưới tên thiết bị khi mô phỏng). */

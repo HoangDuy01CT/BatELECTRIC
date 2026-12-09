@@ -177,3 +177,38 @@ Chưa làm / giới hạn (trung thực):
 - Servo chỉ có chế độ tốc độ nội; chưa có chế độ vị trí/mô-men, cảnh báo quá tải, hãm.
 - Hình driver dùng kiểu vẽ mặc định, chưa vẽ lại chi tiết.
 - Động cơ DC chưa mô phỏng dòng theo tải hay quán tính; dòng phần ứng vẫn là giá trị cố định.
+
+## 0.20.0 — Thiết bị điều khiển bổ sung
+### Đã làm
+- Thêm 5 loại contactor, rơ le trung gian 1 tiếp điểm đổi, 4 rơ le thời gian (núm xoay/số, ON/OFF-delay), rơ le mức nước. Tổng 169 thiết bị. Các loại đầu mô phỏng thật như contactor, rơ le, timer gốc.
+### Chưa làm
+- Hình chi tiết giống thiết bị thật cho contactor và rơ le mới; mô phỏng rơ le mức nước; rơ le thời gian kép; van điện từ các kiểu thân.
+
+## 0.21.0 — Trạng thái hoạt động trên hình thiết bị
+### Đã làm
+- 2 contactor mới có khối phụ 4 tiếp điểm; hình có trạng thái cho contactor các loại, rơ le đổi, driver bước/servo, công tắc chọn, nút dừng khẩn cấp, công tắc áp suất, biến áp, chỉnh lưu.
+### Chưa làm
+- Mô phỏng và hình trạng thái cho công tắc 3 vị trí, cam switch, ổ cắm; rơ le mức nước; hình giống ảnh thật cho từng contactor.
+
+## 0.21.1 — Chân contactor theo ảnh SimuBus
+- Contactor có A2 hai đầu (A2T thông nội bộ với A2), nhãn chân đúng ảnh, thêm contactor 4 tiếp điểm phụ NO NC NC NO và khối phụ 53NO 61NC; tổng 173 thiết bị.
+- Chưa làm: đặt tiếp điểm phụ vào giữa thân contactor như ảnh thật (hiện ở hai bên).
+
+## 0.22.0 — Contactor vẽ lại và đặt chân thực tế
+- Hình sáng, chân theo hàng cuộn dây / L / T / phụ như thật, vòng cực màu NO xanh NC vàng. Cơ chế: `src/devices/contactorLayout.ts` (bố cục + hình), áp trong `src/devices/index.ts`.
+- Chưa làm: vẽ chi tiết từng tiếp điểm trong khối phụ giữa thân.
+
+## 0.22.1 — Làm gọn hình contactor
+Thân cao hơn, chân phụ nằm đúng mép thân, cửa sổ tiếp điểm màu dịu; không còn nhãn đè nhau. Mã chân không đổi.
+
+## 0.23.0 — Contactor mỗi loại một kiểu
+Mười loại contactor có dáng thân, màu thân/nắp/dải và cửa sổ riêng. Chỉ đổi hình, không đổi chân hay mô phỏng.
+
+## 0.24.0 — Contactor có khối
+Lớp bóng, hốc đầu cực, ốc vít, kính cửa sổ, bảng thông số; viền xanh khi hút. Chỉ đổi hình.
+
+## 0.25.0 — Biến tần theo hãng
+Bảy mẫu biến tần có mặt riêng; màn hình, đèn RUN/FWD/REV/FAULT và quạt cập nhật theo trạng thái mô phỏng. Phím trên mặt 2D chưa bấm được.
+
+## 0.26.0 — Rơ le và timer vẽ lại
+Thêm rơ le đế 8 chân, đế 11 chân, rơ le mỏng LED + cần test; 12 loại rơ le/timer có kiểu dáng riêng và hình trạng thái (cuộn hút, tiếp điểm đổi, LED, timer đếm, kim chỉ thời gian đặt, công tắc thang). Cần test và núm xoay chưa bấm/vặn được trên hình.

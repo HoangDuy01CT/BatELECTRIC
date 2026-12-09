@@ -1,3 +1,4 @@
+import { kindOf } from '../devices/variants';
 import { pinKey } from '../model/circuit';
 import type { CircuitProject } from '../model/types';
 import { getDef } from '../devices';
@@ -72,7 +73,7 @@ export function wiringChecks(
   }
 
   // 2. Hai contactor đảo chiều không có khoá chéo.
-  const cons = project.order.filter((id) => project.devices[id].type === 'contactor');
+  const cons = project.order.filter((id) => kindOf(project.devices[id].type) === 'contactor');
   const seen = new Set<string>();
   for (let i = 0; i < cons.length; i++) {
     for (let j = i + 1; j < cons.length; j++) {

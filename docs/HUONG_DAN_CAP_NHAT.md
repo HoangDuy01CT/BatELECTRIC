@@ -56,3 +56,6 @@ Hình 2D thay thế nằm ở `src/devices/protectArt.ts` (bảo vệ) và `src/
 
 ## Động cơ bước, servo, DC (0.19.0)
 Logic nằm trong `src/simulation/engine.ts`: `evalStepper`, `evalServo`, `stepDrvState`, `servoDrvState`, `findDriver` (tìm driver theo nút điện chung), `motorOfDriver` (trạng thái driver lấy từ động cơ nối với nó) và `evalMotorDc`. Thiết bị khai báo trong `src/devices/definitions/catalog.ts`. Thêm chế độ mới (vị trí, mô-men) thì mở rộng `evalServo`.
+
+## Bố cục chân contactor (0.22.0)
+Vị trí chân 2D của họ contactor không còn do danh mục sinh ra mà do `contactorLayout(type)` trong `src/devices/contactorLayout.ts`. Thêm loại contactor mới: khai báo chân trong catalog.ts, thêm kind vào `variants.ts`, rồi thêm một nhánh `case` trong hàm `std()` của contactorLayout.ts.

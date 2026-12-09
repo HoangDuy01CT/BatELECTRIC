@@ -169,7 +169,7 @@ export function diagnose(ctx: DiagCtx): { messages: SimMessage[]; status: Record
     }
     if (BREAKERS.includes(kindOf(d.type)) && kindOf(d.type) !== 'fuse' && sim.inputs[id] === false)
       push('protect', 'info', `Thiết bị bảo vệ ${d.tag} đang CẮT (OFF): mạch phía sau không có điện. Bấm vào để đóng lại.`, id);
-    if (d.type === 'timer') {
+    if (kindOf(d.type) === 'timer') {
       const t = sim.timers[id];
       if (t?.powered && !t.out) {
         const delay = Number(d.params.delay) || 5;

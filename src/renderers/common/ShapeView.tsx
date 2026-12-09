@@ -30,6 +30,8 @@ interface Props {
   bits?: boolean[];
   /** Thiết bị đã nhảy / đứt (cờ báo nhảy, dây chì đứt). */
   tripped?: boolean;
+  /** Cờ trạng thái phụ (xem DeviceStatus.flags). */
+  flags?: Record<string, boolean>;
 }
 
 function boundText(bind: TextBind | undefined, fallback: string, params?: Record<string, string | number>, readout?: string): string {
@@ -42,13 +44,37 @@ function boundText(bind: TextBind | undefined, fallback: string, params?: Record
   return `${bind.pre ?? ''}${v}${bind.suf ?? ''}`;
 }
 
+/** Góc xoay theo thông số (núm xoay): nội suy tuyến tính giữa a0 và a1. */
+function rotation(shape: Shape, params?: Record<string, string | number>): string | undefined {
+  const r = shape.rot;
+  if (!r) return undefined;
+  const n = Number(params?.[r.key]);
+  const f = Math.max(0, Math.min(1, (Number.isFinite(n) ? n : 0) / r.max));
+  return `rotate(${(r.a0 + (r.a1 - r.a0) * f).toFixed(1)} ${r.cx} ${r.cy})`;
+}
+
 /** Vẽ một hình cơ bản từ dữ liệu khai báo thiết bị. */
-export const ShapeView = memo(function ShapeView({ shape, active: activeAll, view, dir = 1, speed = 1, params, readout, bits, tripped = false }: Props) {
+export const ShapeView = memo(function ShapeView({ shape, active: activeAll, view, dir = 1, speed = 1, params, readout, bits, tripped = false, flags }: Props) {
   const active = shape.btn ? !!bits?.[shape.btn - 1] : activeAll;
   if (shape.show === 'on' && !active) return null;
   if (shape.show === 'off' && active) return null;
   if (shape.show === 'trip' && !tripped) return null;
   if (shape.show === 'ok' && tripped) return null;
+  if (shape.show === 'fwd' && !(active && dir === 1)) return null;
+  if (shape.show === 'rev' && !(active && dir === -1)) return null;
+  if (shape.when) {
+    const v = String(params?.[shape.when.key] ?? '');
+    if (shape.when.is && !shape.when.is.includes(v)) return null;
+    if (shape.when.not && shape.when.not.includes(v)) return null;
+    if (shape.when.gte !== undefined || shape.when.lt !== undefined) {
+      const n = Number(params?.[shape.when.key]);
+      const x = Number.isFinite(n) ? n : 0;
+      if (shape.when.gte !== undefined && x < shape.when.gte) return null;
+      if (shape.when.lt !== undefined && x >= shape.when.lt) return null;
+    }
+  }
+  if (shape.flag && !flags?.[shape.flag]) return null;
+  if (shape.noflag && flags?.[shape.noflag]) return null;
 
   const paint: Paint = active && shape.on ? { ...shape, ...shape.on } : shape;
   const sch = view === 'schematic';
@@ -60,6 +86,7 @@ export const ShapeView = memo(function ShapeView({ shape, active: activeAll, vie
     strokeLinecap: 'round' as const,
     strokeLinejoin: 'round' as const,
     className: shape.cls,
+    transform: rotation(shape, params),
     ...(shape.btn ? { 'data-btn': shape.btn, style: { cursor: 'pointer' } } : {}),
   };
 

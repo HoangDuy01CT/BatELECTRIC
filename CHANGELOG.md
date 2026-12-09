@@ -1,20 +1,65 @@
-# Changelog
-
-## 0.19.6 – Mobile menu repair
-- Fix project menu overflowing beyond the iPhone viewport.
-- Use a viewport-fixed, width-constrained, independently scrollable menu on phones.
-- Add a visible close control and improve wrapping and touch targets.
-- Keep desktop menu positioning and existing project actions unchanged.
-
-- Chuẩn hóa bố cục thanh công cụ trên màn hình nhỏ; ưu tiên vùng vẽ và hạn chế nút bị ép hoặc tràn.
-- Tăng vùng chạm cho các nút, trường nhập và điều khiển thư viện trên thiết bị cảm ứng.
-- Cải thiện bảng thuộc tính dạng bottom-sheet, thư viện dạng ngăn kéo, cuộn độc lập và vùng an toàn iPhone.
-- Bổ sung bố cục riêng cho laptop có chiều rộng trung bình và điện thoại xoay ngang.
-- Cho phép phóng to trang theo cài đặt trợ năng của trình duyệt; thao tác zoom trên canvas vẫn dùng chụm hai ngón.
-- Đồng bộ CSS vào bản dựng sẵn trong site/ để GitHub Pages nhận được thay đổi ngay cả khi dùng gói site đã build.
-- Chưa thể chạy build/test tự động trong môi trường này do cài đặt dependencies bị timeout; cần kiểm tra trên thiết bị thật trước khi phát hành chính thức.
-
 # Nhật ký thay đổi
+
+## 0.26.0 - Vẽ lại rơ le trung gian và rơ le thời gian
+- **3 rơ le mới:** rơ le đế 8 chân (2 tiếp điểm đổi: cuộn 2-7, chung 1/8, thường mở 3/6, thường đóng 4/5), rơ le đế 11 chân (3 tiếp điểm đổi: cuộn 2-10, chung 1/6/11, thường mở 3/7/9, thường đóng 4/5/8), rơ le mỏng có đèn LED và cần test (1 tiếp điểm đổi). Tổng 176 thiết bị.
+- **Vẽ lại 12 loại** (rơ le 2CO, rơ le nhỏ 1CO, đế 8, đế 11, mỏng LED, rơ le mức, timer, timer đa chức năng, timer núm xoay ON/OFF, timer số ON/OFF), mỗi loại một kiểu dáng và màu riêng, không dùng logo hay tên hãng. Có lớp bóng, hốc đầu cực, ốc vít, kính phản sáng, nhãn thông số. Vòng cực: xanh dương cuộn dây, cam chung, xanh lá thường mở, vàng thường đóng.
+- **Hình trạng thái khi chạy:** cuộn dây viền cam khi hút; lưỡi tiếp điểm đổi từ thường đóng sang thường mở; LED sáng; cần test gạt xuống. Timer: đèn PWR sáng khi có điện cuộn và nhấp nháy khi đang đếm, đèn OUT sáng khi tiếp điểm đã đổi; timer số đếm ngược thời gian còn lại; timer núm xoay có kim chỉ đúng thời gian đặt và công tắc chọn thang (1 s, 10 s, 60 s, 10 phút) tự nhảy theo thời gian đặt.
+- Hệ thống vẽ thêm: điều kiện theo thông số bằng số, xoay hình theo thông số, cờ trạng thái phụ (`status.flags`).
+- Mã chân cũ và mô phỏng giữ nguyên. Vị trí chân 2D của các loại này đổi nên dây kéo tay có thể cần chỉnh lại.
+- Giới hạn: sơ đồ chân đế 11 chân đã đối chiếu tài liệu, còn đế 8 chân dùng cách đánh số thông dụng chưa xác nhận được bằng tài liệu hãng nên hãy đối chiếu nhãn in trên rơ le thật; cần test chỉ để nhìn, chưa bấm ép hút; núm xoay và công tắc thang chưa vặn được trên hình (đổi thời gian ở bảng thuộc tính); rơ le mức vẫn chỉ vẽ và nối dây; thang chỉ để hiển thị, mô phỏng vẫn dùng đúng thời gian đặt.
+
+## 0.25.0 - Biến tần mọi hãng đều cập nhật trạng thái
+- **Mặt riêng cho 7 hãng/mẫu** (Mitsubishi FR-D700, Delta VFD-EL, Schneider ATV320, Siemens SINAMICS V20, ABB ACS355, LS iG5A, INVT GD20): đổi "Hãng / mẫu" là đổi mặt ngay (màu thân, màn hình đỏ hoặc xanh lá, kiểu phím). Gợi dáng bàn phím thật, không dùng logo.
+- **Trạng thái khi chạy cho mọi mẫu:** màn hình hiện tần số đặt khi dừng và tần số ra khi chạy (thấy cả lúc tăng/giảm tốc); đèn RUN, đèn FWD khi chạy thuận, đèn REV khi chạy nghịch; báo lỗi thì màn hình hiện Err, đèn FAULT đỏ sáng; quạt quay nhanh hay chậm theo tần số và dừng khi lỗi.
+- Sửa mẫu chung: đèn đỏ trước đây sáng khi chạy, nay chỉ sáng khi lỗi; có chữ Err khi lỗi.
+- Hệ thống vẽ có thêm điều kiện theo thông số (`when`) và trạng thái thuận/nghịch (`show: fwd/rev`).
+- Giới hạn: phím trên mặt 2D chỉ để nhìn, chưa bấm được; mẫu INVT mặc định chạy bằng bàn phím (P00.01 = 0) nên vẫn phải nhấn RUN trong bảng thuộc tính hoặc đặt P00.01 = 1 để chạy bằng đầu cuối. Bộ khởi động mềm, servo và bước chưa có mặt riêng theo hãng.
+
+## 0.24.0 - Contactor có khối, có chiều sâu
+- Thân có lớp bóng, gờ sáng phía trên và gờ tối phía dưới, bóng đổ rõ hơn.
+- Mỗi chân chính và cuộn dây nằm trong một hốc lõm; đầu cực có ốc vít xẻ rãnh.
+- Cửa sổ tiếp điểm có kính phản sáng, đầu tiếp điểm bạc; khi hút, viền cửa sổ sáng xanh lá.
+- Bảng thông số trắng ghi tên loại, cấu hình cực và điện áp cuộn dây (theo thông số của thiết bị).
+- Chỉ đổi hình; mã chân, vị trí chân và mô phỏng giữ nguyên. 267 test đạt.
+
+## 0.23.0 - Mỗi loại contactor một kiểu dáng và màu riêng
+- Bỏ khuôn chung: 10 loại contactor có bộ kiểu riêng (dáng thân bo tròn / bậc vai / cắt góc, màu thân, màu nắp đầu cực, dải màu, cửa sổ tiếp điểm, ốc bắt, khe thoát nhiệt hoặc gân).
+- contactor 1NO+1NC: xám than, nắp xám, cửa sổ khói, dải vàng; 1NO: trắng, nắp xanh dương; 1NC: xám nhạt, cắt góc, dải đỏ; AUX 2NO2NC: xám sáng, khối phụ than đậm; 4 tiếp điểm phụ: kem xanh lá; AUX 53/61: trắng ngà, nắp cam; AUX 4 tiếp điểm: xanh navy; 4P: xám trung, dải vàng, ốc; vỏ đen AC; module DIN trắng, cần cam.
+- Màu nắp chọn nhạt để nhãn chân vẫn dễ đọc. Chỉ đổi hình; mã chân, vị trí chân và mô phỏng giữ nguyên. Kiểu là gợi dáng thật, không dùng logo hay tên hãng.
+
+## 0.22.1 - Làm gọn lại hình contactor
+- Thân contactor cao hơn (240) để các hàng chân không dính nhau; nhãn chân không còn đè lên viền khối giữa hay chữ CONTACTOR.
+- Chân tiếp điểm phụ nằm đúng mép thân, nhãn NO/NC ra hẳn ngoài; bốn chân bên phải cách đều.
+- Cửa sổ tiếp điểm đổi từ xanh chói sang xám xanh dịu; tiếp điểm hở màu xám, khi hút chuyển cam. Đèn ON không chạm chân.
+- Mã chân và ký hiệu nguyên lý giữ nguyên; chỉ đổi vị trí và hình. 267 test đạt.
+
+## 0.22.0 - Vẽ lại contactor sáng và đặt chân theo thực tế
+- **Hình mới kiểu sáng** cho cả 10 loại contactor (thân trắng xám, cửa sổ xanh thấy ba cặp tiếp điểm chính hở khi nhả và nối vàng khi hút, đèn ON). Bỏ kiểu thân đen tối cũ; loại vỏ đen vẫn giữ thân đen và chữ "AC Contactor" như ảnh SimuBus.
+- **Chân đặt như thực tế:** hàng cuộn dây A1, A2 trên cùng; hàng 1/L1 3/L2 5/L3 ngay dưới; đầu ra 2/T1 4/T2 6/T3 phía dưới thẳng cột; A2 thứ hai phía dưới; tiếp điểm phụ ở cột bên phải (13NO/14NO, 21NC/22NC) hoặc thành khối hai hàng giữa thân (53NO 61NC 71NC 83NO phía trên, 54NO 62NC 72NC 84NO phía dưới); loại vỏ đen có cột NO NC NO NC hai bên; contactor module chỉ có A1, 1, 3 / 2, 4, A2.
+- **Vòng cực có màu như thật:** cam cho cực chính và cuộn dây, xanh lá cho NO, vàng cho NC.
+- Mã chân và ký hiệu nguyên lý giữ nguyên nên dự án và mạch mẫu đã lưu mở bình thường (vị trí chân đổi nên dây tự nối lại theo vị trí mới).
+- Giới hạn: bốn bài kiểm tra "chân nằm trên mép hộp" được miễn cho họ contactor (đã thay bằng kiểm tra riêng); khối tiếp điểm giữa thân chưa vẽ chi tiết từng tiếp điểm; hình chưa giống hệt ảnh.
+
+## 0.21.1 - Chân contactor theo ảnh SimuBus
+- Đối chiếu 8 loại contactor trong ảnh: tất cả có **A1, A2 phía trên và A2 phía dưới**. Thêm chân **A2T** (đầu A2 phía trên, hiện nhãn "A2") thông nội bộ với A2: nối cuộn dây vào đầu nào cũng hút.
+- Nhãn chân đúng như ảnh: 1/L1, 3/L2, 5/L3, 2/T1, 4/T2, 6/T3, 13NO, 14NO, 21NC, 22NC...
+- **Thêm 2 loại** (173 thiết bị): "Contactor 3P + 4 tiếp điểm phụ NO NC NC NO" (13NO 21NC 31NC 43NO / 14NO 22NC 32NC 44NO) và "Contactor 3P + khối phụ 53NO 61NC" (kèm 13NO-14NO).
+- **Sửa loại có khối phụ 4 tiếp điểm** (53NO 61NC 71NC 83NO / 54NO 62NC 72NC 84NO): bổ sung 13NO-14NO còn thiếu.
+- **Contactor vỏ đen**: cột trái NO NC NO NC, cột phải NO NC NO NC, A2 chuyển lên trên theo ảnh (mã chân giữ nguyên nên dự án đã lưu mở bình thường).
+- Contactor 4P có thêm chân 7/L4, 8/T4 hiện nhãn đúng.
+- Giới hạn: contactor loại "khối phụ ở giữa thân" vẫn đặt chân tiếp điểm phụ ở hai bên (chưa đặt vào giữa thân như ảnh thật); hình chưa giống hệt ảnh.
+
+## 0.21.0 - Thêm contactor, vẽ trạng thái hoạt động cho nhiều thiết bị
+- **Contactor thêm 2 loại có đủ chân:** 3P + khối phụ 4 tiếp điểm kiểu 53/54, 61/62, 71/72, 83/84 và 3P vỏ đen + 4 tiếp điểm phụ 13/14, 21/22, 33/34, 41/42 (171 thiết bị). Mô phỏng tự nhận NO (x3-x4) và NC (x1-x2) theo chân có trên thiết bị.
+- **Hình riêng, đổi theo trạng thái** cho: mọi biến thể contactor (3 tiếp điểm chính hở/nối, nút test lún xuống, đèn ON), rơ le 1 tiếp điểm đổi (cần gạt NC sang NO, đèn), rơ le mức nước, bộ điều khiển bước và servo (đèn PWR sáng khi có điện, đèn ALM đỏ khi báo lỗi, màn hình hiện tốc độ), công tắc chọn (tay gạt nghiêng trái/phải), nút dừng khẩn cấp (nấm nổi/lún xuống, báo ĐÃ NHẤN), công tắc áp suất (kim lên cao khi đủ áp, đèn xanh), biến áp và chỉnh lưu (đèn báo có điện ra).
+- Động cơ bước và servo cũng đặt cờ báo lỗi khi sai dây, để thiết bị đỏ lên khi lỗi.
+- Giới hạn: công tắc xoay 3 vị trí, Cam switch, ổ cắm chưa mô phỏng nên chưa đổi hình; linh kiện điện tử, khí nén phụ trợ (lọc, điều áp, tiết lưu...) không có trạng thái; hình contactor chưa giống hệt ảnh SimuBus.
+
+## 0.20.0 - Bổ sung thiết bị điều khiển theo nhóm SimuBus
+- **11 thiết bị mới** (169 thiết bị): Contactor 3P + 1NO, Contactor 3P + 1NC, Contactor 3P + khối phụ 2NO 2NC, Contactor 4P, Contactor module 2P, Rơ le trung gian 1 tiếp điểm đổi (COM/NO/NC, chọn cuộn AC hoặc DC), Rơ le thời gian núm xoay ON-delay và OFF-delay, Rơ le thời gian màn hình số ON-delay và OFF-delay, Rơ le điều khiển mức nước.
+- **Mô phỏng thật:** contactor, rơ le và rơ le thời gian mới dùng chung bộ mô phỏng với thiết bị gốc (tiếp điểm chính, NO/NC phụ, COM/NO/NC, đếm thời gian). Contactor nay tính tiếp điểm theo chân thật sự có trên từng loại.
+- Rơ le thời gian số có màn hình LED hiện thời gian đặt.
+- Giới hạn: hình các contactor, rơ le trung gian và rơ le mức nước là kiểu vẽ chung chưa giống ảnh thật; rơ le mức nước chỉ vẽ và nối dây (chưa có mô hình nước dẫn điện giữa điện cực); chưa có rơ le thời gian kép (Twin timer), contactor có thân đen kiểu "AC Contactor", van điện từ nhiều kiểu thân.
 
 ## 0.19.3 - GitHub Pages không còn hiện lỗi khi phục vụ mã nguồn
 - Nguyên nhân màn hình trắng trên điện thoại: GitHub Pages đang để ở "Deploy from a branch" nên phục vụ thẳng `index.html` mã nguồn (tải `/src/main.tsx`), không phải bản build.
@@ -171,15 +216,3 @@
 
 ## 0.1.0
 - Bốn giai đoạn đầu: thư viện, đấu dây và đồng bộ hai chế độ, mô phỏng, lưu/xuất.
-
-## 0.19.5 — Tối ưu thao tác iPhone
-- Thu gọn thanh đầu trang thành bố cục hai hàng, giữ nguyên các thao tác dự án và chạy mô phỏng.
-- Chuyển thanh công cụ thành bố cục nhiều hàng trên iPhone để không bị cắt nút.
-- Cải thiện vùng chạm, vùng an toàn iOS và vị trí nút Thư viện.
-- Không thay đổi dữ liệu mạch hoặc logic mô phỏng.
-
-
-## Bản đóng gói sửa lỗi triển khai 0.19.5
-- Đồng bộ stylesheet responsive vào cả `site/assets/` và `BATELECTRIC-site.zip` (bản build triển khai).
-- Tăng phiên bản cache Service Worker để iPhone không tiếp tục dùng CSS cũ đã lưu.
-- Không thay đổi logic mô phỏng hoặc dữ liệu dự án.

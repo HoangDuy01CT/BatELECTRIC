@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#0d0d0f" />
+    <meta name="description" content="BATELECTRIC - Electrical Design & Simulation" />
+    <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32.png" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="BATELECTRIC" />
+    <link rel="apple-touch-startup-image" href="./splash-1290x2796.png" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
+    <link rel="apple-touch-startup-image" href="./splash-1179x2556.png" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
+    <link rel="apple-touch-startup-image" href="./splash-1284x2778.png" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
+    <link rel="apple-touch-startup-image" href="./splash-1170x2532.png" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
+    <title>BATELECTRIC - Electrical Design &amp; Simulation</title>
+    <script type="module" crossorigin src="./assets/index-CmPLsint.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-CXQ88P25.css">
+  </head>
+  <body>
+    <div id="root"></div>
+    <div id="boot-msg" hidden style="position:fixed;inset:0;z-index:99999;overflow:auto;padding:24px 18px;background:#0d0d0f;color:#e9ebef;font:15px/1.5 -apple-system,system-ui,sans-serif">
+      <h2 style="color:#f2c230;margin:0 0 8px">BATELECTRIC chưa khởi động được</h2>
+      <p id="boot-why" style="margin:0 0 12px"></p>
+      <p style="margin:0 0 6px"><b>Nếu bạn đang mở trên GitHub Pages:</b> trang đang phục vụ <u>mã nguồn</u> thay vì <u>bản đã build</u>. Vào Settings → Pages → Source chọn <b>GitHub Actions</b> (rồi chạy lại workflow), hoặc tải lên nội dung của gói <b>BATELECTRIC-site.zip</b> (có sẵn index.html đã build).</p>
+      <p style="margin:0 0 6px"><b>Nếu đã từng mở được:</b> xoá dữ liệu trang web (Cài đặt Safari → Nâng cao → Dữ liệu trang web) rồi mở lại.</p>
+      <p style="margin:0 0 6px"><b>Cách gỡ nhanh:</b> thêm <code>?reset=1</code> vào cuối địa chỉ trang rồi mở lại (gỡ bản lưu cũ, không xoá dự án).</p>
+      <pre id="boot-err" style="white-space:pre-wrap;color:#ff8a82;font-size:12px"></pre>
+    </div>
+    <script>
+      (function () {
+        // Mở trang với ?reset=1 để gỡ service worker, xoá bộ nhớ đệm và dự án gần nhất rồi tải lại bản mới.
+        if (/[?&]reset=1/.test(location.search)) {
+          try { localStorage.removeItem('batelectric.last.v1'); } catch (e) {}
+          var jobs = [];
+          if (navigator.serviceWorker) jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); }));
+          if (window.caches) jobs.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }));
+          Promise.all(jobs).catch(function () {}).then(function () { location.replace(location.pathname); });
+          return;
+        }
+        var errs = window.__bootErrors = [];
+        function show(why) {
+          var m = document.getElementById('boot-msg');
+          if (!m) return;
+          document.getElementById('boot-why').textContent = why;
+          document.getElementById('boot-err').textContent = errs.join('\n');
+          m.hidden = false;
+        }
+        window.addEventListener('error', function (e) {
+          var t = e.target;
+          // Trang đang phục vụ mã nguồn (chưa build): chuyển sang bản build sẵn trong thư mục site/.
+          if (t && t !== window && /\/src\/main\.tsx/.test(t.src || '') && !/[?&]nosite=1/.test(location.search)) {
+            location.replace('./site/' + location.search.replace(/[?&]reset=1/, '') + location.hash);
+            return;
+          }
+          if (t && t !== window && (t.src || t.href)) errs.push('Không tải được tệp: ' + (t.src || t.href));
+          else errs.push(String(e.message || e.error) + (e.filename ? ' (' + e.filename + ':' + e.lineno + ')' : ''));
+          if (!document.getElementById('root').children.length) show('Ứng dụng gặp lỗi khi tải hoặc khi chạy.');
+        }, true);
+        window.addEventListener('unhandledrejection', function (e) { errs.push('Lỗi: ' + (e.reason && e.reason.message || e.reason)); });
+        setTimeout(function () {
+          if (!document.getElementById('root').children.length) show('Sau vài giây vẫn chưa thấy giao diện.');
+        }, 6000);
+      })();
+    </script>
+  </body>
+</html>
