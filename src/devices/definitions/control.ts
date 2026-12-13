@@ -223,6 +223,8 @@ const thermal = defineDevice({
       options: ['Theo dòng thật', 'Bật', 'Tắt'],
     },
     { key: 'tripAfter', label: 'Nhảy sau (chỉ khi chọn "Bật")', kind: 'number', default: 10, unit: 's', min: 1 },
+    { key: 'reset', label: 'Cách reset sau khi nhảy', kind: 'select', default: 'Thủ công', options: ['Thủ công', 'Tự động sau khi nguội'] },
+    { key: 'coolTime', label: 'Thời gian nguội để tự reset', kind: 'number', default: 30, unit: 's', min: 5 },
   ],
   specs: [
     ['Mạch chính', '3 cực (1-2, 3-4, 5-6)'],

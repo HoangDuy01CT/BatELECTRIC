@@ -80,6 +80,7 @@ export const USAGE: Record<string, [string, string]> = {
   stardelta_starter: ['Khởi động sao-tam giác giảm dòng mở máy', 'Đang có điện: bộ khởi động'],
   relay_volt: ['Giám sát điện áp, báo khi lệch', 'Đang có điện: đang giám sát điện áp'],
   relay_curr: ['Giám sát dòng điện, báo khi lệch', 'Đang có điện: đang giám sát dòng'],
+  timer_twin: ['Rơ le thời gian đôi: đổi tiếp điểm luân phiên theo hai thời gian T1, T2 (đèn nháy)', 'Đang có điện: timer đôi đang nháy'],
   timer_multi: ['Rơ le thời gian nhiều chế độ', 'Đang có điện: rơ le thời gian'],
   ssr: ['Rơ le bán dẫn: đóng cắt không tiếp điểm', 'Đang có điện: SSR sẵn sàng'],
   safety_relay: ['Rơ le an toàn: ngắt khi dừng khẩn cấp', 'Đang có điện: giám sát an toàn'],

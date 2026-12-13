@@ -247,18 +247,40 @@ function relayLevel(): Layout {
     },
     art: (d, lay) => {
       const out: Shape[] = [...frame(w, h, '#d9b44a', '#8a6a18'), rect(0, 0, w, 56, { r: 7, fill: '#b99532', stroke: 'none' }), rect(0, h - 56, w, 56, { r: 7, fill: '#b99532', stroke: 'none' }), ...pockets(d, lay)];
+      const wtr = 'rgba(70,150,235,0.62)';
       out.push(
         rect(14, 62, w - 28, h - 124, { r: 6, fill: '#f6efd8', stroke: '#8a6a18', sw: 1 }),
-        circle(60, 106, 24, { fill: '#2b2f36', stroke: '#14161a', sw: 1.4 }),
-        circle(60, 106, 19, { fill: '#cfd3da', stroke: '#6b7380', sw: 1 }),
-        line(60, 106, 70, 92, { stroke: '#1b1d21', sw: 3 }),
-        tag(60, 141, 'ĐỘ NHẠY', 5.5, '#4a5260'),
-        ...dotLed(118, 80, '#4ade80'),
-        ...dotLed(118, 104, '#ff5a3a'),
-        tag(138, 82, 'PWR', 5.5, '#4a5260'),
-        tag(138, 106, 'PUMP', 5.5, '#4a5260'),
-        tag(120, 132, 'LEVEL', 8, DK),
-        text(120, 142, '3 điện cực', { size: 5.5, weight: 700, fill: '#4a5260' }),
+        // Núm chỉnh độ nhạy (xoay theo thông số "sens").
+        circle(50, 120, 20, { fill: '#2b2f36', stroke: '#14161a', sw: 1.4 }),
+        circle(50, 120, 15.5, { fill: '#cfd3da', stroke: '#6b7380', sw: 1 }),
+        { ...line(50, 120, 50, 107, { stroke: '#1b1d21', sw: 3.2 }), rot: { cx: 50, cy: 120, key: 'sens', max: 100, a0: -135, a1: 135 } } as Shape,
+        tag(50, 146, 'ĐỘ NHẠY', 5.5, '#4a5260'),
+        ...dotLed(28, 74, '#3a3f47'),
+        flagged(circle(28, 74, 3.6, { fill: '#4ade80', stroke: '#6b7380', sw: 0.8 }), 'pwr'),
+        ...dotLed(58, 74, '#ff5a3a'),
+        tag(28, 83, 'PWR', 5.5, '#4a5260'),
+        tag(58, 83, 'OUT', 5.5, '#4a5260'),
+        // Bể nước và 3 điện cực: E1 cao, E2 thấp, E3 chung (dài nhất).
+        rect(98, 76, 60, 66, { r: 3, fill: 'rgba(230,242,252,0.9)', stroke: '#5a6472', sw: 1.2 }),
+        flagged(rect(99.5, 116, 57, 25, { fill: wtr, stroke: 'none' }), 'lv1', 'lv2'),
+        flagged(rect(99.5, 96, 57, 45, { fill: wtr, stroke: 'none' }), 'lv2'),
+        flagged(line(99.5, 96, 156.5, 96, { stroke: '#2b78c9', sw: 1.4 }), 'lv2'),
+        flagged(line(99.5, 116, 156.5, 116, { stroke: '#2b78c9', sw: 1.4 }), 'lv1', 'lv2'),
+        line(112, 78, 112, 100, { stroke: '#4a5260', sw: 2 }),
+        line(128, 78, 128, 120, { stroke: '#4a5260', sw: 2 }),
+        line(144, 78, 144, 136, { stroke: '#4a5260', sw: 2 }),
+        circle(112, 100, 2.6, { fill: '#8d95a1', stroke: '#3b414a', sw: 0.6 }),
+        circle(128, 120, 2.6, { fill: '#8d95a1', stroke: '#3b414a', sw: 0.6 }),
+        flagged(circle(112, 100, 3.4, { fill: '#f5c518', stroke: '#8a6a18', sw: 0.8 }), 'hi'),
+        flagged(circle(128, 120, 3.4, { fill: '#f5c518', stroke: '#8a6a18', sw: 0.8 }), 'lo'),
+        tag(112, 73, 'E1', 5.5, '#4a5260'),
+        tag(128, 73, 'E2', 5.5, '#4a5260'),
+        tag(144, 73, 'E3', 5.5, '#4a5260'),
+        tag(128, 147, 'bấm: đổi mức nước', 5, '#6b7380', 700),
+        // Mức nước hiện tại.
+        flagged(tag(40, 98, 'NƯỚC CẠN', 7.5, '#7a1f1f'), undefined, 'lv1'),
+        flagged(tag(40, 98, 'NƯỚC GIỮA', 7.5, '#8a5a00'), 'lv1', 'lv2'),
+        flagged(tag(40, 98, 'NƯỚC ĐẦY', 7.5, '#14508f'), 'lv2'),
       );
       return out;
     },
@@ -325,6 +347,46 @@ function timerDial(accent: string, bodyC: string): Layout['art'] {
   };
 }
 
+
+/** Timer đôi: hai núm T1 / T2 (0-60 s), đèn PWR nháy khi đang chạy, đèn OUT sáng theo pha T1, chữ cho biết tiếp điểm đang đóng. */
+function timerTwin(): Layout['art'] {
+  return (d, lay) => {
+    const { w, h } = lay;
+    const out: Shape[] = [...frame(w, h, '#4a2f45', '#14161a'), rect(0, 0, w, 52, { r: 7, fill: '#2a2e35', stroke: 'none' }), rect(0, h - 52, w, 52, { r: 7, fill: '#2a2e35', stroke: 'none' })];
+    out.push(rect(0, 50, w, 4, { fill: '#e11d8f', stroke: 'none' }), ...pockets(d, lay));
+    out.push(rect(10, 58, w - 20, 100, { r: 5, fill: '#e7eaee', stroke: '#8d95a1', sw: 1 }));
+    const knob = (cx: number, key: string, name: string): Shape[] => {
+      const cy = 100;
+      const o: Shape[] = [];
+      for (let i = 0; i <= 10; i++) {
+        const a = ((-135 + 27 * i) * Math.PI) / 180;
+        o.push(line(cx + Math.sin(a) * 25, cy - Math.cos(a) * 25, cx + Math.sin(a) * 29, cy - Math.cos(a) * 29, { stroke: '#4a5260', sw: i % 5 === 0 ? 1.5 : 0.8 }));
+      }
+      o.push(
+        circle(cx, cy, 22, { fill: '#2b2f36', stroke: '#14161a', sw: 1.3 }),
+        circle(cx, cy, 17, { fill: '#cfd3da', stroke: '#6b7380', sw: 1 }),
+        circle(cx, cy, 17, { fill: G.gloss, stroke: 'none' }),
+        { ...line(cx, cy - 3, cx, cy - 16, { stroke: '#1b1d21', sw: 3.2 }), rot: { cx, cy, key, max: 60, a0: -135, a1: 135 } } as Shape,
+        text(cx - 25, cy + 30, '0', { size: 5.5, weight: 700, fill: DK }),
+        text(cx + 25, cy + 30, '60', { size: 5.5, weight: 700, fill: DK }),
+        text(cx, cy - 33, name, { size: 8, weight: 800, fill: '#c0187a' }),
+        text(cx, cy + 38, `${name} = 1 s`, { size: 6, weight: 700, fill: '#4a5260', bind: { src: 'param', key, pre: `${name} = `, suf: ' s' } }),
+      );
+      return o;
+    };
+    out.push(...knob(45, 't1', 'T1'), ...knob(125, 't2', 'T2'));
+    out.push(
+      ...timerLeds(60, 110, 70, false),
+      text(60, 80, 'PWR', { size: 5, weight: 700, fill: '#4a5260' }),
+      text(110, 80, 'OUT', { size: 5, weight: 700, fill: '#4a5260' }),
+      flagged(text(w / 2, 150, '15-18', { size: 7, weight: 800, fill: '#15803d' }), 'on'),
+      flagged(text(w / 2, 150, '15-16', { size: 7, weight: 800, fill: '#a16207' }), undefined, 'on'),
+      text(w / 2, 170, 'TWIN TIMER', { size: 7, weight: 800, fill: LT }),
+    );
+    return out;
+  };
+}
+
 function timerDigital(accent: string, bodyC: string): Layout['art'] {
   return (d, lay) => {
     const { w, h } = lay;
@@ -383,6 +445,7 @@ const LAYOUTS: Record<string, () => Layout> = {
   relay_level: relayLevel,
   timer: () => timerLayout(false, timerDial('#4d7fcb', '#3b414b')),
   timer_multi: () => timerLayout(true, timerDial('#8b5cf6', '#3b3550')),
+  timer_twin: () => timerLayout(true, timerTwin()),
   timer_dial_on: () => timerLayout(false, timerDial('#2ea55b', '#2f4a3a')),
   timer_dial_off: () => timerLayout(false, timerDial('#e08a1e', '#4d3b26')),
   timer_dig_on: () => timerLayout(false, timerDigital('#2f6fe0', '#2c3a52')),

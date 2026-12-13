@@ -83,7 +83,9 @@ describe('Bước 1: dòng điện và công suất', () => {
   });
 
   it('đấu sao khi khởi động sao-tam giác: dòng dây bằng 1/3 dòng tam giác', () => {
-    const r = new Run(tpl('stardelta'));
+    const base = tpl('stardelta');
+    const mid = idOf(base, 'M1');
+    const r = new Run({ ...base, devices: { ...base.devices, [mid]: { ...base.devices[mid], params: { ...base.devices[mid].params, startTime: 0.5 } } } }); // sao tăng tốc chậm gấp 3, chọn thời gian ngắn để xong trước khi chuyển
     r.tap('SB2');
     r.wait(3);
     const y = r.st('M1');
@@ -408,8 +410,11 @@ describe('Bước 5: mạch mẫu mới', () => {
     expect(r.st('M1').amps!).toBeCloseTo(run, 1);
     expect(r.st('HL1').active).toBe(true);
     r.set('SA1', false);
-    expect(r.st('M1').active).toBe(false);
+    expect(r.st('M1').active).toBe(true); // từ 0.34.0: giảm tốc mềm thay vì cắt ngay
+    expect(r.st('QS1').label).toMatch(/Giảm tốc mềm/);
     expect(r.st('HL1').active).toBe(false);
+    r.wait(6);
+    expect(r.st('M1').active).toBe(false);
   });
   it('khởi động mềm: nguồn vào sai điện áp thì báo lỗi, không cấp điện ra', () => {
     const p = tpl('softstart');

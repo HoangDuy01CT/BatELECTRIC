@@ -17,7 +17,10 @@ import {
 } from '../model/circuit';
 import { fitBounds, screenToWorld, zoomAt } from '../model/camera';
 import { deviceBounds, sizeOf, unionBounds } from '../model/geometry';
-import { createSim, evaluate, isMomentary, needsTick, setInput, settle, step } from '../simulation/engine';
+import { replaceDevice, resetFault } from '../simulation/engine';
+import { seriesIcu } from '../simulation/protection';
+import { kindOf } from '../devices/variants';
+import { createSim, cycleLevel, setPos, springBack, stepPos, evaluate, isMomentary, needsTick, setInput, setLevel, settle, step } from '../simulation/engine';
 import { forgetLast, listProjects, saveProject } from '../storage/projects';
 import { TEMPLATES } from '../simulation/templates';
 import type { SimResult, SimState } from '../simulation/types';
@@ -100,6 +103,14 @@ export interface AppState {
   startSim: () => void;
   stopSim: () => void;
   simInput: (id: string, value: boolean) => void;
+  /** Rơ le mức nước: bấm để đổi mức (Cạn → Giữa → Đầy → Giữa → Cạn) hoặc đặt thẳng mức 0 / 1 / 2. */
+  simCycleLevel: (id: string) => void;
+  simSetLevel: (id: string, level: 0 | 1 | 2) => void;
+  simReplace: (id: string) => void;
+  simResetFault: (id: string) => void;
+  simStepPos: (id: string, dir: 1 | -1) => void;
+  simSetPos: (id: string, pos: number) => void;
+  simSpringBack: (id: string) => void;
   simTick: (dt: number) => void;
   releaseMomentary: () => void;
   loadTemplate: (id: string) => void;
@@ -257,6 +268,36 @@ export const useStore = create<AppState>()((set, get) => {
       const { sim, project, simPaused } = get();
       if (!sim || simPaused) return;
       const next = settle(project, setInput(sim, id, value));
+      if (next !== sim) set({ sim: next, simResult: evaluate(project, next) });
+    },
+    simCycleLevel: (id) => {
+      const { sim, project, simPaused } = get();
+      if (!sim || simPaused) return;
+      const next = settle(project, cycleLevel(sim, id));
+      set({ sim: next, simResult: evaluate(project, next) });
+    },
+    simSetLevel: (id, level) => {
+      const { sim, project, simPaused } = get();
+      if (!sim || simPaused) return;
+      const next = settle(project, setLevel(sim, id, level));
+      set({ sim: next, simResult: evaluate(project, next) });
+    },
+    simStepPos: (id, dir) => {
+      const { sim, project, simPaused } = get();
+      if (!sim || simPaused) return;
+      const next = settle(project, stepPos(project, sim, id, dir));
+      if (next !== sim) set({ sim: next, simResult: evaluate(project, next) });
+    },
+    simSetPos: (id, pos) => {
+      const { sim, project, simPaused } = get();
+      if (!sim || simPaused) return;
+      const next = settle(project, setPos(project, sim, id, pos));
+      if (next !== sim) set({ sim: next, simResult: evaluate(project, next) });
+    },
+    simSpringBack: (id) => {
+      const { sim, project, simPaused } = get();
+      if (!sim || simPaused) return;
+      const next = settle(project, springBack(project, sim, id));
       if (next !== sim) set({ sim: next, simResult: evaluate(project, next) });
     },
     simTick: (dt) => {
@@ -498,12 +539,33 @@ export const useStore = create<AppState>()((set, get) => {
 
     setParam: (id, key, value) => {
       if (get().sim) return;
-      commit(setParamOnProject(get().project, id, key, value));
+      let np = setParamOnProject(get().project, id, key, value);
+      if (key === 'series') {
+        // Chọn dòng sản phẩm thì điền sẵn khả năng cắt Icu theo danh mục.
+        const dev = np.devices[id];
+        const icu = dev ? seriesIcu(kindOf(dev.type), String(value)) : undefined;
+        if (icu !== undefined) np = setParamOnProject(np, id, 'icu', icu);
+      }
+      commit(np);
+    },
+
+    simResetFault: (id) => {
+      const { sim, project } = get();
+      if (!sim) return;
+      const next = settle(project, resetFault(sim, id));
+      set({ sim: next, simResult: evaluate(project, next) });
+    },
+
+    simReplace: (id) => {
+      const { sim, project } = get();
+      if (!sim) return;
+      const next = settle(project, replaceDevice(sim, id));
+      set({ sim: next, simResult: evaluate(project, next) });
     },
 
     simSetParam: (id, key, value) => {
       const { sim, project } = get();
-      if (!sim || key !== 'P00.10') return;
+      if (!sim || !(key === 'P00.10' || (key === 'pos' && project.devices[id]?.type === 'pot'))) return;
       const np = setParamOnProject(project, id, key, value);
       if (np === project) return;
       const next = settle(np, sim);

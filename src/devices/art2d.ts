@@ -424,7 +424,8 @@ function servo(b: Box): Shape[] {
     rect(cx - 24, cy - 22, 58, 44, { r: 6, fill: G.navy, stroke: '#17346f', sw: 1.2 }),
     rect(cx - 20, cy - 18, 50, 5, { r: 2, fill: 'rgba(255,255,255,0.35)', stroke: 'none' }),
     rect(cx + 34, cy - 7, 12, 14, { r: 1, fill: G.metal, stroke: '#6b7280', sw: 1 }),
-    line(cx + 40, cy - 5, cx + 40, cy + 5, { stroke: '#555', sw: 1.4, cls: 'spin', spin: { cx: cx + 40, cy, period: 0.5 }, show: 'on' } as never),
+    line(cx + 40, cy - 5, cx + 40, cy + 5, { stroke: '#555', sw: 1.4, cls: 'spin', spin: { cx: cx + 40, cy, period: 0.5 }, show: 'on', noflag: 'posmode' } as never),
+    line(cx + 40, cy - 5, cx + 40, cy + 5, { stroke: '#d9480f', sw: 2, flag: 'posmode', rot: { cx: cx + 40, cy, key: '@angle', max: 1, a0: 0, a1: 0 } } as never),
     text(cx - 32, cy + 4, 'ENC', { size: 7, fill: '#9aa3ad', weight: 700 }),
   ];
 }
@@ -436,7 +437,8 @@ function stepper(b: Box): Shape[] {
     rect(cx - 28, cy - 28, 56, 56, { r: 4, fill: 'rgba(255,255,255,0.15)', stroke: 'none' }),
     ...[-20, 20].flatMap((dx) => [-20, 20].map((dy) => circle(cx + dx, cy + dy, 3, { fill: '#c9cfd8', stroke: '#11151b', sw: 1 }))),
     circle(cx, cy, 13, { fill: G.metal, stroke: '#6b7280', sw: 1.2 }),
-    line(cx, cy - 11, cx, cy + 11, { stroke: '#555', sw: 2, cls: 'spin', spin: { cx, cy, period: 1.2 }, show: 'on' } as never),
+    line(cx, cy - 11, cx, cy + 11, { stroke: '#555', sw: 2, cls: 'spin', spin: { cx, cy, period: 1.2 }, show: 'on', noflag: 'posmode' } as never),
+    line(cx, cy - 11, cx, cy + 11, { stroke: '#d9480f', sw: 2.4, flag: 'posmode', rot: { cx, cy, key: '@angle', max: 1, a0: 0, a1: 0 } } as never),
     circle(cx, cy, 3, { fill: DK, stroke: 'none' }),
   ];
 }

@@ -169,7 +169,11 @@ const outlet = (w: number, h: number, gfci: boolean): Shape[] => [
         circle(w - 24, 36, 4, { fill: '#2fb45c', stroke: '#145a2d', sw: 1, show: 'off' }),
         circle(w - 24, 36, 4, { fill: '#e5382e', stroke: '#7a1410', sw: 1, show: 'on' }),
       ]
-    : []),
+    : [
+        // Đèn báo có điện ở ổ cắm thường
+        circle(w - 24, 36, 4, { fill: '#2b2e34', stroke: '#111', sw: 1 }),
+        circle(w - 24, 36, 4, { fill: '#4ade80', stroke: '#145a2d', sw: 1, show: 'on' }),
+      ]),
 ];
 const outletSch = (gfci: boolean): Shape[] => [
   rect(30, 6, 60, 88, { r: 3, fill: '#ffffff', stroke: INK, sw: 2 }),

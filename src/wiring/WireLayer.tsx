@@ -24,6 +24,23 @@ export function wireColor(view: ViewMode, fromPin: string, toPin: string, id: st
   return PALETTE[h % PALETTE.length];
 }
 
+/** Điểm giữa theo chiều dài của đường dây. */
+function midOf(pts: { x: number; y: number }[]): { x: number; y: number } {
+  let total = 0;
+  for (let i = 1; i < pts.length; i++) total += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+  let acc = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const L = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+    if (acc + L >= total / 2 && L > 0) {
+      const t = (total / 2 - acc) / L;
+      return { x: pts[i - 1].x + (pts[i].x - pts[i - 1].x) * t, y: pts[i - 1].y + (pts[i].y - pts[i - 1].y) * t };
+    }
+    acc += L;
+  }
+  return pts[0] ?? { x: 0, y: 0 };
+}
+const dcLabel = (w?: { volts?: number; amps?: number }) =>
+  !w || w.volts === undefined ? null : `${w.volts.toFixed(Math.abs(w.volts) < 10 ? 2 : 1)} V · ${(w.amps ?? 0) < 1 ? `${((w.amps ?? 0) * 1000).toFixed((w.amps ?? 0) * 1000 < 10 ? 1 : 0)} mA` : `${(w.amps ?? 0).toFixed(2)} A`}`;
 const wireClass = (w?: { phase: string; live: boolean; short: boolean; flow?: number }) =>
   !w ? '' : w.short ? ' sim short' : w.live ? ` sim live${(w.flow ?? 0) > 0.001 ? ' flowing' : ''} ph-${w.phase.replace('+', 'P').replace('-', 'M')}` : ' sim dead';
 
@@ -51,7 +68,7 @@ export const WireLayer = memo(function WireLayer({ view }: { view: ViewMode }) {
       project.connections.flatMap((c) => {
         const r = connectionPoints(project, view, c, obstacles);
         if (!r) return [];
-        return [{ id: c.id, d: pathD(r.pts, radius), a: r.a, b: r.b, manual: r.manual, via: c.route?.[view] ?? [], dB: c.colorB && c.colorB !== c.color ? pathD(secondHalf(r.pts), radius) : null, colorB: c.colorB, custom: !!c.color || !!c.colorB, color: c.color ?? wireColor(view, c.from.pinId, c.to.pinId, c.id) }];
+        return [{ id: c.id, mid: midOf(r.pts), d: pathD(r.pts, radius), a: r.a, b: r.b, manual: r.manual, via: c.route?.[view] ?? [], dB: c.colorB && c.colorB !== c.color ? pathD(secondHalf(r.pts), radius) : null, colorB: c.colorB, custom: !!c.color || !!c.colorB, color: c.color ?? wireColor(view, c.from.pinId, c.to.pinId, c.id) }];
       }),
     [project, view, obstacles, radius],
   );
@@ -78,6 +95,9 @@ export const WireLayer = memo(function WireLayer({ view }: { view: ViewMode }) {
           <path className="wire-hl" d={w.d} />
           <path className="wire-flow" d={w.d} />
           {w.dB && <path className="wire wire-b" d={w.dB} />}
+          {dcLabel(simResult?.wires[w.id]) && (
+            <text className="wire-dc-label" x={w.mid.x} y={w.mid.y - 5} textAnchor="middle" fontSize={view === 'view2d' ? 11 : 10}>{dcLabel(simResult?.wires[w.id])}</text>
+          )}
           <circle className="ferrule" cx={w.a.x} cy={w.a.y} r={4.2} />
           <circle className="ferrule" cx={w.b.x} cy={w.b.y} r={4.2} />
           {w.id === selectedWireId && w.via.map((p, i) => (

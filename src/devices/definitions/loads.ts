@@ -16,6 +16,11 @@ export const motorElec = (cos = 0.8, eta = 0.85, ratio = 6.5): ParamDef[] => [
   { key: 'startRatio', label: 'Dòng khởi động / dòng định mức', kind: 'number', default: ratio, min: 1 },
   { key: 'startTime', label: 'Thời gian khởi động', kind: 'number', default: 2, unit: 's', min: 0.1 },
   { key: 'load', label: 'Mức tải', kind: 'number', default: 100, unit: '%', min: 0 },
+  { key: 'poles', label: 'Số cực', kind: 'select', options: ['2', '4', '6', '8'], default: '4' },
+  { key: 'slip', label: 'Độ trượt định mức', kind: 'number', default: 4, unit: '%', min: 0 },
+  { key: 'jam', label: 'Sự cố cơ khí', kind: 'select', options: ['Không', 'Kẹt rôto'], default: 'Không' },
+  { key: 'insul', label: 'Cấp cách điện', kind: 'select', options: ['B', 'F', 'H'], default: 'B' },
+  { key: 'burn', label: 'Cháy khi quá nhiệt', kind: 'select', options: ['Có', 'Không (chỉ cảnh báo)'], default: 'Có' },
 ];
 const lampPower = (w: number): ParamDef => ({ key: 'power', label: 'Công suất', kind: 'number', default: w, unit: 'W', min: 0.1 });
 

@@ -212,3 +212,57 @@ Bảy mẫu biến tần có mặt riêng; màn hình, đèn RUN/FWD/REV/FAULT v
 
 ## 0.26.0 — Rơ le và timer vẽ lại
 Thêm rơ le đế 8 chân, đế 11 chân, rơ le mỏng LED + cần test; 12 loại rơ le/timer có kiểu dáng riêng và hình trạng thái (cuộn hút, tiếp điểm đổi, LED, timer đếm, kim chỉ thời gian đặt, công tắc thang). Cần test và núm xoay chưa bấm/vặn được trên hình.
+
+## 0.27.0 — Khí cụ bảo vệ vẽ lại
+- MCB (trắng/đen), MCCB, ACB, tủ điện chính, RCD, RCBO, MPCB, rơ le nhiệt: mỗi loại một kiểu dáng, màu riêng.
+- Hình trạng thái: đóng, cắt, nhảy do sự cố (màu cam) và nhãn/nút RESET. Chân và logic trip giữ nguyên.
+
+## 0.28.0 — Bộ giải mạch DC
+- Phân tích nút cho mạch một chiều: điện thế từng nút, dòng từng nhánh, hiển thị trên dây, thiết bị và đồng hồ.
+- Phần tử: nguồn, điện trở, biến trở, đèn, cuộn dây DC, diode, LED, Zener, tiếp điểm, volt kế, ampe kế, cảm biến 3 dây.
+- Cảnh báo ngắn mạch, hở mạch, quá dòng, quá công suất, thiếu / quá áp bằng tiếng Việt.
+- 2 mạch mẫu mới (tổng 26). Giới hạn: không có tụ, cuộn cảm, quá độ; động cơ DC / PLC / biến tần chưa vào bộ giải.
+
+## 0.29.0 — Rơ le mức nước
+- relay_level được mô phỏng: 3 điện cực, ngưỡng nhạy chỉnh được, tiếp điểm đổi theo mức nước có trễ, bấm đổi mức Cạn / Giữa / Đầy khi chạy.
+- Hình trạng thái: bể nước, mức nước, điện cực chạm nước, đèn PWR / OUT.
+- Mạch mẫu "Bơm nước tự động" (tổng 27 mạch). Giới hạn: mức nước do người dùng bấm, chưa tự dâng hạ theo bơm.
+
+## 0.30.0 — Công tắc xoay, cam switch, ổ cắm
+- selector3, cam, socket (công nghiệp) được mô phỏng; socket1 / socket_gfci báo có điện theo điện áp thật.
+- Bấm nửa trái / nửa phải để đổi vị trí khi chạy; cam 3 vị trí đảo chiều động cơ; ổ công nghiệp có chân ra và công tắc liên động.
+- Hình trạng thái: kim vị trí, nhãn VT, ĐẢO PHA, cần gạt, đèn có điện.
+- Giới hạn: ký hiệu nguyên lý chưa đổi theo vị trí; bảng cam 4 / 6 vị trí tự chọn; chưa tính dòng tải ổ cắm.
+
+## 0.31.0 — Servo và động cơ bước: định vị, quán tính, đồ thị
+- Góc trục và tốc độ thực tích phân theo thời gian; chế độ định vị theo số xung (bước) hoặc góc mỗi lệnh (servo); tăng / giảm tốc hình thang có quán tính.
+- Đồ thị tốc độ và góc theo thời gian ở bảng thuộc tính; kim góc trên hình động cơ; 2 mạch mẫu quay đúng 180° (tổng 29 mạch).
+- Giới hạn: không có mô-men tải, ma sát, cộng hưởng; servo lý tưởng không vọt lố; mất điện thì dừng ngay không chạy đà; chưa có bộ đếm xung hay đầu ra xung PLC.
+
+## 0.32.0 — Timer đôi
+- timer_twin mô phỏng nháy luân phiên theo T1 / T2, bắt đầu bằng T1 hoặc T2, số chu kỳ, reset khi mất điện cuộn; hình riêng hai núm; mạch mẫu đèn nháy (tổng 30 mạch, 177 thiết bị).
+- Giới hạn: thời gian chỉnh ở bảng thuộc tính, ký hiệu nguyên lý chưa đổi theo pha, thang núm 0-60 s.
+
+## 0.33.0 — Đóng cắt và bảo vệ (nhóm 1)
+- Icu và hỏng thiết bị (hàn tiếp điểm, thay thiết bị), dòng sản phẩm tự điền Icu.
+- Vùng cắt từ MCB B/C/D, hệ số nhiệt độ môi trường.
+- MCCB/ACB điện tử LSI, chọn lọc theo thời gian.
+- Cầu chì gG/aM/gR, RCD loại S, cảnh báo sát ngưỡng, rơ le nhiệt tự reset.
+- Giới hạn: xem CHANGELOG 0.33.0.
+
+## 0.34.0 — Truyền động (nhóm 2)
+- Dòng khởi động giảm dần theo tốc độ, tốc độ có độ trượt (số cực, trượt).
+- Kẹt rôto, mô hình nhiệt cuộn dây, động cơ cháy và thay mới; cấp cách điện.
+- Khởi động mềm có giới hạn dòng khởi động.
+- Giới hạn: xem CHANGELOG 0.34.0.
+
+## 0.35.0 — Biến tần và khởi động mềm (hoàn tất nhóm 2)
+- Biến tần: quá tải OL, quá dòng OC, chốt lỗi, reset lỗi.
+- Khởi động mềm: giảm tốc mềm, quá nhiệt khi khởi động liên tiếp, reset lỗi.
+- Giới hạn: xem CHANGELOG 0.35.0.
+
+## 0.36.0 — Hoàn tất nhóm 2 (truyền động)
+- Chạy đà và tốc độ tăng dần, xung dòng chuyển sao - tam giác.
+- Biến tần: quá áp DC bus OV, điện trở hãm, chống kẹt.
+- Khởi động mềm: tuỳ chọn bypass.
+- Giới hạn: xem CHANGELOG 0.36.0.

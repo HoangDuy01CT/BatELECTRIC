@@ -258,6 +258,8 @@ const sourceDc = defineDevice({
   params: [
     { key: 'voltage', label: 'Điện áp', kind: 'number', default: 24, unit: 'V', min: 1 },
     { key: 'isc', label: 'Dòng ngắn mạch giả định tại nguồn', kind: 'number', default: 3, unit: 'kA', min: 0.1 },
+    { key: 'rin', label: 'Nội trở nguồn (bộ giải DC)', kind: 'number', default: 0.05, unit: 'Ω', min: 0.001 },
+    { key: 'imax', label: 'Dòng định mức (báo quá tải)', kind: 'number', default: 10, unit: 'A', min: 0.1 },
   ],
   specs: [['Đầu ra', '+ và −']],
   description: 'Nguồn một chiều: đầu + là cực dương, đầu − là cực âm.',

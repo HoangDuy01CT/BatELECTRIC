@@ -81,6 +81,10 @@ const vfd = defineDevice({
   params: [
     { key: MODEL_PARAM, label: 'Hãng / mẫu', kind: 'select', default: GENERIC_VFD, options: modelNames(VFD_MODELS) },
     { key: 'power', label: 'Công suất', kind: 'number', default: 2.2, unit: 'kW', min: 0.1 },
+    { key: 'jratio', label: 'Quán tính tải / động cơ (0 = nhẹ)', kind: 'number', default: 0, min: 0 },
+    { key: 'brake', label: 'Điện trở hãm', kind: 'select', options: ['Không', 'Có'], default: 'Không' },
+    { key: 'stall', label: 'Chống kẹt (giới hạn dòng 150 %)', kind: 'select', options: ['Tắt', 'Bật'], default: 'Tắt' },
+    { key: 'ocprot', label: 'Bảo vệ quá tải / quá dòng', kind: 'select', options: ['Bật', 'Tắt'], default: 'Bật' },
     {
       key: 'input',
       label: 'Nguồn vào',

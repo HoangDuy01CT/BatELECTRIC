@@ -307,7 +307,7 @@ export function computeFlow(inp: FlowInput): FlowResult {
     if (!cur || powE[i].s > cur.s) power[e.dev] = { p: powE[i].p, s: powE[i].s };
   });
   return {
-    report: { pins, device, loads: readings, drops: {}, power, unknown },
+    report: { pins, device, loads: readings, drops: {}, power, unknown, convOut: Object.fromEntries([...outAcc].map(([k, v]) => [k, round(v.amps)])) },
     edgeFault: {},
     earthLeak,
     shortThrough,

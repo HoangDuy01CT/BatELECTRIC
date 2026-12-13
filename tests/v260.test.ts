@@ -10,8 +10,8 @@ const byTag = (p: CircuitProject, tag: string) => Object.values(p.devices).find(
 const RELAYS = DEVICES.filter((d) => isRelayLayoutType(d.type));
 
 describe('bố cục rơ le và timer (0.26.0)', () => {
-  it('có 12 loại rơ le/timer, chân nằm trong hộp và không chồng nhau', () => {
-    expect(RELAYS.length).toBe(12);
+  it('có 13 loại rơ le/timer, chân nằm trong hộp và không chồng nhau', () => {
+    expect(RELAYS.length).toBe(13);
     for (const d of RELAYS) {
       for (const p of d.pins) {
         expect(p.pos2d.x >= 0 && p.pos2d.x <= d.size2d.w && p.pos2d.y >= 0 && p.pos2d.y <= d.size2d.h, `${d.type}:${p.id}`).toBe(true);

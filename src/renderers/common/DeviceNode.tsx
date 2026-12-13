@@ -49,6 +49,13 @@ const METERS = new Set(['ammeter', 'wattmeter', 'cosphi', 'voltmeter']);
 const fmtNum = (x: number, unit: string) => (x >= 100 ? `${Math.round(x)} ${unit}` : x >= 10 ? `${x.toFixed(1)} ${unit}` : `${x.toFixed(2)} ${unit}`);
 /** Dòng điện / công suất của thiết bị khi mô phỏng, ví dụ "4.92 A · 2.2 kW · cos φ 0.80". */
 function currentText(st: DeviceStatus): string {
+  if (st.volts !== undefined) {
+    const I = st.amps ?? 0;
+    const V = Math.abs(st.volts);
+    const p = [`${V.toFixed(V < 10 ? 2 : 1)} V`, I < 1 ? `${(I * 1000).toFixed(I * 1000 < 10 ? 1 : 0)} mA` : fmtNum(I, 'A')];
+    if (st.watts) p.push(st.watts < 1 ? `${(st.watts * 1000).toFixed(0)} mW` : `${st.watts.toFixed(st.watts < 10 ? 2 : 1)} W`);
+    return p.join(' · ');
+  }
   const parts = [fmtNum(st.amps ?? 0, 'A')];
   if (st.watts) parts.push(st.watts >= 1000 ? `${(st.watts / 1000).toFixed(2)} kW` : `${Math.round(st.watts)} W`);
   if (st.pf && st.watts) parts.push(`cos φ ${st.pf.toFixed(2)}`);
@@ -78,7 +85,7 @@ export const DeviceNode = memo(function DeviceNode(props: DeviceNodeProps) {
         <rect className="hit" x={-12} y={-12} width={size.w + 24} height={size.h + 24} fill="transparent" />
         <g className="shape-layer">
           {shapes.map((s, i) => (
-            <ShapeView key={i} shape={s} active={isActive} view={view} dir={status?.dir} speed={status?.speed} params={device.params} readout={status?.readout} bits={status?.bits} tripped={status?.tripped} flags={status?.flags} />
+            <ShapeView key={i} shape={s} active={isActive} view={view} dir={status?.dir} speed={status?.speed} params={device.params} readout={status?.readout} bits={status?.bits} tripped={status?.tripped} flags={status?.flags} angle={status?.angle} />
           ))}
         </g>
       </g>
@@ -114,7 +121,7 @@ export const DeviceNode = memo(function DeviceNode(props: DeviceNodeProps) {
         {device.tag}
         {status && <tspan className={`tag-status tone-${status.tone}`}>{`  ·  ${status.label}`}</tspan>}
       </text>
-      {status && (status.trip || (typeof status.amps === 'number' && status.amps > 0)) && !METERS.has(device.type) && (
+      {status && (status.trip || (typeof status.amps === 'number' && status.amps > 0) || status.volts !== undefined) && !METERS.has(device.type) && (
         <text
           className={`tag-amps${status.trip ? ' is-trip' : status.starting ? ' is-start' : ''}`}
           x={bounds.x + bounds.w / 2}

@@ -35,7 +35,7 @@ class Run {
 
 describe('mạch mẫu dựng đúng', () => {
   it('cả 14 mạch dựng được, mọi dây hợp lệ, không ngắn mạch lúc nghỉ', () => {
-    expect(TEMPLATES).toHaveLength(24);
+    expect(TEMPLATES).toHaveLength(30);
     for (const t of TEMPLATES) {
       const p = t.build();
       expect(Object.keys(p.devices).length, t.id).toBeGreaterThan(2);

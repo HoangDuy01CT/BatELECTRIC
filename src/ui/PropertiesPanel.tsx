@@ -1,3 +1,5 @@
+import { posLabels, posOf } from '../simulation/engine';
+import { MotionScope } from './MotionScope';
 import { useState } from 'react';
 import { CATEGORIES, DEVICES, getDef } from '../devices';
 import { connectionsOfPin } from '../model/circuit';
@@ -72,6 +74,15 @@ export function PropertiesPanel() {
   const simResult = useStore((s) => s.simResult);
   const clearWireRoute = useStore((s) => s.clearWireRoute);
   const running = useStore((s) => s.sim !== null);
+  const simSetParam = useStore((s) => s.simSetParam);
+  const simSetLevel = useStore((s) => s.simSetLevel);
+  const simSetPos = useStore((s) => s.simSetPos);
+  const simReplace = useStore((s) => s.simReplace);
+  const simResetFault = useStore((s) => s.simResetFault);
+  const latchedNow = useStore((s) => !!(s.sim && s.selectedId && s.sim.trips?.[s.selectedId]?.startsWith('LỖI')));
+  const failedNow = useStore((s) => !!(s.sim && s.selectedId && s.sim.trips?.[s.selectedId]?.startsWith('HỎNG')));
+  const simSpringBack = useStore((s) => s.simSpringBack);
+  const posNow = useStore((s) => (s.sim && s.selectedId ? posOf(s.sim, s.selectedId) : 0));
   const [typeNote, setTypeNote] = useState('');
   const [expanded, setExpanded] = useState(false);
   const [picker, setPicker] = useState<'A' | 'B' | null>(null);
@@ -194,6 +205,66 @@ export function PropertiesPanel() {
         </fieldset>
       ) : (
         <div className="props-body">
+          {(device.type === 'selector3' || device.type === 'cam') && running && (
+            <>
+              <h3>Vị trí công tắc (đổi khi đang chạy)</h3>
+              <div className="row">
+                {posLabels(device).map((n, i) => (
+                  <button key={n + i} type="button" className={`btn${i === posNow ? ' primary' : ''}`} onClick={() => { simSetPos(device.id, i); if (device.params.return === 'Tự về giữa') setTimeout(() => simSpringBack(device.id), 400); }}>
+                    {n}
+                  </button>
+                ))}
+              </div>
+              <p className="muted note">Hoặc bấm vào nửa trái / nửa phải của công tắc để lùi / tiến một vị trí.</p>
+            </>
+          )}
+          {(device.type === 'stepper' || device.type === 'servo') && running && (
+            <>
+              <h3>Đồ thị tốc độ và góc theo thời gian</h3>
+              <MotionScope id={device.id} />
+            </>
+          )}
+          {latchedNow && running && (
+            <>
+              <h3>Thiết bị đang báo lỗi</h3>
+              <p className="muted note">Sửa nguyên nhân (giảm tải, kiểm tra ngắn mạch, chờ nguội) rồi reset để chạy lại.</p>
+              <button type="button" className="btn primary" onClick={() => simResetFault(device.id)}>Reset lỗi</button>
+            </>
+          )}
+          {failedNow && running && (
+            <>
+              <h3>Thiết bị đã hỏng</h3>
+              <p className="muted note">{/^motor/.test(device.type) ? 'Cuộn dây đã cháy vì quá nhiệt. Tìm nguyên nhân (quá tải, kẹt rôto, thiếu rơ le nhiệt) rồi thay động cơ.' : 'Tiếp điểm bị hàn vì ngắn mạch vượt khả năng cắt. Cắt nguồn phía trước rồi thay thiết bị.'}</p>
+              <button type="button" className="btn primary" onClick={() => simReplace(device.id)}>{/^motor/.test(device.type) ? 'Thay động cơ mới' : 'Thay thiết bị mới (ở vị trí cắt)'}</button>
+            </>
+          )}
+          {device.type === 'socket' && running && <p className="muted note">Bấm vào ổ cắm để gạt công tắc liên động (ngắt / đóng điện ra).</p>}
+          {device.type === 'relay_level' && running && (
+            <>
+              <h3>Mức nước trong bể (đổi khi đang chạy)</h3>
+              <div className="row">
+                {(['Cạn', 'Giữa', 'Đầy'] as const).map((n, i) => (
+                  <button key={n} type="button" className="btn" onClick={() => simSetLevel(device.id, i as 0 | 1 | 2)}>
+                    {n}
+                  </button>
+                ))}
+              </div>
+              <p className="muted note">Hoặc bấm thẳng vào rơ le: Cạn → Giữa → Đầy → Giữa → Cạn.</p>
+            </>
+          )}
+          {device.type === 'pot' && running && (
+            <>
+              <h3>Vị trí con trượt (chỉnh khi đang chạy)</h3>
+              <div className="row">
+                <input
+                  type="range" min={0} max={100} step={1} aria-label="Vị trí con trượt biến trở"
+                  value={Number(device.params.pos ?? 50)}
+                  onChange={(e) => simSetParam(device.id, 'pos', Number(e.target.value))}
+                />
+                <span className="muted">{Number(device.params.pos ?? 50)} %</span>
+              </div>
+            </>
+          )}
           {device.type === 'vfd' && isInvt(device) && (
             <>
               <h3>Bàn phím vận hành</h3>

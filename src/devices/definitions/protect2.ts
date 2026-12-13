@@ -1,4 +1,5 @@
 import { defineDevice, pairedPins } from '../build';
+import { seriesOptions } from '../../simulation/protection';
 import { G } from '../gradients';
 import { terminal, tripFlag } from '../parts2d';
 import type { DeviceDef, ParamDef, Shape } from '../../model/types';
@@ -129,7 +130,10 @@ const mcbDev = (type: string, n: number, black = false): DeviceDef => {
   return defineDevice({
     type, name: `MCB ${n}P${black ? ' (nút gạt đen)' : ''}`, en: `mcb ${n}p aptomat miniature circuit breaker`, category: 'protect', prefix: 'QF',
     size2d: { w: a.w, h: a.h }, pitch2d: black ? 44 : 30, ...common(n), shapes2d: a.shapes, shapesSch: polesSymbol(n, 'QF', 'MCB'),
-    params: [rating(black ? 20 : 32), curve, autoTrip],
+    params: [rating(black ? 20 : 32), curve, autoTrip,
+      { key: 'series', label: 'Dòng sản phẩm (tự điền khả năng cắt)', kind: 'select', default: 'Tuỳ chọn (IEC 60898 phổ thông)', options: seriesOptions('mcb') },
+      { key: 'icu', label: 'Khả năng cắt Icu', kind: 'number', default: 6, unit: 'kA', min: 0.5 },
+      { key: 'ambient', label: 'Nhiệt độ môi trường (chuẩn 30 °C)', kind: 'number', default: 30, unit: '°C', min: -10 },],
     specs: [['Số cực', `${n}P`], ['Điện áp định mức', n === 1 ? '230 V AC' : '400 V AC'], ['Khả năng cắt', '6 kA']],
     description: `Áp tô mát loại nhỏ ${n} cực: bảo vệ quá tải (nhiệt) và ngắn mạch (từ). Đóng thì mỗi cực dẫn từ chân trên xuống chân dưới (1→2, 3→4...).`,
   });
@@ -140,7 +144,7 @@ const fuseDev = (type: string, n: number): DeviceDef => {
   return defineDevice({
     type, name: `Cầu chì ${n}P`, en: `fuse ${n}p cầu chì`, category: 'protect', prefix: 'FU',
     size2d: { w: a.w, h: a.h }, pitch2d: 40, offset2d: 20, ...common(n), sizeSch: { w: n * 40, h: 80 },
-    shapes2d: a.shapes, shapesSch: fuseSymbol(n), params: [rating(10)],
+    shapes2d: a.shapes, shapesSch: fuseSymbol(n), params: [rating(10), { key: 'class', label: 'Loại cầu chì', kind: 'select', default: 'gG (đa năng)', options: ['gG (đa năng)', 'aM (bảo vệ động cơ)', 'gR / aR (tác động nhanh)'] }],
     specs: [['Số cực', `${n}P`], ['Điện áp định mức', '500 V AC']],
     description: `Cầu chì ${n} cực: mỗi cực có dây chảy riêng, nóng chảy khi quá dòng kéo dài hoặc ngắn mạch (cực nào đứt thì cực đó hở).`,
   });
@@ -151,7 +155,7 @@ const rcdDev = (type: string, n: number, name: string): DeviceDef => {
   return defineDevice({
     type, name: `RCD ${name}`, en: `rcd rccb ${name} chống dòng rò`, category: 'protect', prefix: 'QR',
     size2d: { w: a.w, h: a.h }, ...common(n), shapes2d: a.shapes, shapesSch: polesSymbol(n, 'RCD', 'RCD'),
-    params: [rating(40), { key: 'trip', label: 'Dòng rò tác động', kind: 'number', default: 30, unit: 'mA', min: 1 }, { key: 'type', label: 'Loại', kind: 'select', default: 'A', options: ['A', 'AC', 'B'] }, { key: 'autoTrip', label: 'Tự nhảy khi dòng rò (mô phỏng)', kind: 'select', default: 'Bật', options: ['Bật', 'Tắt'] }],
+    params: [rating(40), { key: 'trip', label: 'Dòng rò tác động', kind: 'number', default: 30, unit: 'mA', min: 1 }, { key: 'type', label: 'Loại', kind: 'select', default: 'A', options: ['A', 'AC', 'B'] }, { key: 'delay', label: 'Thời gian cắt', kind: 'select', default: 'Tức thời (loại G)', options: ['Tức thời (loại G)', 'Loại S (chọn lọc, trễ)'] }, { key: 'autoTrip', label: 'Tự nhảy khi dòng rò (mô phỏng)', kind: 'select', default: 'Bật', options: ['Bật', 'Tắt'] }],
     specs: [['Số cực', name], ['Dòng rò', '30 mA']],
     description: 'Cắt mạch khi dòng rò xuống đất vượt ngưỡng (không bảo vệ quá dòng). Có nút TEST.',
   });

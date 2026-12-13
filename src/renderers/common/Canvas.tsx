@@ -92,6 +92,21 @@ export function Canvas({ view, className = '', children }: Props) {
         const id = devEl.getAttribute('data-device-id')!;
         const type = st.project.devices[id]?.type;
         if (type && isInteractive(type)) {
+          if (type === 'relay_level') {
+            // Rơ le mức nước: bấm để đổi mức nước (Cạn → Giữa → Đầy → Giữa → Cạn).
+            st.simCycleLevel(id);
+            st.select(id);
+            gesture.current = { kind: 'none' };
+            return;
+          }
+          if (type === 'selector3' || type === 'cam') {
+            // Công tắc xoay: bấm nửa trái = lùi một vị trí, nửa phải = tiến một vị trí.
+            const r = devEl.getBoundingClientRect();
+            st.simStepPos(id, e.clientX < r.left + r.width / 2 ? -1 : 1);
+            st.select(id);
+            gesture.current = { kind: 'input', id: `${id}:spring`, momentary: true };
+            return;
+          }
           const momentary = isMomentary(type);
           let key = id;
           if (type in BOX_BUTTONS) {
@@ -217,7 +232,10 @@ export function Canvas({ view, className = '', children }: Props) {
   const onPointerEnd = (e: PointerEvent) => {
     if (!pointers.current.delete(e.pointerId)) return;
     const g = gesture.current;
-    if (g.kind === 'input' && g.momentary) useStore.getState().simInput(g.id, false);
+    if (g.kind === 'input' && g.momentary) {
+      if (g.id.endsWith(':spring')) useStore.getState().simSpringBack(g.id.slice(0, -7));
+      else useStore.getState().simInput(g.id, false);
+    }
     if (g.kind === 'wire') {
       const st = useStore.getState();
       if (e.type !== 'pointerup') st.cancelWire();

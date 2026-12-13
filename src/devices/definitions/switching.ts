@@ -1,4 +1,5 @@
 import { defineDevice, pairedPins } from '../build';
+import { seriesOptions } from '../../simulation/protection';
 import { G } from '../gradients';
 import { tripFlag, terminal } from '../parts2d';
 import type { DeviceDef, ParamDef, Shape } from '../../model/types';
@@ -91,6 +92,9 @@ const mcb = defineDevice({
     ratingParam(32),
     { key: 'curve', label: 'Đặc tính cắt từ', kind: 'select', default: 'C', options: ['B', 'C', 'D'] },
     { key: 'autoTrip', label: 'Tự nhảy khi quá dòng (mô phỏng)', kind: 'select', default: 'Bật', options: ['Bật', 'Tắt'] },
+    { key: 'series', label: 'Dòng sản phẩm (tự điền khả năng cắt)', kind: 'select', default: 'Tuỳ chọn (IEC 60898 phổ thông)', options: seriesOptions('mcb') },
+    { key: 'icu', label: 'Khả năng cắt Icu', kind: 'number', default: 6, unit: 'kA', min: 0.5 },
+    { key: 'ambient', label: 'Nhiệt độ môi trường (chuẩn 30 °C)', kind: 'number', default: 30, unit: '°C', min: -10 },
   ],
   specs: [
     ['Số cực', '3P'],
@@ -118,6 +122,15 @@ const mccb = defineDevice({
     ratingParam(100),
     { key: 'im', label: 'Ngưỡng cắt từ (× dòng định mức)', kind: 'number', default: 10, min: 2 },
     { key: 'autoTrip', label: 'Tự nhảy khi quá dòng (mô phỏng)', kind: 'select', default: 'Bật', options: ['Bật', 'Tắt'] },
+    { key: 'series', label: 'Dòng sản phẩm (tự điền khả năng cắt)', kind: 'select', default: 'Tuỳ chọn (MCCB phổ thông)', options: seriesOptions('mccb') },
+    { key: 'icu', label: 'Khả năng cắt Icu', kind: 'number', default: 25, unit: 'kA', min: 0.5 },
+    { key: 'ambient', label: 'Nhiệt độ môi trường (chuẩn 40 °C)', kind: 'number', default: 40, unit: '°C', min: -10 },
+    { key: 'unit', label: 'Bộ chỉnh bảo vệ', kind: 'select', default: 'Nhiệt-từ', options: ['Nhiệt-từ', 'Điện tử LSI'] },
+    { key: 'ir', label: 'LSI: dòng Ir (× In)', kind: 'number', default: 1, min: 0.4 },
+    { key: 'tr', label: 'LSI: trễ dài tr (s tại 6 × Ir)', kind: 'number', default: 12, unit: 's', min: 0.5 },
+    { key: 'isd', label: 'LSI: ngưỡng trễ ngắn Isd (× Ir)', kind: 'number', default: 6, min: 1.5 },
+    { key: 'tsd', label: 'LSI: trễ ngắn tsd (s, 0 = tức thời)', kind: 'number', default: 0, unit: 's', min: 0 },
+    { key: 'ii', label: 'LSI: ngưỡng tức thời Ii (× In)', kind: 'number', default: 12, min: 2 },
   ],
   specs: [
     ['Số cực', '3P'],
@@ -149,6 +162,15 @@ const acb = defineDevice({
     ratingParam(1600),
     { key: 'im', label: 'Ngưỡng cắt từ (× dòng định mức)', kind: 'number', default: 10, min: 2 },
     { key: 'autoTrip', label: 'Tự nhảy khi quá dòng (mô phỏng)', kind: 'select', default: 'Bật', options: ['Bật', 'Tắt'] },
+    { key: 'series', label: 'Dòng sản phẩm (tự điền khả năng cắt)', kind: 'select', default: 'Tuỳ chọn (ACB phổ thông)', options: seriesOptions('acb') },
+    { key: 'icu', label: 'Khả năng cắt Icu', kind: 'number', default: 50, unit: 'kA', min: 0.5 },
+    { key: 'ambient', label: 'Nhiệt độ môi trường (chuẩn 40 °C)', kind: 'number', default: 40, unit: '°C', min: -10 },
+    { key: 'unit', label: 'Bộ chỉnh bảo vệ', kind: 'select', default: 'Điện tử LSI', options: ['Nhiệt-từ', 'Điện tử LSI'] },
+    { key: 'ir', label: 'LSI: dòng Ir (× In)', kind: 'number', default: 1, min: 0.4 },
+    { key: 'tr', label: 'LSI: trễ dài tr (s tại 6 × Ir)', kind: 'number', default: 12, unit: 's', min: 0.5 },
+    { key: 'isd', label: 'LSI: ngưỡng trễ ngắn Isd (× Ir)', kind: 'number', default: 6, min: 1.5 },
+    { key: 'tsd', label: 'LSI: trễ ngắn tsd (s, 0 = tức thời)', kind: 'number', default: 0.2, unit: 's', min: 0 },
+    { key: 'ii', label: 'LSI: ngưỡng tức thời Ii (× In)', kind: 'number', default: 12, min: 2 },
   ],
   specs: [
     ['Số cực', '3P'],
@@ -183,7 +205,7 @@ const fuse = defineDevice({
     line(20, 20, 20, 60),
     line(20, 60, 20, 80),
   ],
-  params: [ratingParam(10)],
+  params: [ratingParam(10), { key: 'class', label: 'Loại cầu chì', kind: 'select', default: 'gG (đa năng)', options: ['gG (đa năng)', 'aM (bảo vệ động cơ)', 'gR / aR (tác động nhanh)'] }],
   specs: [
     ['Loại', 'Cầu chì ống'],
     ['Điện áp định mức', '500 V AC'],

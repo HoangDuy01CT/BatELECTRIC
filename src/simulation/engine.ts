@@ -4,9 +4,12 @@ import { pinKey } from '../model/circuit';
 import type { CircuitProject, DeviceInstance } from '../model/types';
 import { compile, scan, timerKey } from './plc';
 import { diagnose } from './diagnostics';
+import { solveDc } from './dcsolve';
+import type { DcSolution } from './dcsolve';
 import { INVT_PARAMS, invtStoredChanged, invtVal, invtVolts, isInvt } from '../devices/invt';
 import { pinName, plcProgramText } from '../devices/models';
 import { MAGNETIC, breakerTripTime, computeFlow, thermalTripTime } from './current';
+import { MAGNETIC_BAND, ambientFactor, fuseInstantMult, fuseMeltTime, icuAmps, isLsi, isSelectiveRcd, lsiLongTime, lsiOf, rcdSelectiveTime } from './protection';
 import type { ConverterSpec, CurveClass, FlowInput, FlowResult, LoadSpec, SourceTerm } from './current';
 import type { DeviceStatus, Phase, SimMessage, SimResult, SimState, TimerState } from './types';
 
@@ -21,14 +24,14 @@ const MAX_SETTLE = 60;
 
 /** Thiết bị đã có hành vi trong bộ mô phỏng. Thiết bị ngoài danh sách chỉ vẽ và nối dây, không dẫn điện. */
 export const SIMULATED = new Set([
-  'contactor', 'relay', 'thermal', 'timer', 'protection', 'vfd', 'plc', 'rectifier', 'psu', 'transformer',
-  'pb_start', 'pb_stop', 'estop', 'selector', 'limit', 'lamp', 'lamp_green', 'lamp_red', 'lamp_yellow', 'bulb', 'fluorescent', 'buzzer', 'motor3', 'motor1', 'motor3_kdb', 'motor_2speed', 'motor_dc', 'motor_vibration',
+  'contactor', 'relay', 'relay_level', 'thermal', 'timer', 'protection', 'vfd', 'plc', 'rectifier', 'psu', 'transformer',
+  'resistor', 'pot', 'diode', 'led', 'zener', 'pb_start', 'pb_stop', 'estop', 'selector', 'limit', 'lamp', 'lamp_green', 'lamp_red', 'lamp_yellow', 'bulb', 'fluorescent', 'buzzer', 'motor3', 'motor1', 'motor3_kdb', 'motor_2speed', 'motor_dc', 'motor_vibration',
   'source_ac3', 'source_ac1', 'source_dc', 'mcb', 'mccb', 'acb', 'rcd', 'rcbo', 'mpcb', 'fuse',
   'terminal', 'pe_terminal', 'busbar',
   'compressor', 'airfilter', 'regulator', 'lubricator', 'throttle', 'checkvalve', 'quickexhaust', 'silencer', 'airgauge',
   'valve32', 'valve52', 'valve53', 'cyl_single', 'cyl_double', 'cyl_rodless', 'cylsensor', 'solenoid',
   'softstart', 'voltmeter', 'freqmeter', 'ammeter', 'wattmeter', 'cosphi', 'proximity', 'photo', 'level', 'laser', 'pressure_sw',
-  'sw1', 'sw3', 'sw_mid', 'keycard', 'socket1', 'socket_gfci', 'pb_mom_g', 'pb_mom_r', 'pb_lat_g', 'pb_lat_r', 'pb_box2', 'pb_box3',
+  'sw1', 'sw3', 'sw_mid', 'keycard', 'socket1', 'socket_gfci', 'selector3', 'cam', 'socket', 'pb_mom_g', 'pb_mom_r', 'pb_lat_g', 'pb_lat_r', 'pb_box2', 'pb_box3',
   'lim_latch', 'lim_mom', 'foot_no', 'foot_nc', 'revsw', 'timeswitch',
   'stepper_driver', 'stepper', 'servo_drive', 'servo',
 ]);
@@ -44,6 +47,13 @@ export function createSim(project: CircuitProject): SimState {
         break;
       case 'limit':
         inputs[d.id] = d.params.initial === 'Nhấn';
+        break;
+      case 'selector3':
+      case 'cam':
+        Object.assign(inputs, posInputs(d, initialPos(d)));
+        break;
+      case 'socket':
+        inputs[d.id] = true; // công tắc liên động mặc định đóng
         break;
       case 'revsw':
         inputs[d.id] = d.params.initial === 'Nghịch';
@@ -86,15 +96,157 @@ const detectorKind = (d: DeviceInstance): { pnp: boolean; nc: boolean; analog: b
   const k = String(d.params.kind ?? 'PNP NO');
   return { pnp: /PNP/i.test(k), nc: /NC/i.test(k), analog: /mA|V$/i.test(k) && !/PNP|NPN/i.test(k) };
 };
+
+/* ---------------------------- Công tắc xoay nhiều vị trí (selector3, cam) ---------------------------- */
+
+/** Nhãn các vị trí, từ trái sang phải (chỉ số 0 là vị trí đầu tiên). */
+export function posLabels(d: DeviceInstance): string[] {
+  if (kindOf(d.type) === 'selector3') return ['I', '0', 'II'];
+  const n = Number(d.params.positions ?? 4);
+  if (n === 2) return ['0', 'I'];
+  if (n === 3) return ['I', '0', 'II'];
+  return ['0', 'I', 'II', 'III', 'IV', 'V'].slice(0, n === 6 ? 6 : 4);
+}
+/** Vị trí "cắt" (số 0) của công tắc cam, dùng làm vị trí mặc định. */
+const zeroIndex = (d: DeviceInstance) => Math.max(0, posLabels(d).indexOf('0'));
+function initialPos(d: DeviceInstance): number {
+  if (kindOf(d.type) === 'selector3') return d.params.initial === 'I' ? 0 : d.params.initial === 'II' ? 2 : 1;
+  return zeroIndex(d);
+}
+/** Vị trí lưu thành các bit nối tiếp `id:p1..pk`: có k bit bật = đang ở vị trí thứ k (đếm từ 0). */
+export function posOf(sim: SimState, id: string): number {
+  let k = 0;
+  while (sim.inputs[`${id}:p${k + 1}`]) k++;
+  return k;
+}
+function posInputs(d: DeviceInstance, pos: number): Record<string, boolean> {
+  const out: Record<string, boolean> = {};
+  const n = posLabels(d).length;
+  for (let k = 1; k < n; k++) out[`${d.id}:p${k}`] = k <= pos;
+  return out;
+}
+export function setPos(project: CircuitProject, sim: SimState, id: string, pos: number): SimState {
+  const d = project.devices[id];
+  if (!d) return sim;
+  const n = posLabels(d).length;
+  const want = Math.max(0, Math.min(n - 1, Math.round(pos)));
+  let s = sim;
+  for (const [key, v] of Object.entries(posInputs(d, want))) s = setInput(s, key, v);
+  return s;
+}
+export const stepPos = (project: CircuitProject, sim: SimState, id: string, dir: 1 | -1): SimState => setPos(project, sim, id, posOf(sim, id) + dir);
+/** Công tắc 3 vị trí kiểu "tự về giữa" (lò xo): nhả tay thì về vị trí 0. */
+export const isSpringSelector = (d: DeviceInstance | undefined) => !!d && kindOf(d.type) === 'selector3' && d.params.return === 'Tự về giữa';
+export const springBack = (project: CircuitProject, sim: SimState, id: string): SimState => (isSpringSelector(project.devices[id]) ? setPos(project, sim, id, 1) : sim);
+
+/** Số tầng tiếp điểm của cam switch. */
+const camPoles = (d: DeviceInstance) => (String(d.params.poles).startsWith('1') ? 1 : String(d.params.poles).startsWith('2') ? 2 : 3);
+/**
+ * Bảng tiếp điểm cam switch:
+ *  - 2 vị trí: 0 cắt, I đóng L-T từng tầng.
+ *  - 3 vị trí: I thuận (L1-T1, L2-T2, L3-T3), 0 cắt, II nghịch (đảo hai tầng cuối: L2-T3, L3-T2; cam 2 tầng đảo L1-T2, L2-T1).
+ *  - 4 vị trí: 0 cắt, I đóng tầng 1, II đóng tầng 1-2, III đóng cả 3 tầng.
+ *  - 6 vị trí: như 4 vị trí cho 0-III; IV, V không có tiếp điểm (cắt).
+ *  Số tầng thật (param "Số tầng") giới hạn các tầng đóng được.
+ */
+export function camLinks(d: DeviceInstance, pos: number): [string, string][] {
+  const label = posLabels(d)[pos];
+  const n = posLabels(d).length;
+  const poles = camPoles(d);
+  const straight: [string, string][] = [['L1', 'T1'], ['L2', 'T2'], ['L3', 'T3']];
+  let out: [string, string][] = [];
+  if (n === 2) out = label === 'I' ? straight : [];
+  else if (n === 3) {
+    if (label === 'I') out = straight;
+    else if (label === 'II') out = poles === 3 ? [['L1', 'T1'], ['L2', 'T3'], ['L3', 'T2']] : poles === 2 ? [['L1', 'T2'], ['L2', 'T1']] : [['L1', 'T1']];
+  } else {
+    const k = label === 'I' ? 1 : label === 'II' ? 2 : label === 'III' ? 3 : 0;
+    out = straight.slice(0, k);
+  }
+  if (n === 3 && label === 'II') return out;
+  return out.filter(([a]) => Number(a[1]) <= poles);
+}
+
+/* ---------------------------- Rơ le mức nước ---------------------------- */
+
+export const WATER_LEVELS = ['Cạn (dưới E2)', 'Giữa (E2 chạm nước)', 'Đầy (E1 chạm nước)'];
+/** Mức nước người dùng đặt: 0 cạn, 1 giữa (chạm E2), 2 đầy (chạm E1). */
+export const levelOf = (sim: SimState, id: string): 0 | 1 | 2 => (sim.inputs[`${id}:e1`] ? 2 : sim.inputs[`${id}:e2`] ? 1 : 0);
+export function setLevel(sim: SimState, id: string, lv: 0 | 1 | 2): SimState {
+  let s = setInput(sim, `${id}:e2`, lv >= 1);
+  s = setInput(s, `${id}:e1`, lv >= 2);
+  return s;
+}
+/** Bấm vào rơ le: Cạn → Giữa → Đầy → Giữa → Cạn (nước dâng rồi hạ). */
+export function cycleLevel(sim: SimState, id: string): SimState {
+  const lv = levelOf(sim, id);
+  const down = !!sim.inputs[`${id}:dn`];
+  let next: 0 | 1 | 2;
+  let dn = down;
+  if (lv === 0) { next = 1; dn = false; }
+  else if (lv === 2) { next = 1; dn = true; }
+  else next = down ? 0 : 2;
+  return setInput(setLevel(sim, id, next), `${id}:dn`, dn);
+}
+/** Trạng thái điện cực: nước dẫn điện đủ (điện trở nước < ngưỡng nhạy) thì E2, E1 mới "thấy" nước. */
+function levelProbe(sim: SimState, d: DeviceInstance) {
+  const sens = num(d.params.sens, 50);
+  const water = num(d.params.water, 10);
+  const conduct = water <= sens;
+  const lv = levelOf(sim, d.id);
+  return { conduct, lv, lo: conduct && lv >= 1, hi: conduct && lv >= 2, sens, water };
+}
+function levelPowered(project: CircuitProject, net: Net, d: DeviceInstance): { ok: boolean; v: number | null } {
+  const a = net.of.get(pinKey({ deviceId: d.id, pinId: 'L' }));
+  const b = net.of.get(pinKey({ deviceId: d.id, pinId: 'N' }));
+  const volt = voltageBetween(project, net, a, b);
+  if (!volt) return { ok: false, v: null };
+  return { ok: volt.kind === parseCoil(d.params.voltage).kind && near(volt.v, num(d.params.voltage, 220)), v: volt.v };
+}
+/** Tiếp điểm ra có hút không: có nhớ trạng thái giữa hai điện cực (trễ). */
+function levelWant(project: CircuitProject, net: Net, sim: SimState, d: DeviceInstance): boolean {
+  if (!levelPowered(project, net, d).ok) return false;
+  const pr = levelProbe(sim, d);
+  const fill = !String(d.params.mode ?? '').startsWith('Xả');
+  let want = !!sim.coils[d.id];
+  if (fill) {
+    if (!pr.lo) want = true;
+    else if (pr.hi) want = false;
+  } else if (pr.hi) want = true;
+  else if (!pr.lo) want = false;
+  return want;
+}
+
 /** Cảm biến phải có nguồn một chiều 10-30 V giữa BN và BU thì ngõ ra mới làm việc. */
 function detectorPowered(project: CircuitProject, net: Net, d: DeviceInstance): boolean {
+  const dv = dcOf(project, net).between(d.id, 'BN', 'BU');
+  if (dv !== null) return dv >= 10 && dv <= 30;
   const v = voltageBetween(project, net, net.of.get(pinKey({ deviceId: d.id, pinId: 'BN' })), net.of.get(pinKey({ deviceId: d.id, pinId: 'BU' })));
   return !!v && v.kind === 'DC' && v.v >= 10 && v.v <= 30;
 }
-export const isInteractive = (type: string) => isMomentary(type) || isToggle(type);
+export const isInteractive = (type: string) => isMomentary(type) || isToggle(type) || type === 'relay_level';
+
+/** Thiết bị đóng cắt đã hỏng (tiếp điểm bị hàn khi cắt ngắn mạch vượt khả năng cắt): không thao tác được nữa. */
+export const isFailed = (sim: SimState, id: string): boolean => !!sim.trips?.[id]?.startsWith('HỎNG');
+/** Thay thiết bị mới cho thiết bị đã hỏng: xoá hỏng hóc, thiết bị mới ở vị trí cắt. */
+export function replaceDevice(sim: SimState, id: string): SimState {
+  if (!isFailed(sim, id)) return sim;
+  const trips = { ...sim.trips };
+  delete trips[id];
+  return { ...sim, trips, inputs: { ...sim.inputs, [id]: false }, i2t: { ...sim.i2t, [id]: 0, [`m:${id}`]: 0 } };
+}
+
+/** Reset lỗi đã chốt (biến tần, khởi động mềm) sau khi người dùng bấm "Reset lỗi". */
+export function resetFault(sim: SimState, id: string): SimState {
+  if (!sim.trips?.[id]?.startsWith('LỖI')) return sim;
+  const trips = { ...sim.trips };
+  delete trips[id];
+  return { ...sim, trips, i2t: { ...sim.i2t, [id]: 0 } };
+}
 
 export function setInput(sim: SimState, id: string, value: boolean): SimState {
   if (sim.inputs[id] === value) return sim;
+  if (isFailed(sim, id)) return sim;
   const next = { ...sim, inputs: { ...sim.inputs, [id]: value } };
   // Người dùng thao tác lên thiết bị bảo vệ đã nhảy = reset thủ công.
   if (sim.trips?.[id]) {
@@ -143,6 +295,19 @@ interface Net {
   terms: Map<number, Terminal[]>;
   /** Đầu ra của biến áp / bộ nguồn / chỉnh lưu đang có điện. */
   derived: Map<string, { volts: number; kind: 'AC' | 'DC'; freq?: number; dir?: 1 | -1; ramp?: number }>;
+  /** Trạng thái mô phỏng dùng để dựng mạng này (cho bộ giải DC). */
+  sim?: SimState;
+}
+
+const dcCache = new WeakMap<Net, DcSolution>();
+/** Nghiệm mạch một chiều (điện thế nút) của mạng hiện tại; chỉ giải các mạng có nối nguồn DC. */
+function dcOf(project: CircuitProject, net: Net): DcSolution {
+  let r = dcCache.get(net);
+  if (!r) {
+    r = solveDc({ project, links: (d) => (net.sim ? internalLinks(d, net.sim) : []), derived: net.derived });
+    dcCache.set(net, r);
+  }
+  return r;
 }
 
 function sourceTerminals(project: CircuitProject): Terminal[] {
@@ -200,6 +365,7 @@ function internalLinks(d: DeviceInstance, sim: SimState): [string, string][] {
       else links.push(['11', '12'], ['21', '22']);
       break;
     case 'protection':
+    case 'relay_level':
       links.push(on ? ['11', '14'] : ['11', '12']);
       break;
     case 'ammeter':
@@ -229,6 +395,21 @@ function internalLinks(d: DeviceInstance, sim: SimState): [string, string][] {
     case 'limit':
       links.push(inp ? ['COM', 'NO'] : ['COM', 'NC']);
       break;
+    case 'selector3':
+      links.push(['COM', ['P1', 'P0', 'P2'][posOf(sim, d.id)] ?? 'P0']);
+      break;
+    case 'cam':
+      links.push(...camLinks(d, posOf(sim, d.id)));
+      break;
+    case 'socket': {
+      if (!inp) break; // công tắc liên động ngắt: không có điện ở lỗ cắm
+      const t = String(d.params.type ?? '3P+N+E 16A');
+      const ids = ['L1', 'L2', 'L3'].slice(0, t.startsWith('1P') ? 1 : 3);
+      for (const x of ids) links.push([x, `${x}o`]);
+      if (t.includes('N')) links.push(['N', 'No']);
+      links.push(['PE', 'PEo']);
+      break;
+    }
     case 'sw1':
       if (inp) links.push(['COM', 'L1']);
       break;
@@ -401,7 +582,7 @@ function buildNet(project: CircuitProject, sim: SimState): Net {
   const net0: Net = { of, terms: addTerms(real), derived: new Map() };
   // Thiết bị biến đổi (biến áp, bộ nguồn, chỉnh lưu) tạo ra nguồn mới ở đầu ra khi đầu vào có điện.
   const { terminals, derived } = derivedSources(project, net0, sim);
-  return { of, terms: addTerms([...real, ...terminals]), derived };
+  return { of, terms: addTerms([...real, ...terminals]), derived, sim };
 }
 
 function termInfo(_project: CircuitProject, net: Net, comp: number | undefined): Terminal[] {
@@ -461,10 +642,10 @@ function derivedSources(project: CircuitProject, net0: Net, sim: SimState) {
       const v = voltageBetween(project, net0, comp(id, 'AC1'), comp(id, 'AC2'));
       if (v && v.kind === 'AC') emit(d, 'source_dc', v.v * 0.9, ['DC+', 'DC-'], ['DC+', 'DC-']);
     } else if (d.type === 'softstart') {
-      const s = softState(project, net0, d);
-      if (s.inV !== null && s.run) {
-        const ramp = softRamp(d, sim.timers[d.id]);
-        const src: Src = { id: `${d.id}#out`, tag: d.tag, type: 'source_ac3', params: { voltage: s.inV, ramp } };
+      const s = softState(project, net0, d, sim);
+      if (s.inV !== null && (s.run || s.stopping)) {
+        const ramp = s.run ? softRamp(d, sim.timers[d.id]) : softStopRamp(d, sim);
+        const src: Src = { id: `${d.id}#out`, tag: d.tag, type: 'source_ac3', params: { voltage: s.inV, ramp, ilim: num(d.params.ilim, 3.5) } };
         ['T1', 'T2', 'T3'].forEach((pin, i) => terminals.push({ src, pin, devId: d.id, cls: s.cls[i] }));
         derived.set(d.id, { volts: s.inV * ramp, kind: 'AC', dir: 1, ramp });
       }
@@ -482,7 +663,7 @@ function derivedSources(project: CircuitProject, net0: Net, sim: SimState) {
       if (s.inV !== null && run) {
         const f = run.f;
         const volts = isInvt(d) ? invtVolts(d, f, String(d.params.input).startsWith('220')) : (s.inV * Math.min(f, VFD_BASE_HZ)) / VFD_BASE_HZ;
-        const src: Src = { id: `${d.id}#out`, tag: d.tag, type: 'source_ac3', params: { voltage: volts, freq: f } };
+        const src: Src = { id: `${d.id}#out`, tag: d.tag, type: 'source_ac3', params: { voltage: volts, freq: f, ...(String(d.params.stall ?? '').startsWith('Bật') ? { capA: 1.5 * num(d.params.power, 2.2) * 2.3 } : {}) } };
         const cls: Phase[] = run.dir === 1 ? ['L1', 'L2', 'L3'] : ['L1', 'L3', 'L2'];
         ['U', 'V', 'W'].forEach((pin, i) => terminals.push({ src, pin, devId: d.id, cls: cls[i] }));
         derived.set(d.id, { volts, kind: 'AC', freq: f, dir: run.dir });
@@ -493,6 +674,13 @@ function derivedSources(project: CircuitProject, net0: Net, sim: SimState) {
 }
 
 /** Bộ khởi động mềm: điện áp đặt vào động cơ tăng tuyến tính từ `kick` % đến 100 % trong `rampUp` giây. */
+/** Giảm tốc mềm: điện áp hạ tuyến tính từ mức lúc nhả RUN về mức khởi đầu trong `rampDown` giây rồi cắt. */
+const softStopRamp = (d: DeviceInstance, sim: SimState) => {
+  const kick = clamp(num(d.params.kick, 30), 0, 90) / 100;
+  const v0 = sim.heat?.[`${d.id}#v`] ?? 1;
+  const f = clamp((sim.heat?.[`${d.id}#dn`] ?? 0) / Math.max(0.1, num(d.params.rampDown, 5)), 0, 1);
+  return Math.max(Math.min(v0, kick), v0 - (v0 - kick) * f);
+};
 const softRamp = (d: DeviceInstance, t: TimerState | undefined) => {
   const kick = clamp(num(d.params.kick, 30), 0, 90) / 100;
   const up = Math.max(0.1, num(d.params.rampUp, 10));
@@ -500,7 +688,7 @@ const softRamp = (d: DeviceInstance, t: TimerState | undefined) => {
 };
 
 /** Ngõ vào bộ khởi động mềm: nguồn 3 pha hợp lệ vào L1-L2-L3 và lệnh chạy (RUN nối với COM). */
-function softState(project: CircuitProject, net: Net, d: DeviceInstance) {
+function softState(project: CircuitProject, net: Net, d: DeviceInstance, sim?: SimState) {
   const comp = (p: string) => net.of.get(pinKey({ deviceId: d.id, pinId: p }));
   const t = ['L1', 'L2', 'L3'].map((p) => {
     const i = termInfo(project, net, comp(p));
@@ -514,7 +702,9 @@ function softState(project: CircuitProject, net: Net, d: DeviceInstance) {
   }
   const com = comp('COM');
   const run = com !== undefined && comp('RUN') === com;
-  return { inV, any, run, fault: any && inV === null, cls: t.map((x) => (x?.cls ?? 'L1') as Phase) };
+  const tripped = !!sim?.trips?.[d.id]?.startsWith('LỖI');
+  const stopping = !!sim && sim.heat?.[`${d.id}#dn`] !== undefined;
+  return { inV, any, run: run && !tripped, cmd: run, tripped, stopping: stopping && !run && !tripped, fault: (any && inV === null) || tripped, cls: t.map((x) => (x?.cls ?? 'L1') as Phase) };
 }
 
 const VFD_BASE_HZ = 50;
@@ -603,6 +793,7 @@ function vfdRamp(project: CircuitProject, sim: SimState, dt: number): SimState {
   if (list.length === 0 && !sim.vfd) return sim;
   const net = list.length ? buildNet(project, sim) : undefined;
   const vfd: Record<string, { f: number; dir: 1 | -1 }> = {};
+  let trips = sim.trips;
   for (const id of list) {
     const d = project.devices[id];
     const s = vfdState(project, net!, d, sim);
@@ -624,11 +815,21 @@ function vfdRamp(project: CircuitProject, sim: SimState, dt: number): SimState {
     const up = accel > 0 ? ref / accel : Infinity;
     const down = decel > 0 ? ref / decel : Infinity;
     let f = cur.f < target ? Math.min(target, cur.f + up * dt) : Math.max(target, cur.f - down * dt);
+    // Quá áp DC bus khi giảm tốc: động cơ phát điện trả về tụ. Quán tính tải lớn hoặc giảm tốc quá nhanh thì báo OV (điện trở hãm cho phép nhanh hơn 4 lần).
+    if (dt > 0 && f < cur.f && cur.f > 5 && decel > 0 && d.params.ocprot !== 'Tắt') {
+      const jr = Math.max(0, num(d.params.jratio, 0));
+      const minDecel = 1.5 * (1 + jr) * (String(d.params.brake ?? '').startsWith('Có') ? 0.25 : 1);
+      if (decel < minDecel) {
+        trips = { ...trips, [id]: `LỖI OV: quá áp DC bus khi giảm tốc ${decel} s (tải quán tính ${jr} × động cơ cần tối thiểu ${minDecel.toFixed(1)} s${String(d.params.brake ?? '').startsWith('Có') ? '' : ', hoặc lắp điện trở hãm'})` };
+        continue;
+      }
+    }
     if (target === 0 && f < 0.05) f = 0;
     if (f <= 0 && !cmd) continue;
     vfd[id] = { f, dir };
   }
   const same = JSON.stringify(vfd) === JSON.stringify(sim.vfd ?? {});
+  if (trips !== sim.trips) return { ...sim, vfd, trips };
   return same ? sim : { ...sim, vfd };
 }
 
@@ -662,6 +863,7 @@ function vfdState(project: CircuitProject, net: Net, d: DeviceInstance, sim?: Si
   const com = comp('COM');
   const closed = (p: string) => com !== undefined && comp(p) === com;
   const cfg = vfdCfg(d);
+  const tripped = !!sim?.trips?.[d.id]?.startsWith('LỖI');
   let fwd = closed('FWD');
   let rev = closed('REV');
   let ms = 0;
@@ -721,7 +923,7 @@ function vfdState(project: CircuitProject, net: Net, d: DeviceInstance, sim?: Si
   } else {
     ms = (closed('DI3') ? 1 : 0) + (closed('DI4') ? 2 : 0);
   }
-  return { inV, anyInput, fwd, rev, coast, ms, termCmd, keypadIgnored, blockedRev, jog, pause, extFault, acc2, fault: (anyInput && inV === null) || (inV !== null && fwd && rev) || (inV !== null && extFault) };
+  return { inV, anyInput, fwd, rev, coast, ms, termCmd, keypadIgnored, blockedRev, jog, pause, extFault, acc2, fault: (anyInput && inV === null) || (inV !== null && fwd && rev) || (inV !== null && extFault) || tripped, tripped };
 }
 
 /** Rơ-le giám sát pha: đủ ba pha khác nhau, cùng một nguồn, điện áp đúng định mức. */
@@ -750,9 +952,25 @@ function coilDrive(project: CircuitProject, net: Net, d: DeviceInstance): { st: 
   if (!pins) return { st: 'none' };
   const a = net.of.get(pinKey({ deviceId: d.id, pinId: pins[0] }));
   const b = net.of.get(pinKey({ deviceId: d.id, pinId: pins[1] }));
+  const rated = parseCoil(d.params.coilVoltage);
+  if (rated.kind === 'DC') {
+    // Cuộn dây một chiều: dùng điện áp thật từ bộ giải DC (có điện trở nối tiếp, diode, sụt áp...).
+    const dv = dcOf(project, net).between(d.id, pins[0], pins[1]);
+    if (dv !== null) {
+      const v = Math.abs(dv);
+      const thr = net.sim?.coils[d.id] ? 0.15 : 0.75; // hút ở 75 % định mức, nhả khi còn dưới 15 %
+      if (v >= thr * rated.v && v <= 1.3 * rated.v) return { st: 'ok' };
+      if (v < 1) return { st: 'none' };
+      return {
+        st: 'wrong',
+        detail: v < thr * rated.v
+          ? `Cuộn dây ${d.tag} định mức ${rated.v} V DC nhưng chỉ có ${v.toFixed(1)} V (${Math.round((v / rated.v) * 100)} %): thấp hơn mức hút ${Math.round(thr * 100)} % nên không hút.`
+          : `Cuộn dây ${d.tag} định mức ${rated.v} V DC nhưng đang bị cấp ${v.toFixed(1)} V: quá áp.`,
+      };
+    }
+  }
   const volt = voltageBetween(project, net, a, b);
   if (!volt) return { st: 'none' };
-  const rated = parseCoil(d.params.coilVoltage);
   if (rated.kind === volt.kind && near(volt.v, rated.v)) return { st: 'ok' };
   return {
     st: 'wrong',
@@ -778,6 +996,9 @@ export interface MotorEval {
   star?: boolean;
   /** Hệ số điện áp đang tăng của bộ khởi động mềm (0-1); không có nếu không qua khởi động mềm. */
   ramp?: number;
+  ilim?: number;
+  /** Dòng tối đa (A) do biến tần giới hạn (chống kẹt), nếu bật. */
+  capA?: number;
 }
 
 function evalMotor3(project: CircuitProject, net: Net, d: DeviceInstance): MotorEval {
@@ -821,7 +1042,7 @@ function evalMotor3(project: CircuitProject, net: Net, d: DeviceInstance): Motor
   const order = have.map((t) => t!.cls).join('');
   const forward = ['L1L2L3', 'L2L3L1', 'L3L1L2'].includes(order);
   const rp = tU!.src.params.ramp === undefined ? undefined : num(tU!.src.params.ramp, 1);
-  return { run: true, dir: forward ? 1 : -1, mode, volts, freq: fr, star: starPoint, ramp: rp };
+  return { run: true, dir: forward ? 1 : -1, mode, volts, freq: fr, star: starPoint, ramp: rp, ilim: tU!.src.params.ilim === undefined ? undefined : num(tU!.src.params.ilim, 3.5), capA: tU!.src.params.capA === undefined ? undefined : num(tU!.src.params.capA, 0) };
 }
 
 
@@ -969,7 +1190,9 @@ function stepDrvState(project: CircuitProject, net: Net, d: DeviceInstance): Ste
   return { ...base, powered: true, enabled: !sig('ENA+', 'ENA-'), pul: sig('PUL+', 'PUL-'), dirRev: sig('DIR+', 'DIR-') };
 }
 
-interface DriveMotor { run: boolean; dir: 1 | -1; speed: number; label: string; reason?: string; alarm?: boolean; hold?: boolean; rpm: number; powered: boolean }
+/** Lệnh chuyển động: chế độ liên tục (chạy theo tín hiệu) hoặc định vị (mỗi lần có sườn lên của lệnh thì quay thêm `burst` độ). */
+interface MotionCmd { mode: 'cont' | 'pos'; vmax: number; acc: number; dir: 1 | -1; trig: boolean; burst: number; free: boolean }
+interface DriveMotor { mc?: MotionCmd; run: boolean; dir: 1 | -1; speed: number; label: string; reason?: string; alarm?: boolean; hold?: boolean; rpm: number; powered: boolean }
 
 function evalStepper(project: CircuitProject, net: Net, d: DeviceInstance): DriveMotor {
   const stop = (reason: string, powered = true, alarm = false): DriveMotor => ({ run: false, dir: 1, speed: 0, label: 'Dừng', reason, alarm, rpm: 0, powered });
@@ -984,14 +1207,24 @@ function evalStepper(project: CircuitProject, net: Net, d: DeviceInstance): Driv
     return stop('Dây sai cặp: A+ và A- phải cùng một cuộn dây (cùng cặp A+/A- hoặc B+/B- trên driver). Động cơ chỉ rung, không quay.', true, true);
   }
   const sign = (m[0] % 2 ? -1 : 1) * (m[2] % 2 ? -1 : 1) * (coil[0] === 1 ? -1 : 1);
-  if (!s.enabled) return { ...stop('', true), reason: undefined, label: 'Tự do (ENA đang tác động)' };
-  if (!s.pul) return { run: false, dir: 1, speed: 0, label: 'Giữ vị trí (có dòng giữ, chưa có xung)', hold: true, rpm: 0, powered: true };
+  const dp = f.d.params;
+  const posMode = String(dp.mode ?? '').startsWith('Định vị');
   const angle = Math.max(0.1, num(d.params.angle, 1.8));
-  const rpm = (s.hz * angle) / (6 * s.micro);
   const maxRpm = Math.max(10, num(d.params.maxRpm, 600));
+  const rpm = (s.hz * angle) / (6 * s.micro);
   const dir = ((s.dirRev ? -1 : 1) * sign) as 1 | -1;
-  if (rpm > maxRpm) return { ...stop(`Tần số xung ${s.hz} Hz tương ứng khoảng ${Math.round(rpm)} vg/ph, vượt ${maxRpm} vg/ph: động cơ mất bước, đứng yên và rung. Giảm tần số xung hoặc tăng vi bước.`, true, true), rpm };
-  return { run: true, dir, speed: Math.min(2, Math.max(0.1, rpm / 300)), label: `${dir === 1 ? 'Quay thuận' : 'Quay nghịch'} ${Math.round(rpm)} vg/ph (${s.hz} Hz, vi bước 1/${s.micro})`, rpm, powered: true };
+  // Gia tốc: đường dốc xung của driver (thời gian tăng tốc tới tốc độ lệnh) bị giới hạn bởi mô-men và quán tính.
+  const rampS = Math.max(0.01, num(dp.ramp, 100) / 1000);
+  const aRamp = rpm / rampS;
+  const J = Math.max(0.01, num(d.params.inertia, 5)) * 1e-4;
+  const aMax = ((0.5 * Math.max(0.01, num(d.params.torque, 1.2))) / J) * (60 / (2 * Math.PI));
+  const mc: MotionCmd = { mode: posMode ? 'pos' : 'cont', vmax: rpm, acc: Math.min(aRamp, aMax), dir, trig: s.pul, burst: ((Math.max(1, num(dp.pulses, 200)) * angle) / s.micro) * dir, free: false };
+  if (!s.enabled) return { ...stop('', true), reason: undefined, label: 'Tự do (ENA đang tác động)', mc: { ...mc, free: true } };
+  if (rpm > maxRpm && (s.pul || posMode)) return { ...stop(`Tần số xung ${s.hz} Hz tương ứng khoảng ${Math.round(rpm)} vg/ph, vượt ${maxRpm} vg/ph: động cơ mất bước, đứng yên và rung. Giảm tần số xung hoặc tăng vi bước.`, true, true), rpm, mc: { ...mc, free: true } };
+  if (aRamp > 1.5 * aMax && (s.pul || posMode)) return { ...stop(`Dốc tăng tốc quá gắt (${Math.round(aRamp)} vg/ph mỗi giây) so với mô-men và quán tính (tối đa khoảng ${Math.round(aMax)}): động cơ mất bước. Tăng thời gian tăng tốc của driver hoặc giảm quán tính tải.`, true, true), rpm, mc: { ...mc, free: true } };
+  if (posMode) return { run: false, dir, speed: 0, label: 'Định vị: chờ lệnh', hold: true, rpm: 0, powered: true, mc };
+  if (!s.pul) return { run: false, dir: 1, speed: 0, label: 'Giữ vị trí (có dòng giữ, chưa có xung)', hold: true, rpm: 0, powered: true, mc };
+  return { run: true, dir, speed: Math.min(2, Math.max(0.1, rpm / 300)), label: `${dir === 1 ? 'Quay thuận' : 'Quay nghịch'} ${Math.round(rpm)} vg/ph (${s.hz} Hz, vi bước 1/${s.micro})`, rpm, powered: true, mc };
 }
 
 interface ServoDrv { powered: boolean; reason?: string; son: boolean; ccw: boolean; cw: boolean }
@@ -1016,14 +1249,129 @@ function evalServo(project: CircuitProject, net: Net, d: DeviceInstance): DriveM
   if (f.map.some((x, i) => x !== i)) return stop('Sai thứ tự pha U-V-W giữa driver và động cơ: driver báo lỗi, động cơ rung hoặc không quay đúng. Nối U-U, V-V, W-W.', true, true);
   const enc = mapPins(net, d, ['EA', 'EB', '5V', '0V'], f.d, ['EA', 'EB', '5V', '0V']);
   if (enc.some((x, i) => x !== i)) return stop('Lỗi encoder: EA, EB, 5V, 0V của động cơ phải nối đúng vào EA, EB, 5V, 0V của driver. Driver báo lỗi phản hồi và không cho chạy.', true, true);
-  if (!s.son) return { run: false, dir: 1, speed: 0, label: 'Sẵn sàng (SON chưa bật)', rpm: 0, powered: true };
-  if (s.ccw && s.cw) return stop('CCW và CW cùng nối COM: lệnh thuận và nghịch mâu thuẫn nên driver không chạy.');
-  if (!s.ccw && !s.cw) return { run: false, dir: 1, speed: 0, label: 'SON bật, giữ vị trí (chưa có lệnh chạy)', hold: true, rpm: 0, powered: true };
   const rated = Math.max(100, num(d.params.rpm, 3000));
   const cmd = Math.max(0, num(f.d.params.speed, 1000));
-  const rpm = Math.min(cmd, rated);
+  const rpmC = Math.min(cmd, rated);
   const dir: 1 | -1 = s.ccw ? 1 : -1;
-  return { run: rpm > 0, dir, speed: Math.min(2, Math.max(0.1, rpm / 1500)), label: `${dir === 1 ? 'Quay thuận (CCW)' : 'Quay nghịch (CW)'} ${Math.round(rpm)} vg/ph${cmd > rated ? ' (bị giới hạn bởi tốc độ định mức)' : ''}`, rpm, powered: true };
+  const posMode = String(f.d.params.mode ?? '').startsWith('Vị trí');
+  const accS = Math.max(0.005, num(f.d.params.accel, 200) / 1000);
+  const aDrv = rpmC / accS;
+  // Quán tính: mô-men cực đại (3 lần định mức) chia cho quán tính rotor × (1 + tỉ lệ tải).
+  const Jr = Math.max(0.01, num(d.params.inertia, 0.3)) * 1e-4;
+  const ratio = Math.max(0, num(d.params.loadRatio, 3));
+  const aMax = ((3 * Math.max(0.01, num(d.params.torque, 1.27))) / (Jr * (1 + ratio))) * (60 / (2 * Math.PI));
+  const mc: MotionCmd = { mode: posMode ? 'pos' : 'cont', vmax: rpmC, acc: Math.min(aDrv, aMax), dir, trig: s.ccw !== s.cw, burst: Math.abs(num(f.d.params.angle, 90)) * dir, free: false };
+  if (!s.son) return { run: false, dir: 1, speed: 0, label: 'Sẵn sàng (SON chưa bật)', rpm: 0, powered: true, mc: { ...mc, free: true } };
+  if (s.ccw && s.cw) return { ...stop('CCW và CW cùng nối COM: lệnh thuận và nghịch mâu thuẫn nên driver không chạy.'), mc: { ...mc, trig: false } };
+  if (!s.ccw && !s.cw) return { run: false, dir: 1, speed: 0, label: 'SON bật, giữ vị trí (chưa có lệnh chạy)', hold: true, rpm: 0, powered: true, mc };
+  if (posMode) return { run: false, dir, speed: 0, label: 'Định vị: đang nhận lệnh', hold: true, rpm: 0, powered: true, mc };
+  return { run: rpmC > 0, dir, speed: Math.min(2, Math.max(0.1, rpmC / 1500)), label: `${dir === 1 ? 'Quay thuận (CCW)' : 'Quay nghịch (CW)'} ${Math.round(rpmC)} vg/ph${cmd > rated ? ' (bị giới hạn bởi tốc độ định mức)' : ''}`, rpm: rpmC, powered: true, mc };
+}
+
+
+/* ------------------------- Chuyển động servo / bước (góc, quán tính) ------------------------- */
+
+const MOTION_TYPES = ['stepper', 'servo'];
+const SCOPE_MAX = 400;
+const motionList = (project: CircuitProject) => project.order.filter((id) => MOTION_TYPES.includes(project.devices[id].type));
+
+/**
+ * Tích phân chuyển động theo thời gian dt (s). Chế độ liên tục: tốc độ bám tốc độ lệnh với gia tốc giới hạn.
+ * Chế độ định vị: mỗi sườn lên của lệnh cộng thêm một đoạn góc vào góc đích; tốc độ theo hình thang
+ * (tăng tốc, chạy đều, giảm tốc kịp dừng đúng đích). Mất điện / báo lỗi / ENA: trục dừng ngay (chưa mô phỏng chạy đà).
+ */
+function motionStep(project: CircuitProject, sim: SimState, dt: number): SimState {
+  if (dt <= 0.025) return motionOnce(project, sim, dt, 0);
+  // Chia nhỏ để đồ thị có nhiều mẫu và hình thang không bị thô khi một nhịp mô phỏng dài.
+  const n = Math.ceil(dt / 0.02);
+  const h = dt / n;
+  let cur = sim;
+  for (let k = 0; k < n; k++) cur = motionOnce(project, cur, h, k * h);
+  return cur;
+}
+
+function motionOnce(project: CircuitProject, sim: SimState, dt: number, off: number): SimState {
+  const ids = motionList(project);
+  if (ids.length === 0) return sim;
+  const net = buildNet(project, sim);
+  const motion = { ...(sim.motion ?? {}) };
+  const scope = { ...(sim.scope ?? {}) };
+  let changed = false;
+  for (const id of ids) {
+    const d = project.devices[id];
+    const r = d.type === 'stepper' ? evalStepper(project, net, d) : evalServo(project, net, d);
+    const mc = r.mc;
+    const cur = motion[id] ?? { pos: 0, vel: 0, goal: null, trig: false };
+    let { pos, vel, goal } = cur;
+    const trig = !!mc && !mc.free && mc.trig && !r.alarm;
+    if (!mc || mc.free || r.alarm || !r.powered) {
+      vel = 0;
+      goal = null;
+    } else if (mc.mode === 'pos') {
+      if (trig && !cur.trig) goal = (goal ?? pos) + mc.burst;
+      if (goal !== null) {
+        let left = dt;
+        const a = Math.max(1, mc.acc) * 6; // độ/s²
+        const vm = mc.vmax * 6; // độ/s
+        while (left > 1e-9) {
+          const h = Math.min(left, 0.005);
+          left -= h;
+          const rem = goal - pos;
+          const v = vel * 6;
+          if (Math.abs(rem) <= Math.max(0.02, Math.abs(v) * h) && Math.abs(v) <= a * h * 2 + 0.5) {
+            pos = goal;
+            vel = 0;
+            goal = null;
+            break;
+          }
+          const want = Math.sign(rem) * Math.min(vm, Math.sqrt(2 * a * Math.abs(rem)));
+          const nv = v + Math.max(-a * h, Math.min(a * h, want - v));
+          pos += nv * h;
+          vel = nv / 6;
+          if ((goal - pos) * rem < 0) {
+            pos = goal;
+            vel = 0;
+            goal = null;
+            break;
+          }
+        }
+      }
+    } else {
+      const target = r.run ? mc.dir * r.rpm : 0;
+      const a = Math.max(1, mc.acc);
+      if (dt > 0) {
+        const nv = vel + Math.max(-a * dt, Math.min(a * dt, target - vel));
+        pos += ((vel + nv) / 2) * 6 * dt;
+        vel = nv;
+      }
+      goal = null;
+    }
+    const next = { pos, vel, goal, trig };
+    if (next.pos !== cur.pos || next.vel !== cur.vel || next.goal !== cur.goal || next.trig !== cur.trig) {
+      motion[id] = next;
+      changed = true;
+    }
+    if (dt > 0 && (Math.abs(vel) > 1e-6 || Math.abs(cur.vel) > 1e-6 || goal !== null)) {
+      const arr = (scope[id] ?? []).concat([[sim.time + off + dt, Math.round(vel * 100) / 100, Math.round(pos * 100) / 100]]);
+      scope[id] = arr.length > SCOPE_MAX ? arr.slice(arr.length - SCOPE_MAX) : arr;
+      changed = true;
+    }
+  }
+  return changed ? { ...sim, motion, scope } : sim;
+}
+
+/** Còn chuyển động cần chạy tiếp theo thời gian (đang quay, đang tới góc đích, hoặc tốc độ chưa bám lệnh). */
+function motionNeedsTick(project: CircuitProject, sim: SimState): boolean {
+  const ids = motionList(project);
+  if (ids.length === 0) return false;
+  const net = buildNet(project, sim);
+  return ids.some((id) => {
+    const m = sim.motion?.[id];
+    if (m && (m.goal !== null || Math.abs(m.vel) > 1e-6)) return true;
+    const d = project.devices[id];
+    const r = d.type === 'stepper' ? evalStepper(project, net, d) : evalServo(project, net, d);
+    return !!r.mc && !r.mc.free && !r.alarm && r.mc.mode === 'cont' && r.run;
+  });
 }
 
 /** Động cơ (bước/servo) đang nối với driver này, nếu có. */
@@ -1055,6 +1403,12 @@ function evalMotor1(project: CircuitProject, net: Net, d: DeviceInstance): Motor
 }
 
 function lampDrive(project: CircuitProject, net: Net, d: DeviceInstance): { st: 'ok' | 'none' | 'wrong'; v?: number } {
+  const dv = dcOf(project, net).between(d.id, 'X1', 'X2');
+  if (dv !== null && !/AC/i.test(String(d.params.voltage ?? '24'))) {
+    const v = Math.abs(dv);
+    if (v < 1) return { st: 'none' };
+    return near(v, num(d.params.voltage, 24)) ? { st: 'ok', v } : { st: 'wrong', v };
+  }
   const volt = voltageBetween(
     project,
     net,
@@ -1080,6 +1434,28 @@ function timerTick(t: TimerState | undefined, mode: string, delay: number, power
   const elapsed = cur.powered ? cur.elapsed + dt : 0;
   return { powered: true, elapsed, out: elapsed >= delay };
 }
+
+/** Timer đôi (timer_twin): cấu hình T1, T2 và pha hiện tại theo thời gian đã có điện cuộn. */
+function twinPhase(d: DeviceInstance, elapsed: number): { out: boolean; done: boolean; left: number; cycle: number } {
+  const t1 = Math.max(0.05, num(d.params.t1, 1));
+  const t2 = Math.max(0.05, num(d.params.t2, 1));
+  const n = Math.max(0, Math.round(num(d.params.cycles, 0)));
+  const onFirst = !String(d.params.start ?? '').startsWith('Nghỉ');
+  const cyc = t1 + t2;
+  if (n > 0 && elapsed >= n * cyc) return { out: false, done: true, left: 0, cycle: n };
+  const ph = elapsed % cyc;
+  const out = onFirst ? ph < t1 : ph >= t2;
+  const left = onFirst ? (out ? t1 - ph : cyc - ph) : out ? cyc - ph : t2 - ph;
+  return { out, done: false, left, cycle: Math.floor(elapsed / cyc) + 1 };
+}
+function twinTick(d: DeviceInstance, t: TimerState | undefined, powered: boolean, dt: number): TimerState {
+  if (!powered) return { powered: false, elapsed: 0, out: false };
+  const elapsed = t?.powered ? t.elapsed + dt : 0;
+  return { powered: true, elapsed, out: twinPhase(d, elapsed).out };
+}
+/** Một bước của bộ định thời kiểu bất kỳ (timer thường hoặc timer đôi). */
+const timerStep = (d: DeviceInstance, t: TimerState | undefined, powered: boolean, dt: number): TimerState =>
+  d.type === 'timer_twin' ? twinTick(d, t, powered, dt) : timerTick(t, String(d.params.mode), num(d.params.delay, 5), powered, dt);
 
 /** Ngắn mạch: một thành phần chứa hai đầu nguồn khác loại (pha-pha, pha-trung tính/đất, +/-). */
 function findShorts(project: CircuitProject, net: Net): { comps: Set<number>; texts: string[] } {
@@ -1267,6 +1643,7 @@ function plcStep(project: CircuitProject, net: Net, d: DeviceInstance, sim: SimS
  */
 export function settle(project: CircuitProject, sim0: SimState, dt = 0): SimState {
   let sim = sim0;
+  sim = motionStep(project, sim, dt);
   sim = vfdRamp(project, sim, dt);
   // Thời gian trôi qua cho bộ định thời đang chạy (dựa trên trạng thái cấp điện trước đó).
   if (dt > 0) {
@@ -1280,7 +1657,7 @@ export function settle(project: CircuitProject, sim0: SimState, dt = 0): SimStat
       }
       if (kindOf(d.type) !== 'timer') continue;
       const t = timers[id];
-      timers[id] = timerTick(t, String(d.params.mode), num(d.params.delay, 5), !!t?.powered, dt);
+      timers[id] = timerStep(d, t, !!t?.powered, dt);
     }
     for (const id of project.order) {
       const d = project.devices[id];
@@ -1293,7 +1670,19 @@ export function settle(project: CircuitProject, sim0: SimState, dt = 0): SimStat
       }
     }
     sim = { ...sim, time: sim.time + dt, timers };
+    for (const id of project.order) {
+      const d = project.devices[id];
+      const k = `${id}#dn`;
+      if (d.type !== 'softstart' || sim.heat[k] === undefined) continue;
+      const heat = { ...sim.heat, [k]: sim.heat[k] + dt };
+      if (heat[k] >= Math.max(0.1, num(d.params.rampDown, 5))) {
+        delete heat[k];
+        delete heat[`${id}#v`];
+      }
+      sim = { ...sim, heat };
+    }
     sim = heatUp(project, sim, dt);
+    sim = autoReset(project, sim, dt);
   }
   sim = { ...sim, oscillating: false, faults: [] };
   sim = settleLoop(project, sim);
@@ -1306,7 +1695,7 @@ export function settle(project: CircuitProject, sim0: SimState, dt = 0): SimStat
     if (!r.changed) break;
     sim = settleLoop(project, sim);
   }
-  return vfdRamp(project, sim, 0);
+  return motionStep(project, vfdRamp(project, sim, 0), 0);
 }
 
 /** Ổn định các cuộn dây / bộ định thời theo trạng thái tiếp điểm (chưa xét bảo vệ). */
@@ -1322,6 +1711,13 @@ function settleLoop(project: CircuitProject, sim0: SimState): SimState {
       const d = project.devices[id];
       if (kindOf(d.type) === 'contactor' || kindOf(d.type) === 'relay') {
         const want = coilDrive(project, net, d).st === 'ok';
+        if (want !== !!sim.coils[id]) {
+          sim = { ...sim, coils: { ...sim.coils, [id]: want } };
+          changed = true;
+          break;
+        }
+      } else if (d.type === 'relay_level') {
+        const want = levelWant(project, net, sim, d);
         if (want !== !!sim.coils[id]) {
           sim = { ...sim, coils: { ...sim.coils, [id]: want } };
           changed = true;
@@ -1389,10 +1785,23 @@ function settleLoop(project: CircuitProject, sim0: SimState): SimState {
           break;
         }
       } else if (d.type === 'softstart') {
-        const st = softState(project, net, d);
+        const st = softState(project, net, d, sim);
         const want = st.inV !== null && st.run;
         const cur = sim.timers[id];
         if (want !== !!cur?.powered) {
+          // Nhả RUN khi đang chạy: giảm tốc mềm trong rampDown giây thay vì cắt ngay.
+          const heat = { ...sim.heat };
+          if (!want && cur?.powered && st.inV !== null && !st.tripped && num(d.params.rampDown, 5) > 0 && !(cur.out)) {
+            heat[`${id}#v`] = softRamp(d, cur);
+            heat[`${id}#dn`] = 0;
+          } else if (!want && cur?.powered && st.inV !== null && !st.tripped && num(d.params.rampDown, 5) > 0) {
+            heat[`${id}#v`] = 1;
+            heat[`${id}#dn`] = 0;
+          } else {
+            delete heat[`${id}#v`];
+            delete heat[`${id}#dn`];
+          }
+          sim = { ...sim, heat };
           const t = timerTick(cur, 'ON-delay', num(d.params.rampUp, 10), want, 0);
           sim = { ...sim, timers: { ...sim.timers, [id]: t } };
           changed = true;
@@ -1409,7 +1818,7 @@ function settleLoop(project: CircuitProject, sim0: SimState): SimState {
         const want = coilDrive(project, net, d).st === 'ok';
         const cur = sim.timers[id];
         if (want !== !!cur?.powered) {
-          const t = timerTick(cur, String(d.params.mode), num(d.params.delay, 5), want, 0);
+          const t = timerStep(d, cur, want, 0);
           sim = { ...sim, timers: { ...sim.timers, [id]: t } };
           changed = true;
           break;
@@ -1431,10 +1840,35 @@ const startTimeOf = (d: DeviceInstance) => num(d.params.startTime, 2);
 /** Đang trong giai đoạn khởi động: vừa mới chạy chưa quá thời gian khởi động. */
 const isStarting = (sim: SimState, d: DeviceInstance) => {
   const t0 = sim.started?.[d.id];
-  return t0 === undefined || sim.time - t0 < startTimeOf(d);
+  if (t0 === undefined) return true;
+  return speedFrac(sim, d) < 0.999;
 };
+/** Tỉ lệ tốc độ động cơ 0..1: tăng theo thời gian khởi động (đấu sao chỉ bằng 1/3 mô-men nên chậm 3 lần), giảm khi mất điện (chạy đà). */
+const speedFrac = (sim: SimState, d: DeviceInstance) => sim.heat?.[`${d.id}#w`] ?? 0;
 /** Hệ số dòng theo mức tải: không tải ~35 % dòng định mức (dòng từ hoá), đầy tải = 100 %. */
 const loadFactor = (d: DeviceInstance) => 0.35 + 0.65 * clamp(num(d.params.load, 100) / 100, 0, 1.5);
+
+/** Động cơ bị kẹt rôto (tải cơ khí kẹt cứng): không quay, dòng giữ ở mức khởi động. */
+const isJam = (d: DeviceInstance) => d.params.jam === 'Kẹt rôto';
+/** Tiến độ khởi động 0..1 theo thời gian khởi động; kẹt rôto thì đứng ở 0. */
+const startProgress = (sim: SimState, d: DeviceInstance) => {
+  if (isJam(d)) return 0;
+  if (sim.started?.[d.id] === undefined) return 0;
+  return clamp(speedFrac(sim, d), 0, 1);
+};
+/** Dạng dòng khởi động theo tiến độ: 1 đến 70 % tốc độ, rồi giảm tuyến tính về 0 (tức dòng chạy). */
+const startCurrentShape = (w: number) => (w < 0.7 ? 1 : Math.max(0, 1 - (w - 0.7) / 0.3));
+const POLES = (d: DeviceInstance) => Math.max(2, num(d.params.poles, 4));
+/** Tốc độ quay (vg/ph) = đồng bộ × (1 - độ trượt theo tải); tăng dần theo tiến độ khởi động. */
+const motorRpm = (sim: SimState, d: DeviceInstance, freq = 50, scale = 1) => {
+  if (isJam(d)) return 0;
+  const sync = (120 * freq) / POLES(d);
+  const slip = clamp((num(d.params.slip, 4) / 100) * (num(d.params.load, 100) / 100), 0, 0.9);
+  const prog = isStarting(sim, d) ? startProgress(sim, d) : 1;
+  return Math.round(sync * (1 - slip) * clamp(scale, 0, 1) * Math.min(1, prog * 1.05));
+};
+/** Hệ số chịu nhiệt của cách điện cuộn dây (cấp B ngắn nhất). */
+const INSUL: Record<string, number> = { B: 1, F: 1.3, H: 1.7 };
 
 interface Gathered {
   loads: LoadSpec[];
@@ -1449,15 +1883,21 @@ function gatherLoads(project: CircuitProject, sim: SimState, net: Net): Gathered
   const unknown: string[] = [];
   const comp = (id: string, pin: string) => net.of.get(pinKey({ deviceId: id, pinId: pin }));
 
-  const motor = (d: DeviceInstance, hot: string[], ret: string[], iRun: number, wRun: number, vaRun: number, volts: number, k: number, forceStart?: boolean) => {
+  let isReducedStart = false;
+  const motor = (d: DeviceInstance, hot: string[], ret: string[], iRun: number, wRun: number, vaRun: number, volts: number, k: number, forceStart?: boolean, capA?: number) => {
     if (!(iRun > 0)) return;
-    const starting = forceStart ?? (k > 1 && isStarting(sim, d));
-    const amps = starting ? iRun * k : iRun;
-    const va = starting ? vaRun * k : vaRun;
+    const jam = isJam(d);
+    const starting = jam || (forceStart ?? (k > 1 && isStarting(sim, d)));
+    // Dòng khởi động giữ gần mức rôto bị hãm đến khoảng 80 % tốc độ rồi giảm dần về dòng chạy (kẹt rôto: giữ mãi).
+    const prof = jam || forceStart !== undefined ? 1 : startCurrentShape(startProgress(sim, d));
+    const kEff = 1 + (k - 1) * prof;
+    let amps = starting ? iRun * kEff : iRun;
+    if (capA !== undefined && amps > capA) amps = Math.max(iRun, capA); // biến tần tự giới hạn dòng (chống kẹt)
+    const va = starting ? vaRun * (amps / iRun) : vaRun;
     const watts = starting ? va * 0.4 : wRun; // khi khởi động cos φ ~ 0,4
     loads.push({
       devId: d.id, hot, ret, amps, volts,
-      reading: { amps, ampsRun: iRun, watts, va, pf: va > 0 ? watts / va : 1, starting },
+      reading: { amps, ampsRun: iRun, rated: iRun / loadFactor(d), watts, va, pf: va > 0 ? watts / va : 1, starting, reduced: forceStart === undefined && isReducedStart },
     });
   };
   const fixed = (d: DeviceInstance, hot: string[], ret: string[], amps: number, watts: number, va: number, volts: number, estimated = false) => {
@@ -1467,6 +1907,7 @@ function gatherLoads(project: CircuitProject, sim: SimState, net: Net): Gathered
 
   for (const id of project.order) {
     const d = project.devices[id];
+    if (/^motor/.test(kindOf(d.type)) && isFailed(sim, id)) continue; // cuộn dây đã cháy: hở mạch, không có dòng
     switch (kindOf(d.type)) {
       case 'motor3':
       case 'motor_vibration': {
@@ -1481,9 +1922,12 @@ function gatherLoads(project: CircuitProject, sim: SimState, net: Net): Gathered
         const va = 3 * m.volts * iph;
         // Qua khởi động mềm: dòng ≈ 6,5 × hệ số điện áp (rôto chưa quay), tối đa 3,5 × In (giới hạn dòng điển hình); hết tăng tốc = dòng định mức.
         const soft = m.ramp !== undefined;
-        const k = soft ? clamp(num(d.params.startRatio, 6.5) * (m.ramp ?? 1), 1, 3.5) : m.freq !== undefined ? 1.5 : num(d.params.startRatio, d.type === 'motor3' ? 6.5 : 5);
+        const k = soft ? clamp(num(d.params.startRatio, 6.5) * (m.ramp ?? 1), 1, m.ilim ?? 3.5) : m.freq !== undefined ? 1.5 : num(d.params.startRatio, d.type === 'motor3' ? 6.5 : 5);
+        const kj = isJam(d) && m.freq !== undefined ? Math.max(k, 3) : k; // kẹt rôto sau biến tần: dòng bị giới hạn khoảng 3 × In
         const pins = d.type === 'motor3' || d.type === 'motor_vibration' ? ['U1', 'V1', 'W1'] : ['U', 'V', 'W'];
-        motor(d, pins, [], iLine, va * cos, va, m.volts, k, soft ? (m.ramp ?? 1) < 1 : undefined);
+        isReducedStart = m.mode === 'reduced';
+        motor(d, pins, [], iLine, va * cos, va, m.volts, kj, soft ? (m.ramp ?? 1) < 1 : undefined, m.capA);
+        isReducedStart = false;
         break;
       }
       case 'motor3_kdb': {
@@ -1603,7 +2047,7 @@ function gatherLoads(project: CircuitProject, sim: SimState, net: Net): Gathered
       }
       case 'softstart': {
         const o = net.derived.get(id);
-        const s = softState(project, net, d);
+        const s = softState(project, net, d, sim);
         if (o && s.inV !== null) converters.push({ devId: id, kind: 'softstart', inHot: ['L1', 'L2', 'L3'], inRet: [], vIn: s.inV, phasesIn: 3, vOut: o.volts });
         break;
       }
@@ -1673,6 +2117,28 @@ function analyse(project: CircuitProject, sim: SimState, net: Net): Analysis {
     converters: gathered.converters, shorts, earth,
   });
   flow.report.unknown = gathered.unknown;
+  // Mạch một chiều: dòng từng nhánh lấy từ bộ giải điện thế nút, thay cho dòng theo đường đi.
+  const dc = dcOf(project, net);
+  if (dc.active) {
+    const rep = flow.report;
+    for (const id of dc.devices) {
+      rep.device[id] = dc.devI[id] ?? 0;
+      delete rep.loads[id];
+      rep.unknown = rep.unknown.filter((x) => x !== id);
+      for (const e of dc.elems.filter((x) => x.dev === id)) {
+        rep.pins[pinKey({ deviceId: id, pinId: e.pa })] = dc.pinI[pinKey({ deviceId: id, pinId: e.pa })] ?? 0;
+        rep.pins[pinKey({ deviceId: id, pinId: e.pb })] = dc.pinI[pinKey({ deviceId: id, pinId: e.pb })] ?? 0;
+        if (e.kind === 'load' || e.kind === 'res' || e.kind === 'led') {
+          const I = Math.abs(e.i);
+          rep.loads[id] = { amps: I, ampsRun: I, watts: I * Math.abs(e.v), va: I * Math.abs(e.v), pf: 1, starting: false };
+        }
+      }
+    }
+    for (const id of dc.devices) {
+      delete flow.shortThrough[id];
+      for (const k of Object.keys(flow.edgeFault)) if (k.startsWith(`${id}:`)) delete flow.edgeFault[k];
+    }
+  }
   return { flow, gathered };
 }
 
@@ -1683,13 +2149,18 @@ function analyse(project: CircuitProject, sim: SimState, net: Net): Analysis {
  *  - cầu chì đứt khi quá dòng lớn.
  * Khi nhiều thiết bị cùng thấy dòng ngắn mạch, chỉ thiết bị có dòng định mức nhỏ nhất nhảy (xấp xỉ chọn lọc).
  */
+function vfdPowered(project: CircuitProject, sim: SimState, d: DeviceInstance): boolean {
+  const net = buildNet(project, sim);
+  return vfdState(project, net, d, sim).inV !== null;
+}
+
 function protect(project: CircuitProject, sim: SimState, dt: number, an: Analysis): { sim: SimState; changed: boolean } {
   const cur = an.flow.report.device;
   const inputs = { ...sim.inputs };
   const trips = { ...sim.trips };
   const i2t = { ...sim.i2t };
   let changed = false;
-  const instant: { id: string; rating: number; reason: string; kind: 'breaker' | 'fuse' }[] = [];
+  const instant: { id: string; rating: number; reason: string; kind: 'breaker' | 'fuse'; amps: number }[] = [];
   const fmt = (x: number) => (x >= 100 ? x.toFixed(0) : x.toFixed(1));
 
   const accumulate = (id: string, x: number, tTrip: number): boolean => {
@@ -1703,38 +2174,80 @@ function protect(project: CircuitProject, sim: SimState, dt: number, an: Analysi
     return acc >= 1;
   };
 
+  const BASE_RATING: Record<string, number> = { mccb: 100, acb: 1600 };
+  /** Mở thiết bị khi tác động; nếu dòng cắt vượt khả năng cắt Icu thì thiết bị hỏng (tiếp điểm bị hàn, không cắt được). */
+  const clear = (id: string, I: number, reason: string) => {
+    const d = project.devices[id];
+    const icu = icuAmps(d, kindOf(d.type));
+    if (I > icu) {
+      trips[id] = `HỎNG: dòng ngắn mạch ${fmt(I / 1000)} kA vượt khả năng cắt Icu ${fmt(icu / 1000)} kA, tiếp điểm bị hàn và không cắt được`;
+    } else {
+      inputs[id] = false;
+      trips[id] = reason;
+    }
+    i2t[id] = 0;
+    changed = true;
+  };
+
   for (const id of project.order) {
     const d = project.devices[id];
+    const kind = kindOf(d.type);
     const I = cur[id] ?? 0;
-    if (isBreaker(kindOf(d.type)) && sim.inputs[id] && d.params.autoTrip !== 'Tắt') {
-      if (kindOf(d.type) === 'rcd' || kindOf(d.type) === 'rcbo') {
+    if (isFailed(sim, id) || trips[id]?.startsWith('HỎNG')) continue;
+    if (isBreaker(kind) && sim.inputs[id] && d.params.autoTrip !== 'Tắt') {
+      if (kind === 'rcd' || kind === 'rcbo') {
         const leak = an.flow.earthLeak[id] ?? 0;
         const lim = num(d.params.trip, 30) / 1000;
-        if (leak >= lim) instant.push({ id, rating: 0, kind: 'breaker', reason: `dòng rò ${fmt(leak)} A ≥ ngưỡng ${num(d.params.trip, 30)} mA` });
+        if (leak >= lim) {
+          const why = `dòng rò ${fmt(leak)} A ≥ ngưỡng ${num(d.params.trip, 30)} mA`;
+          if (isSelectiveRcd(d)) {
+            if (accumulate(id, leak / lim, rcdSelectiveTime(leak / lim))) {
+              inputs[id] = false;
+              trips[id] = `${why} (loại S, đã trễ chọn lọc)`;
+              i2t[id] = 0;
+              changed = true;
+            }
+          } else instant.push({ id, rating: 0, kind: 'breaker', reason: why, amps: I });
+        } else if (kind === 'rcd' && i2t[id]) accumulate(id, 0, Infinity);
       }
-      if (kindOf(d.type) !== 'rcd') {
-        const In = kindOf(d.type) === 'mpcb' ? num(d.params.ir, 8) : num(d.params.rating, kindOf(d.type) === 'mccb' ? 100 : kindOf(d.type) === 'acb' ? 1600 : 32);
-        const mult =
-          kindOf(d.type) === 'mpcb' ? 13 : kindOf(d.type) === 'mccb' || kindOf(d.type) === 'acb' ? num(d.params.im, 10) : MAGNETIC[String(d.params.curve ?? 'C')] ?? 10;
-        const Im = In * mult;
-        if (I >= Im) {
-          instant.push({ id, rating: In, kind: 'breaker', reason: `ngắn mạch: dòng ${fmt(I)} A ≥ ngưỡng cắt từ ${fmt(Im)} A` });
+      if (kind !== 'rcd') {
+        const base = kind === 'mpcb' ? num(d.params.ir, 8) : num(d.params.rating, BASE_RATING[kind] ?? 32);
+        const In = kind === 'mpcb' ? base : base * ambientFactor(d, kind);
+        const lsi = (kind === 'mccb' || kind === 'acb') && isLsi(d) ? lsiOf(d, base * ambientFactor(d, kind)) : null;
+        if (lsi) {
+          const ratio = lsi.ir > 0 ? I / lsi.ir : 0;
+          if (I >= lsi.ii) instant.push({ id, rating: base, kind: 'breaker', reason: `ngắn mạch: dòng ${fmt(I)} A ≥ ngưỡng tức thời Ii ${fmt(lsi.ii)} A`, amps: I });
+          else if (ratio >= lsi.isd && lsi.tsd <= 0) instant.push({ id, rating: base, kind: 'breaker', reason: `ngắn mạch: dòng ${fmt(I)} A ≥ ngưỡng trễ ngắn Isd ${fmt(lsi.isd * lsi.ir)} A`, amps: I });
+          else {
+            const t = ratio >= lsi.isd ? Math.min(lsi.tsd, lsiLongTime(lsi, I)) : lsiLongTime(lsi, I);
+            if (accumulate(id, ratio, t)) clear(id, I, ratio >= lsi.isd ? `ngắn mạch: dòng ${fmt(I)} A ≥ Isd ${fmt(lsi.isd * lsi.ir)} A kéo dài quá trễ ngắn tsd ${lsi.tsd} s (chọn lọc theo thời gian)` : `quá tải: dòng ${fmt(I)} A vượt Ir ${fmt(lsi.ir)} A kéo dài (cắt trễ dài)`);
+          }
         } else {
+          const band = kind === 'mcb' || kind === 'rcbo' ? MAGNETIC_BAND[String(d.params.curve ?? 'C')] ?? MAGNETIC_BAND.C : null;
+          const mult = kind === 'mpcb' ? 13 : kind === 'mccb' || kind === 'acb' ? num(d.params.im, 10) : band ? band[1] : MAGNETIC[String(d.params.curve ?? 'C')] ?? 10;
+          const Im = base * mult;
           const x = I / In;
-          const t = kindOf(d.type) === 'mpcb' ? thermalTripTime(x, '10') : breakerTripTime(x);
-          if (accumulate(id, x, t)) {
+          const tTh = kind === 'mpcb' ? thermalTripTime(x, '10') : breakerTripTime(x);
+          if (I >= Im) {
+            instant.push({ id, rating: base, kind: 'breaker', reason: `ngắn mạch: dòng ${fmt(I)} A ≥ ngưỡng cắt từ ${fmt(Im)} A`, amps: I });
+          } else if (band && I >= base * band[0]) {
+            // Vùng từ có dải sai số: càng gần cận trên càng nhanh (không nhanh hơn 0,1 s).
+            const f = (Im - I) / (Im - base * band[0]);
+            const t = 0.1 + (Math.min(Number.isFinite(tTh) ? tTh : 5, 5) - 0.1) * f;
+            if (accumulate(id, x, t)) clear(id, I, `ngắn mạch: dòng ${fmt(I)} A trong vùng cắt từ ${fmt(base * band[0])}-${fmt(Im)} A`);
+          } else if (accumulate(id, x, tTh)) {
             inputs[id] = false;
-            trips[id] = `quá tải: dòng ${fmt(I)} A vượt dòng định mức ${fmt(In)} A kéo dài (cắt nhiệt)`;
+            trips[id] = `quá tải: dòng ${fmt(I)} A vượt dòng định mức ${fmt(In)} A${In !== base ? ` (đã hiệu chỉnh theo nhiệt độ từ ${fmt(base)} A)` : ''} kéo dài (cắt nhiệt)`;
             i2t[id] = 0;
             changed = true;
           }
         }
       }
-    } else if (kindOf(d.type) === 'fuse' && !sim.trips[id]) {
+    } else if (kind === 'fuse' && !sim.trips[id]) {
       const In = num(d.params.rating, 10);
-      if (I >= 10 * In) instant.push({ id, rating: In, kind: 'fuse', reason: `ngắn mạch: dòng ${fmt(I)} A ≫ định mức ${fmt(In)} A, dây chì đứt` });
-      else if (accumulate(id, I / In, I / In <= 1.3 ? Infinity : breakerTripTime(I / In) * 0.8)) {
-        trips[id] = `quá tải: dòng ${fmt(I)} A vượt định mức ${fmt(In)} A, dây chì đứt`;
+      if (I >= fuseInstantMult(d) * In) instant.push({ id, rating: In, kind: 'fuse', reason: `ngắn mạch: dòng ${fmt(I)} A ≫ định mức ${fmt(In)} A, dây chì đứt`, amps: I });
+      else if (accumulate(id, I / In, fuseMeltTime(d, I / In))) {
+        trips[id] = `quá tải: dòng ${fmt(I)} A vượt định mức ${fmt(In)} A, dây chì đứt (${String(d.params.class ?? 'gG').split(' ')[0]})`;
         i2t[id] = 0;
         changed = true;
       }
@@ -1750,17 +2263,110 @@ function protect(project: CircuitProject, sim: SimState, dt: number, an: Analysi
       }
     }
   }
+  // Nhiệt cuộn dây động cơ: quá tải / kẹt rôto kéo dài mà không có rơ le nhiệt cắt thì cách điện cháy, động cơ hỏng.
+  for (const l of an.gathered.loads) {
+    const d = project.devices[l.devId];
+    if (!d || !/^motor/.test(kindOf(d.type)) || isFailed(sim, l.devId) || trips[l.devId]?.startsWith('HỎNG')) continue;
+    const rated = l.reading.rated ?? 0;
+    if (!(rated > 0) || d.params.burn === 'Không (chỉ cảnh báo)') continue;
+    const x = l.amps / rated;
+    const key = `m:${l.devId}`;
+    let acc = i2t[key] ?? 0;
+    const tBurn = thermalTripTime(x, '20') * (INSUL[String(d.params.insul ?? 'B')] ?? 1);
+    if (Number.isFinite(tBurn)) {
+      acc += dt > 0 ? dt / tBurn : 0;
+      if (acc <= 0) acc = 1e-6;
+    } else acc = Math.max(0, acc - (dt > 0 ? dt / 20 : 0)); // nguội nhanh hơn thực tế để mô phỏng không phải chạy mãi
+    if (acc > 0 && acc < 0.01 && !Number.isFinite(tBurn)) acc = 0;
+    if (acc >= 1) {
+      trips[l.devId] = `HỎNG: cuộn dây quá nhiệt (dòng ${fmt(l.amps)} A = ${x.toFixed(1)} × dòng định mức kéo dài), cách điện bị cháy`;
+      delete i2t[key];
+      changed = true;
+    } else if (acc > 0) i2t[key] = acc;
+    else delete i2t[key];
+  }
+  // Biến tần và khởi động mềm: bảo vệ chốt lỗi (reset bằng nút "Reset lỗi", biến tần cũng reset khi mất điện vào).
+  const out = an.flow.report.convOut ?? {};
+  for (const id of project.order) {
+    const d = project.devices[id];
+    if (d.type !== 'vfd' && d.type !== 'softstart') continue;
+    const latched = trips[id]?.startsWith('LỖI');
+    if (latched) {
+      if (d.type === 'vfd' && !vfdPowered(project, sim, d)) {
+        delete trips[id];
+        i2t[id] = 0;
+        changed = true;
+      }
+      continue;
+    }
+    const amps = out[id] ?? 0;
+    if (d.type === 'vfd') {
+      if (d.params.ocprot === 'Tắt') continue;
+      const rated = Math.max(0.1, num(d.params.power, 2.2) * 2.3);
+      const x = amps / rated;
+      if (amps > 0 && x >= 2.2) {
+        trips[id] = `LỖI OC: dòng ra ${fmt(amps)} A = ${x.toFixed(1)} × dòng định mức biến tần ${fmt(rated)} A (quá dòng tức thời, thường do ngắn mạch đầu ra hoặc kẹt rôto)`;
+        i2t[id] = 0;
+        changed = true;
+      } else if (accumulate(id, x, x > 1.05 ? 60 * Math.pow(0.5 / (x - 1), 2) : Infinity)) {
+        trips[id] = `LỖI OL: quá tải ${Math.round(x * 100)} % dòng định mức ${fmt(rated)} A kéo dài (cho phép khoảng 150 % trong 60 s)`;
+        i2t[id] = 0;
+        changed = true;
+      }
+    } else {
+      const rated = Math.max(0.1, num(d.params.power, 15) * 2);
+      const t = sim.timers[id];
+      const ramping = !!t?.powered && !t.out;
+      const x = amps / rated;
+      const noBypass = d.params.bypass === 'Không';
+      // Nhiệt thyristor tích khi đang tăng tốc; có bypass thì sau đó không tích nữa, không bypass thì còn bị quá tải khi chạy (chịu 150 % trong 60 s).
+      // Chịu được khoảng 4 lần khởi động liên tiếp.
+      const tTrip = ramping && x > 0 ? 367 / (x * x) : noBypass && x > 1.05 ? 60 * Math.pow(0.5 / (x - 1), 2) : Infinity;
+      if (accumulate(id, x, tTrip)) {
+        trips[id] = `LỖI quá nhiệt: ${ramping ? 'khởi động liên tiếp quá nhiều' : 'quá tải khi chạy không bypass'} (dòng ${fmt(amps)} A so với định mức ${fmt(rated)} A), chờ nguội rồi reset`;
+        i2t[id] = 0;
+        changed = true;
+      }
+    }
+  }
+  // Tốc độ động cơ: tăng khi có điện (đấu sao chậm gấp 3), giảm dần khi mất điện (chạy đà).
+  if (dt > 0) {
+    const heat = { ...sim.heat };
+    const runIds = new Set<string>();
+    for (const l of an.gathered.loads) {
+      const d = project.devices[l.devId];
+      if (!d || !/^motor/.test(kindOf(d.type))) continue;
+      runIds.add(l.devId);
+      const w = heat[`${l.devId}#w`] ?? 0;
+      const rate = (1 / startTimeOf(d)) * (l.reading.reduced ? 1 / 3 : 1);
+      if (isJam(d)) continue;
+      heat[`${l.devId}#w`] = Math.min(1, w + rate * dt);
+    }
+    for (const k of Object.keys(heat)) {
+      if (!k.endsWith('#w') || runIds.has(k.slice(0, -2))) continue;
+      const d = project.devices[k.slice(0, -2)];
+      const v = heat[k] - dt / (1.5 * (d ? startTimeOf(d) : 2));
+      if (v > 0.001) heat[k] = v;
+      else delete heat[k];
+    }
+    sim = { ...sim, heat };
+  }
+  const loaded = new Set(an.gathered.loads.map((l) => `m:${l.devId}`));
+  for (const key of Object.keys(i2t)) {
+    if (!key.startsWith('m:') || loaded.has(key)) continue;
+    const v = Math.max(0, i2t[key] - (dt > 0 ? dt / 20 : 0)); // động cơ đã dừng: nguội dần
+    if (v > 0.01) i2t[key] = v;
+    else delete i2t[key];
+  }
   if (instant.length) {
     // Cắt từ tức thời: ưu tiên RCD (rating 0), sau đó thiết bị nhỏ nhất ở phía tải.
     const min = Math.min(...instant.map((c) => c.rating));
     for (const c of instant.filter((x) => x.rating === min)) {
-      if (c.kind === 'fuse') trips[c.id] = c.reason;
-      else {
-        inputs[c.id] = false;
+      if (c.kind === 'fuse') {
         trips[c.id] = c.reason;
-      }
-      i2t[c.id] = 0;
-      changed = true;
+        i2t[c.id] = 0;
+        changed = true;
+      } else clear(c.id, c.rating === 0 ? 0 : c.amps, c.reason);
     }
   }
   const same = !changed && JSON.stringify(i2t) === JSON.stringify(sim.i2t);
@@ -1787,9 +2393,10 @@ function trackStarts(sim: SimState, an: Analysis): SimState {
 /** Tải còn trong giai đoạn khởi động, hoặc thiết bị bảo vệ đang tích nhiệt: cần cho thời gian trôi tiếp. */
 function currentNeedsTick(project: CircuitProject, sim: SimState): boolean {
   if (Object.values(sim.i2t).some((v) => v > 0)) return true;
+  if (Object.keys(sim.heat ?? {}).some((k) => k.endsWith('#w') && sim.started[k.slice(0, -2)] === undefined)) return true; // đang chạy đà
   return Object.keys(sim.started).some((id) => {
     const d = project.devices[id];
-    return !!d && /^motor/.test(d.type) && sim.time - sim.started[id] < startTimeOf(d);
+    return !!d && /^motor/.test(d.type) && !isJam(d) && speedFrac(sim, d) < 0.999;
   });
 }
 
@@ -1837,10 +2444,45 @@ function evaluateInner(project: CircuitProject, sim: SimState): SimResult {
         st = { active: on, label: on ? 'Hút' : 'Nhả', tone: on ? 'ok' : 'info' };
         break;
       }
+      case 'relay_level': {
+        const pw = levelPowered(project, net, d);
+        const pr = levelProbe(sim, d);
+        const fill = !String(d.params.mode ?? '').startsWith('Xả');
+        if (pw.v !== null && !pw.ok)
+          messages.push({ tone: 'warn', text: `Rơ le mức ${d.tag} định mức ${num(d.params.voltage, 220)} V nhưng được cấp ${Math.round(pw.v)} V: không làm việc.`, deviceId: id });
+        if (pw.ok && !pr.conduct)
+          messages.push({ tone: 'warn', text: `Rơ le mức ${d.tag}: điện trở nước ${pr.water} kΩ lớn hơn ngưỡng nhạy ${pr.sens} kΩ nên điện cực E1, E2 không "thấy" nước (nước quá ít dẫn điện hoặc độ nhạy đặt quá thấp). Tăng độ nhạy hoặc dùng nước dẫn điện tốt hơn.`, deviceId: id });
+        const lvName = ['Cạn', 'Giữa', 'Đầy'][pr.lv];
+        st = {
+          active: on,
+          label: !pw.ok ? 'Không có điện' : `Nước ${lvName} · ${on ? (fill ? 'Bơm' : 'Xả') : 'Dừng'}`,
+          tone: !pw.ok ? 'info' : on ? 'ok' : 'info',
+          flags: { pwr: pw.ok, out: on, lo: pr.lo, hi: pr.hi, lv1: pr.lv >= 1, lv2: pr.lv >= 2, dry: !pr.conduct },
+          readout: lvName.toUpperCase(),
+        };
+        break;
+      }
       case 'timer': {
         const t = sim.timers[id];
         const drive = coilDrive(project, net, d);
         if (drive.st === 'wrong') messages.push({ tone: 'warn', text: drive.detail!, deviceId: id });
+        if (d.type === 'timer_twin') {
+          const t1 = num(d.params.t1, 1);
+          const t2 = num(d.params.t2, 1);
+          if (!t?.powered) {
+            st = { active: false, label: `Chờ (T1 = ${t1} s, T2 = ${t2} s)`, tone: 'info', flags: { pwr: false, cnt: false, on: false } };
+          } else {
+            const ph = twinPhase(d, t.elapsed);
+            st = {
+              active: ph.out,
+              label: ph.done ? `Xong ${num(d.params.cycles, 0)} chu kỳ (15-16)` : `Chu kỳ ${ph.cycle}: ${ph.out ? `T1 đóng 15-18, còn ${ph.left.toFixed(1)} s` : `T2 nghỉ 15-16, còn ${ph.left.toFixed(1)} s`}`,
+              tone: ph.out ? 'ok' : ph.done ? 'info' : 'warn',
+              flags: { pwr: true, cnt: !ph.done, on: ph.out },
+              readout: ph.done ? undefined : ph.left.toFixed(1),
+            };
+          }
+          break;
+        }
         const delay = num(d.params.delay, 5);
         const off = d.params.mode === 'OFF-delay';
         let label = 'Chờ';
@@ -1891,7 +2533,7 @@ function evaluateInner(project: CircuitProject, sim: SimState): SimResult {
         const label = m.run
           ? `${m.dir === 1 ? 'Quay thuận' : 'Quay nghịch'}${m.freq !== undefined ? ` ${m.freq.toFixed(1)} Hz` : ''}${m.mode === 'reduced' ? ' (áp giảm – đấu sao)' : ''}`
           : 'Dừng';
-        st = { active: m.run, label: m.run && m.ramp !== undefined && m.ramp < 1 ? `${label} (đang tăng tốc mềm ${Math.round(m.ramp * 100)} %)` : label, tone: m.run ? 'ok' : 'info', dir: m.dir, speed: m.ramp !== undefined ? 0.25 + 0.75 * m.ramp : speedOfFreq(m.freq) };
+        st = { active: m.run, label: m.run && m.ramp !== undefined && m.ramp < 1 ? `${label} (đang tăng tốc mềm ${Math.round(m.ramp * 100)} %)` : label, tone: m.run ? 'ok' : 'info', dir: m.dir, speed: m.ramp !== undefined ? 0.25 + 0.75 * m.ramp : speedOfFreq(m.freq), rpm: m.run && m.ramp !== undefined && m.ramp < 1 ? motorRpm(sim, d, 50, m.ramp) : undefined };
         break;
       }
       case 'motor3_kdb':
@@ -1906,7 +2548,19 @@ function evaluateInner(project: CircuitProject, sim: SimState): SimResult {
       case 'servo': {
         const m = d.type === 'stepper' ? evalStepper(project, net, d) : evalServo(project, net, d);
         if (m.reason && m.powered && sim.time > 0) messages.push({ tone: m.alarm ? 'error' : 'warn', cat: m.alarm ? 'wiring' : 'device', text: `${d.tag}: ${m.reason}`, deviceId: id });
-        st = { active: m.run, label: m.run || m.hold || m.label !== 'Dừng' ? m.label : 'Dừng', tone: m.alarm ? 'error' : m.run ? 'ok' : 'info', dir: m.dir, speed: m.speed, tripped: !!m.alarm };
+        const mo = sim.motion?.[id];
+        const ang = mo?.pos ?? 0;
+        const vel = mo?.vel ?? 0;
+        const posMode = m.mc?.mode === 'pos' && !m.alarm && !m.mc.free;
+        if (posMode) {
+          const moving = !!mo && (mo.goal !== null || Math.abs(vel) > 0.01);
+          const label = moving
+            ? `Đang quay ${vel >= 0 ? 'thuận' : 'nghịch'} tới ${(mo!.goal ?? ang).toFixed(1)}° (hiện ${ang.toFixed(1)}°, ${Math.abs(Math.round(vel))} vg/ph)`
+            : `Đã dừng tại ${ang.toFixed(1)}° (giữ vị trí)`;
+          st = { active: moving, label, tone: moving ? 'ok' : 'info', dir: vel < 0 ? -1 : 1, speed: Math.min(2, Math.max(0.1, Math.abs(vel) / 300)), angle: ang, rpm: vel, flags: { moving, atGoal: !moving, posmode: true } };
+        } else {
+          st = { active: m.run, label: m.run || m.hold || m.label !== 'Dừng' ? m.label : 'Dừng', tone: m.alarm ? 'error' : m.run ? 'ok' : 'info', dir: m.dir, speed: m.speed, tripped: !!m.alarm, angle: ang, rpm: vel };
+        }
         break;
       }
       case 'stepper_driver':
@@ -1920,7 +2574,14 @@ function evaluateInner(project: CircuitProject, sim: SimState): SimResult {
         }
         const link = motorOfDriver(project, net, d);
         if (!link) st = { active: true, label: 'Có điện, chưa nối động cơ', tone: 'warn' };
-        else st = { active: true, label: link.r.alarm ? `Báo lỗi: ${link.r.label === 'Dừng' ? 'kiểm tra dây' : link.r.label}` : link.r.label, tone: link.r.alarm ? 'error' : link.r.run ? 'ok' : 'info', readout: link.r.run ? `${Math.round(link.r.rpm)}` : undefined, tripped: !!link.r.alarm };
+        else {
+          const mo = sim.motion?.[link.m.id];
+          const mv = Math.abs(mo?.vel ?? 0);
+          const posMode = link.r.mc?.mode === 'pos' && !link.r.alarm && !link.r.mc.free;
+          const moving = !!mo && (mo.goal !== null || mv > 0.01);
+          const label = link.r.alarm ? `Báo lỗi: ${link.r.label === 'Dừng' ? 'kiểm tra dây' : link.r.label}` : posMode ? `Định vị: ${moving ? 'đang quay' : 'đã dừng'} tại ${(mo?.pos ?? 0).toFixed(1)}°` : link.r.label;
+          st = { active: true, label, tone: link.r.alarm ? 'error' : link.r.run || moving ? 'ok' : 'info', readout: link.r.run ? `${Math.round(link.r.rpm)}` : mv > 0.5 ? `${Math.round(mv)}` : undefined, tripped: !!link.r.alarm, angle: mo?.pos };
+        }
         break;
       }
       case 'motor_vibration': {
@@ -1954,9 +2615,43 @@ function evaluateInner(project: CircuitProject, sim: SimState): SimResult {
       case 'keycard':
         st = { active: inp, label: inp ? 'Có thẻ - cấp điện' : 'Chưa cắm thẻ', tone: inp ? 'ok' : 'info' };
         break;
-      case 'socket1':
-        st = { active: false, label: 'Thông L, N', tone: 'info' };
+      case 'socket1': {
+        const v = voltageBetween(project, net, net.of.get(pinKey({ deviceId: id, pinId: 'L' })), net.of.get(pinKey({ deviceId: id, pinId: 'N' })));
+        st = v ? { active: true, label: `Có điện ${Math.round(v.v)} V`, tone: 'ok' } : { active: false, label: 'Chưa có điện (L, N thông)', tone: 'info' };
         break;
+      }
+      case 'selector3': {
+        const pos = posOf(sim, id);
+        const lb = posLabels(d)[pos];
+        st = { active: pos !== 1, label: `Vị trí ${lb} (COM-${['P1', 'P0', 'P2'][pos]})`, tone: 'info', flags: { p0: pos === 0, p1: pos === 1, p2: pos === 2 } };
+        break;
+      }
+      case 'cam': {
+        const pos = posOf(sim, id);
+        const labels = posLabels(d);
+        const closed = camLinks(d, pos).length;
+        const rev = labels.length === 3 && labels[pos] === 'II';
+        const flags: Record<string, boolean> = { closed: closed > 0, rev };
+        const slots = labels.length === 2 ? [2, 4] : labels.length === 3 ? [1, 3, 5] : labels.length === 4 ? [0, 2, 4, 6] : [0, 1, 2, 3, 4, 5];
+        slots.forEach((sl, k) => (flags[`s${sl}`] = k === pos));
+        labels.forEach((n, k) => (flags[`lab${n}`] = k === pos));
+        st = { active: closed > 0, label: `Vị trí ${labels[pos]}: ${closed ? `${closed} tầng đóng${rev ? ' (đảo pha)' : ''}` : 'cắt'}`, tone: closed ? 'ok' : 'info', flags };
+        break;
+      }
+      case 'socket': {
+        const out = !!sim.inputs[id];
+        const t = String(d.params.type ?? '3P+N+E 16A');
+        const single = t.startsWith('1P');
+        const v = voltageBetween(project, net, net.of.get(pinKey({ deviceId: id, pinId: 'L1' })), net.of.get(pinKey({ deviceId: id, pinId: single || !t.includes('3P') ? 'N' : 'L2' })));
+        const live = out && !!v;
+        st = {
+          active: live,
+          label: !out ? 'Liên động ngắt - không có điện' : v ? `Có điện ${Math.round(v.v)} V` : 'Chưa có điện vào',
+          tone: live ? 'ok' : out ? 'info' : 'warn',
+          flags: { live, off: !out },
+        };
+        break;
+      }
       case 'socket_gfci':
         st = { active: inp, label: inp ? 'Đã TEST - cắt điện' : 'Có điện', tone: inp ? 'error' : 'ok' };
         break;
@@ -1999,8 +2694,10 @@ function evaluateInner(project: CircuitProject, sim: SimState): SimResult {
       case 'rcbo':
       case 'mpcb':
       case 'isolator':
-        st = sim.trips?.[id]
-          ? { active: false, tripped: true, label: 'Đã nhảy – cần reset', tone: 'error' }
+        st = isFailed(sim, id)
+          ? { active: inp, flags: { fail: true }, label: 'HỎNG – tiếp điểm bị hàn, cần thay', tone: 'error' }
+          : sim.trips?.[id]
+          ? { active: false, tripped: true, flags: { trip: true }, label: 'Đã nhảy – cần reset', tone: 'error' }
           : { active: inp, label: inp ? 'Đóng' : 'Cắt', tone: inp ? 'ok' : 'warn' };
         break;
       case 'fuse':
@@ -2023,8 +2720,9 @@ function evaluateInner(project: CircuitProject, sim: SimState): SimResult {
         st = {
           active: inp,
           tripped: inp,
+          flags: { trip: inp },
           label: inp
-            ? 'Quá tải – đã nhảy'
+            ? autoResetOn(d) ? `Quá tải – đang nguội ${Math.round(sim.heat[id] ?? 0)}/${num(d.params.coolTime, 30)} s, sẽ tự reset` : 'Quá tải – đã nhảy'
             : hot
               ? `Nóng ${h.toFixed(1)}/${num(d.params.tripAfter, 10)} s`
               : warm
@@ -2061,7 +2759,9 @@ function evaluateInner(project: CircuitProject, sim: SimState): SimResult {
         const cfg = vfdCfg(d);
         if (s.fault) {
           const why =
-            s.inV !== null
+            s.tripped
+              ? `${sim.trips[id]} (chọn "Reset lỗi" để chạy lại)`
+              : s.inV !== null
               ? s.extFault
                 ? 'đầu cuối "lỗi ngoài" (chức năng 9) đang đóng'
                 : `hai lệnh ${pinName(d, 'FWD')} và ${pinName(d, 'REV')} cùng đóng`
@@ -2138,22 +2838,25 @@ function evaluateInner(project: CircuitProject, sim: SimState): SimResult {
       }
       case 'softstart': {
         const o = net.derived.get(id);
-        const s = softState(project, net, d);
+        const s = softState(project, net, d, sim);
         const t = sim.timers[id];
-        if (s.fault)
+        if (s.tripped)
+          messages.push({ tone: 'error', cat: 'protect', deviceId: id, text: `${d.tag}: ${sim.trips[id]}. Bộ khởi động mềm không cấp điện ra; sửa nguyên nhân rồi bấm "Reset lỗi".` });
+        else if (s.fault)
           messages.push({ tone: 'error', cat: 'power', deviceId: id, text: `${d.tag}: nguồn vào không đúng (cần ${num(d.params.voltage, 380)} V đủ 3 pha khác nhau vào L1-L2-L3). Bộ khởi động mềm không cấp điện ra.` });
         else if (s.inV !== null && !s.run)
           messages.push({ tone: 'info', cat: 'device', deviceId: id, text: `${d.tag}: có nguồn vào nhưng chưa có lệnh chạy. Nối RUN với COM (qua nút nhấn hoặc tiếp điểm) để bắt đầu tăng tốc.` });
         if (o)
           messages.push({
             tone: 'info', cat: 'device', deviceId: id,
-            text: `${d.tag}: mô phỏng tăng điện áp tuyến tính từ ${num(d.params.kick, 30)} % đến 100 % trong ${num(d.params.rampUp, 10)} s; dòng khởi động là ước lượng. Giảm tốc mềm, mô-men và bảo vệ riêng của bộ khởi động mềm chưa được mô phỏng (mất lệnh RUN thì ngắt ngay).`,
+            text: `${d.tag}: mô phỏng tăng điện áp tuyến tính từ ${num(d.params.kick, 30)} % đến 100 % trong ${num(d.params.rampUp, 10)} s; dòng khởi động là ước lượng. Nhả RUN thì giảm tốc mềm trong ${num(d.params.rampDown, 5)} s (điện áp hạ về mức khởi đầu rồi cắt, chưa mô phỏng quán tính chạy đà); khởi động liên tiếp quá nhiều sẽ quá nhiệt và báo lỗi.`,
           });
         const done = !!t?.out;
         st = {
           active: !!o,
-          label: o ? (done ? 'Hết tăng tốc – bypass' : `Tăng tốc ${Math.round((o.ramp ?? 0) * 100)} %`) : s.fault ? 'Lỗi nguồn vào' : s.inV !== null ? 'Sẵn sàng (chờ RUN)' : 'Không điện',
+          label: o ? (s.stopping ? `Giảm tốc mềm ${Math.round((o.ramp ?? 0) * 100)} %` : done ? (d.params.bypass === 'Không' ? 'Hết tăng tốc – chạy qua thyristor' : 'Hết tăng tốc – bypass') : `Tăng tốc ${Math.round((o.ramp ?? 0) * 100)} %`) : s.tripped ? 'LỖI quá nhiệt (cần reset)' : s.fault ? 'Lỗi nguồn vào' : s.inV !== null ? 'Sẵn sàng (chờ RUN)' : 'Không điện',
           tone: o ? 'ok' : s.fault ? 'error' : 'info',
+          tripped: s.tripped,
         };
         break;
       }
@@ -2216,7 +2919,8 @@ function evaluateInner(project: CircuitProject, sim: SimState): SimResult {
       }
       case 'voltmeter':
       case 'freqmeter': {
-        const v = voltageBetween(project, net, net.of.get(pinKey({ deviceId: id, pinId: '1' })), net.of.get(pinKey({ deviceId: id, pinId: '2' })));
+        const dcv = d.type === 'voltmeter' ? dcOf(project, net).between(id, '1', '2') : null;
+        const v: ReturnType<typeof voltageBetween> = dcv !== null ? { v: Math.abs(dcv), kind: 'DC', pa: 'DC+', pb: 'DC-' } : voltageBetween(project, net, net.of.get(pinKey({ deviceId: id, pinId: '1' })), net.of.get(pinKey({ deviceId: id, pinId: '2' })));
         if (!v) {
           st = { active: false, label: 'Chưa đo được', tone: 'info' };
           break;
@@ -2275,20 +2979,38 @@ function evaluateInner(project: CircuitProject, sim: SimState): SimResult {
   }
   for (const id of project.order) {
     const d = project.devices[id];
+    if (/^motor/.test(kindOf(d.type)) && status[id]) {
+      if (isFailed(sim, id)) status[id] = { active: false, label: 'HỎNG – cuộn dây cháy, cần thay động cơ', tone: 'error', flags: { fail: true }, rpm: 0 };
+      else if (status[id].active) {
+        const k = kindOf(d.type);
+        const m3 = k === 'motor3' || k === 'motor3_kdb' || k === 'motor_2speed';
+        if (isJam(d)) status[id] = { ...status[id], label: 'KẸT RÔTO – không quay, dòng rất lớn', tone: 'error', speed: 0, rpm: 0, flags: { jam: true } };
+        else if (m3 && k !== 'motor_2speed' && !status[id].label.includes('Hz')) {
+          const rpm = status[id].rpm ?? motorRpm(sim, d, 50, 1);
+          status[id] = { ...status[id], rpm, label: `${status[id].label} · ${rpm} vg/ph` };
+        }
+      }
+      const hx = sim.i2t?.[`m:${id}`];
+      if (hx && hx > 0.35 && !isFailed(sim, id))
+        messages.push({ cat: 'protect', tone: hx > 0.5 ? 'error' : 'warn', deviceId: id, text: `${d.tag}: cuộn dây đang nóng lên (${Math.round(Math.min(1, hx) * 100)} % mức chịu nhiệt). Nếu quá tải hoặc kẹt rôto tiếp tục mà rơ le nhiệt không cắt, động cơ sẽ cháy.` });
+    }
     const I = rep.device[id];
     if (I !== undefined && status[id] && status[id].amps === undefined) status[id] = { ...status[id], amps: I };
     const tr = sim.trips?.[id];
     if (tr && status[id]) {
       status[id] = { ...status[id], trip: tr };
+      if (tr.startsWith('HỎNG')) {
+        messages.push({ cat: 'protect', tone: 'error', deviceId: id, text: `${d.tag} ${tr}. ${/^motor/.test(kindOf(d.type)) ? `Động cơ không chạy được nữa: tìm nguyên nhân (quá tải, kẹt rôto, thiếu rơ le nhiệt hoặc đặt sai dòng) rồi thay động cơ.` : `Thiết bị không thao tác được nữa: thiết bị phía trước (nguồn) phải cắt thay, rồi thay ${d.tag} bằng thiết bị có Icu lớn hơn dòng ngắn mạch.`}` });
+      } else
       messages.push({
         cat: 'protect', tone: 'error', deviceId: id,
-        text: `${d.tag} đã nhảy: ${tr}. Sau khi sửa sự cố, reset thiết bị (${d.type === 'thermal' ? 'bấm RESET' : kindOf(d.type) === 'fuse' ? 'thay cầu chì' : 'đóng lại áp tô mát'}) để chạy lại.`,
+        text: `${d.tag} đã nhảy: ${tr}. Sau khi sửa sự cố, reset thiết bị (${d.type === 'vfd' || d.type === 'softstart' ? 'bấm "Reset lỗi"' : d.type === 'thermal' ? 'bấm RESET' : kindOf(d.type) === 'fuse' ? 'thay cầu chì' : 'đóng lại áp tô mát'}) để chạy lại.`,
       });
     }
     // Cảnh báo quá tải khi dòng vượt định mức nhưng thiết bị bảo vệ chưa kịp nhảy.
     if (isBreaker(d.type) && sim.inputs[id] && !tr && kindOf(d.type) !== 'rcd' && I !== undefined) {
-      const In = kindOf(d.type) === 'mpcb' ? num(d.params.ir, 8) : num(d.params.rating, 32);
-      if (I > In * 1.13) {
+      const In = kindOf(d.type) === 'mpcb' ? num(d.params.ir, 8) : num(d.params.rating, 32) * ambientFactor(d, kindOf(d.type));
+      if (I > In * 1.13 && !(isLsi(d) && (kindOf(d.type) === 'mccb' || kindOf(d.type) === 'acb'))) {
         const t = d.type === 'mpcb' ? thermalTripTime(I / In, '10') : breakerTripTime(I / In);
         const left = Math.max(0, (1 - (sim.i2t[id] ?? 0)) * t);
         messages.push({
@@ -2298,6 +3020,50 @@ function evaluateInner(project: CircuitProject, sim: SimState): SimResult {
       }
     }
   }
+  // Dòng rò sát ngưỡng RCD (từ 50 % IΔn thiết bị có thể nhảy ngoài ý muốn) và hiệu chỉnh nhiệt độ môi trường.
+  for (const id of project.order) {
+    const d = project.devices[id];
+    const k = kindOf(d.type);
+    if ((k === 'rcd' || k === 'rcbo') && sim.inputs[id] && !sim.trips?.[id]) {
+      const leak = an.flow.earthLeak[id] ?? 0;
+      const lim = num(d.params.trip, 30) / 1000;
+      if (leak >= 0.5 * lim && leak < lim)
+        messages.push({ cat: 'protect', tone: 'warn', deviceId: id, text: `${d.tag}: dòng rò ${leak.toFixed(3)} A đã bằng ${Math.round((leak / lim) * 100)} % ngưỡng ${num(d.params.trip, 30)} mA. Theo tiêu chuẩn RCD không được nhảy dưới 50 % IΔn nhưng từ mức này có thể nhảy ngoài ý muốn; kiểm tra cách điện tải.` });
+    }
+    if ((k === 'mcb' || k === 'mccb' || k === 'acb') && sim.time === 0) {
+      const f = ambientFactor(d, k);
+      if (Math.abs(f - 1) > 0.02) messages.push({ cat: 'protect', tone: 'info', deviceId: id, text: `${d.tag}: nhiệt độ môi trường ${num(d.params.ambient, k === 'mcb' ? 30 : 40)} °C nên dòng định mức nhiệt hiệu dụng ≈ ${(f * 100).toFixed(0)} % (${(num(d.params.rating, 32) * f).toFixed(1)} A).` });
+    }
+  }
+  // Mạch một chiều: điện áp, dòng và cảnh báo từ bộ giải điện thế nút.
+  const dc = dcOf(project, net);
+  if (dc.active) {
+    for (const id of dc.devices) {
+      const d = project.devices[id];
+      const V = dc.devV[id];
+      const src = dc.elems.find((e) => e.dev === id && e.kind === 'source');
+      const base: DeviceStatus = status[id] ?? { active: true, label: src ? `${(src.v).toFixed(1)} V DC` : 'Có điện', tone: 'info' };
+      const next: DeviceStatus = { ...base };
+      if (src) {
+        next.amps = Math.abs(src.i);
+        next.volts = src.v;
+        next.watts = Math.abs(src.i * src.v);
+      } else next.volts = V ?? 0;
+      if (!next.amps && dc.devI[id] > 0) next.amps = dc.devI[id];
+      if (d && typeof next.amps === 'number' && next.amps < 1e-6) next.amps = 0;
+      if (d && (d.type === 'led' || d.type === 'diode' || d.type === 'zener')) {
+        const on = (dc.devI[id] ?? 0) > (d.type === 'led' ? 0.0005 : 1e-6);
+        next.active = on;
+        next.label = d.type === 'led' ? (on ? 'Sáng' : 'Tắt') : on ? 'Dẫn' : 'Khoá';
+        next.tone = on ? 'ok' : 'info';
+      } else if (d && (d.type === 'resistor' || d.type === 'pot')) {
+        next.active = (dc.devI[id] ?? 0) > 1e-6;
+        next.label = next.active ? 'Có dòng' : 'Không dòng';
+      }
+      status[id] = next;
+    }
+    for (const m of dc.messages) if (!(m.cat === 'short' && found.texts.length > 0)) messages.push(m);
+  }
   // Số đọc thiết bị đo: ampe kế (dòng thật), watt kế (công suất), đồng hồ cos φ.
   for (const id of project.order) {
     const d = project.devices[id];
@@ -2305,7 +3071,8 @@ function evaluateInner(project: CircuitProject, sim: SimState): SimResult {
     const ctl = d.type === 'ammeter' ? ['1', '2'] : ['I*', 'I'];
     const wired = ctl.every((p) => project.connections.some((c) => [c.from, c.to].some((r) => r.deviceId === id && r.pinId === p)));
     const I = rep.device[id] ?? 0;
-    const hasLive = ctl.some((p) => termInfo(project, net, net.of.get(pinKey({ deviceId: id, pinId: p }))).length > 0);
+    const dcAm = d.type === 'ammeter' && dcOf(project, net).devices.has(id);
+    const hasLive = dcAm || ctl.some((p) => termInfo(project, net, net.of.get(pinKey({ deviceId: id, pinId: p }))).length > 0);
     if (!wired) {
       status[id] = { active: false, label: 'Chưa đấu dây', tone: 'info', amps: null };
       messages.push({ cat: 'measure', tone: 'warn', deviceId: id, text: `${d.tag}: chưa đấu đủ hai đầu ${ctl.join(' và ')}; mắc ${d.type === 'ammeter' ? 'ampe kế nối tiếp với tải' : 'cuộn dòng nối tiếp với tải'} để có số đọc.` });
@@ -2317,7 +3084,7 @@ function evaluateInner(project: CircuitProject, sim: SimState): SimResult {
     }
     if (d.type === 'ammeter') {
       const t = termInfo(project, net, net.of.get(pinKey({ deviceId: id, pinId: '1' })))[0];
-      const kind = t && (t.cls === 'DC+' || t.cls === 'DC-') ? 'DC' : 'AC';
+      const kind = dcAm || (t && (t.cls === 'DC+' || t.cls === 'DC-')) ? 'DC' : 'AC';
       const want = String(d.params.kind ?? 'AC');
       const range = num(d.params.range, 10);
       if (want !== kind) {
@@ -2327,7 +3094,7 @@ function evaluateInner(project: CircuitProject, sim: SimState): SimResult {
         messages.push({ cat: 'measure', tone: 'warn', deviceId: id, text: `${d.tag}: dòng ${I.toFixed(2)} A vượt thang đo ${range} A. Tăng thang đo hoặc dùng biến dòng.` });
         status[id] = { active: true, label: 'Quá thang', tone: 'warn', amps: I };
       } else {
-        status[id] = { active: true, label: `${I < 10 ? I.toFixed(2) : I.toFixed(1)} A`, tone: 'ok', amps: I };
+        status[id] = { active: true, label: dcAm && I < 1 ? `${(I * 1000).toFixed(I * 1000 < 10 ? 2 : 1)} mA` : `${I < 10 ? I.toFixed(2) : I.toFixed(1)} A`, tone: 'ok', amps: I };
       }
       continue;
     }
@@ -2391,6 +3158,11 @@ function evaluateInner(project: CircuitProject, sim: SimState): SimResult {
     const short = comp !== undefined && shortComps.has(comp);
     const phase: Phase = infos.length >= 1 ? infos[0].cls : 'none';
     wires[c.id] = { phase, live: infos.length > 0, short, flow: comp !== undefined ? flowOf.get(comp) ?? 0 : 0 };
+    const vf = dc.active ? dc.pinV.get(pinKey(c.from)) : undefined;
+    if (vf !== undefined) {
+      const iw = Math.max(dc.pinI[pinKey(c.from)] ?? 0, dc.pinI[pinKey(c.to)] ?? 0);
+      wires[c.id] = { phase: vf > 0.5 ? 'DC+' : 'DC-', live: true, short, flow: iw, volts: vf, amps: iw };
+    }
   }
   // Sụt áp trên dây có khai báo tiết diện và chiều dài: ΔU = I · ρ · L / S (đồng, ρ = 0,0175 Ω·mm²/m, một ruột dẫn).
   for (const c of project.connections) {
@@ -2429,6 +3201,25 @@ function hasAnyPower(project: CircuitProject, net: Net, d: DeviceInstance): bool
   return ['U1', 'V1', 'W1'].some((p) => termInfo(project, net, net.of.get(pinKey({ deviceId: d.id, pinId: p }))).length > 0);
 }
 
+/** Rơ-le nhiệt đặt "Tự động sau khi nguội": nhảy xong nguội đủ thời gian thì tự trả về. */
+const autoResetOn = (d: DeviceInstance) => d.type === 'thermal' && d.params.autoTrip === 'Theo dòng thật' && String(d.params.reset ?? '').startsWith('Tự động');
+function autoReset(project: CircuitProject, sim: SimState, dt: number): SimState {
+  const list = project.order.filter((id) => autoResetOn(project.devices[id]) && sim.inputs[id] && sim.trips?.[id]);
+  if (list.length === 0 || dt <= 0) return sim;
+  const heat = { ...sim.heat };
+  const inputs = { ...sim.inputs };
+  const trips = { ...sim.trips };
+  for (const id of list) {
+    const h = (heat[id] ?? 0) + dt;
+    if (h >= num(project.devices[id].params.coolTime, 30)) {
+      inputs[id] = false;
+      delete trips[id];
+      heat[id] = 0;
+    } else heat[id] = h;
+  }
+  return { ...sim, heat, inputs, trips };
+}
+
 /** Kiểu cũ: rơ-le nhiệt tích nhiệt theo thời gian có điện, không xét dòng. */
 const autoTrip = (d: DeviceInstance) => d.type === 'thermal' && d.params.autoTrip === 'Bật';
 /** Kiểu mới: rơ-le nhiệt nhảy theo dòng điện thật tính được. */
@@ -2460,15 +3251,17 @@ function heatUp(project: CircuitProject, sim: SimState, dt: number): SimState {
 export function needsTick(project: CircuitProject, sim: SimState): boolean {
   if (currentNeedsTick(project, sim)) return true;
   if (vfdNeedsTick(project, sim)) return true;
+  if (motionNeedsTick(project, sim)) return true;
   if (project.order.some((id) => project.devices[id].type === 'timeswitch')) return true;
   const timer = project.order.some((id) => {
     const d = project.devices[id];
     const t = sim.timers[id];
     if (kindOf(d.type) !== 'timer' || !t) return false;
+    if (d.type === 'timer_twin') return t.powered && !twinPhase(d, t.elapsed).done;
     return d.params.mode === 'OFF-delay' ? !t.powered && t.out : t.powered && !t.out;
   });
   if (timer) return true;
-  if (project.order.some((id) => project.devices[id].type === 'softstart' && sim.timers[id]?.powered && !sim.timers[id].out)) return true;
+  if (project.order.some((id) => project.devices[id].type === 'softstart' && ((sim.timers[id]?.powered && !sim.timers[id].out) || sim.heat?.[`${id}#dn`] !== undefined))) return true;
   const plcTimer = project.order.some((id) => {
     const d = project.devices[id];
     if (d.type !== 'plc') return false;
@@ -2479,6 +3272,7 @@ export function needsTick(project: CircuitProject, sim: SimState): boolean {
     });
   });
   if (plcTimer) return true;
+  if (project.order.some((id) => autoResetOn(project.devices[id]) && sim.inputs[id] && sim.trips?.[id])) return true;
   const th = project.order.filter((id) => autoTrip(project.devices[id]));
   if (th.length === 0) return false;
   if (th.some((id) => (sim.heat[id] ?? 0) > 0)) return true;

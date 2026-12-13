@@ -1,5 +1,97 @@
 # Nhật ký thay đổi
 
+## 0.36.0 - Hoàn tất các mục còn lại của nhóm 2 (truyền động)
+- **Tốc độ động cơ theo thời gian thật:** tốc độ tăng dần theo thời gian khởi động; đấu sao chỉ có 1/3 mô-men nên tăng tốc chậm gấp 3; khi mất điện động cơ chạy đà giảm dần (khoảng 1,5 × thời gian khởi động). Bấm khởi động lại khi còn chạy đà thì dòng khởi động thấp hơn khởi động từ nghỉ.
+- **Xung dòng chuyển sao - tam giác:** chuyển sang tam giác khi chưa đủ tốc độ thì dòng vọt lên (chuyển sớm ~ dòng khởi động trực tiếp, chuyển muộn thì xung nhỏ), rồi giảm về dòng chạy. Dạng dòng khởi động nay giữ mức cao đến 70 % tốc độ (trước là 80 %).
+- **Biến tần, quá áp DC bus (OV):** khi giảm tốc nhanh với tải quán tính lớn, động cơ phát điện trả về tụ DC: báo "LỖI OV" nếu thời gian giảm tốc nhỏ hơn 1,5 × (1 + quán tính tải/động cơ) giây. Thông số mới "Quán tính tải / động cơ" (mặc định 0 = nhẹ) và "Điện trở hãm" (có thì cho giảm tốc nhanh gấp 4).
+- **Biến tần, chống kẹt:** thông số "Chống kẹt (giới hạn dòng 150 %)": bật thì dòng ra bị giới hạn 150 % dòng định mức biến tần, kẹt rôto sẽ báo quá tải OL sau khoảng 60 s thay vì quá dòng OC ngay.
+- **Khởi động mềm, bypass:** thông số "Tiếp điểm bypass": không bypass thì sau khi tăng tốc dòng vẫn chạy qua thyristor và quá tải khi chạy làm quá nhiệt (chịu 150 % trong 60 s); trạng thái ghi "chạy qua thyristor".
+- Cảnh báo "cuộn dây đang nóng" chỉ hiện từ 35 % mức chịu nhiệt.
+- 10 test mới (tests/v360.test.ts), sửa 1 test cũ (sao - tam giác đặt thời gian khởi động ngắn), tổng 381 test.
+- **Giới hạn còn lại:** chưa có thấp áp DC bus (UV), chưa tính quán tính thật theo mô-men (chỉ hệ số tỉ lệ), chưa có đường cong mô-men - tốc độ thật của động cơ; điện trở hãm chỉ là hệ số (chưa tính công suất, nhiệt điện trở); giới hạn dòng khởi động mềm là trần cố định; ngưỡng OL/OC/OV là xấp xỉ chung, không theo hãng.
+
+## 0.35.0 - Biến tần và khởi động mềm sát thực tế hơn (hoàn tất nhóm 2)
+- **Biến tần, bảo vệ:** thông số mới "Bảo vệ quá tải / quá dòng" (Bật/Tắt) và dùng "Công suất" làm dòng định mức (khoảng 2,3 A/kW ở 380 V). Quá tải OL theo đường cong nghịch (khoảng 150 % trong 60 s, quá tải nhẹ hơn thì lâu hơn, quá tải nặng hơn thì nhanh hơn); quá dòng OC tức thời từ 2,2 × dòng định mức. Lỗi được chốt: biến tần không có điện ra, màn hình "Err", tiếp điểm lỗi R1A-R1C đóng, bảng thuộc tính có nút "Reset lỗi"; mất điện vào thì lỗi tự xoá.
+- **Động cơ kẹt rôto sau biến tần:** dòng bị giới hạn khoảng 3 × In nên biến tần báo OC ngay (nếu tắt bảo vệ thì động cơ cháy theo mô hình nhiệt của 0.34.0).
+- **Khởi động mềm, giảm tốc mềm:** nhả RUN khi đang chạy thì điện áp hạ tuyến tính trong "Thời gian giảm tốc" (mặc định 5 s, đặt 0 để cắt ngay như trước) về mức khởi đầu rồi cắt; bật lại RUN giữa chừng thì tăng tốc lại. Tốc độ động cơ giảm theo điện áp.
+- **Khởi động mềm, quá nhiệt:** thyristor tích nhiệt khi tăng tốc theo dòng khởi động / dòng định mức bộ khởi động (khoảng 2 A/kW); khởi động liên tiếp quá nhiều (cỡ 4 lần với động cơ vừa đúng công suất, tăng tốc 6 s) thì báo lỗi quá nhiệt, khoá, chờ nguội rồi bấm "Reset lỗi". Khởi động thưa thì không sao.
+- **Đổi hành vi so với 0.34.0:** khởi động mềm nay có giảm tốc mềm mặc định 5 s (dự án cũ nhả RUN sẽ giảm dần thay vì cắt ngay).
+- 10 test mới (tests/v350.test.ts), cập nhật 1 test cũ (khởi động mềm), tổng 371 test.
+- **Giới hạn:** chưa có quá áp / thấp áp DC bus (cần quán tính và hãm), chưa có điện trở hãm, chưa có giới hạn dòng (stall prevention) của biến tần; chưa có cảnh báo hài, sụt áp nguồn; khởi động mềm chưa có chạy đà sau khi cắt, chưa có chế độ giới hạn dòng điều chỉnh liên tục theo dòng thật (chỉ trần dòng), chưa có bypass thật (chỉ mô hình nhiệt tăng tốc); ngưỡng OL/OC và hằng số nhiệt là xấp xỉ chung, không theo hãng; chưa mô phỏng xung dòng chuyển sao-tam giác hở mạch.
+
+## 0.34.0 - Truyền động sát thực tế hơn (nhóm 2)
+- **Dòng khởi động theo thời gian:** động cơ giữ dòng khởi động (thông số "Dòng khởi động / dòng định mức") đến khoảng 80 % thời gian khởi động rồi giảm dần về dòng chạy, thay cho bước nhảy đột ngột.
+- **Tốc độ có độ trượt:** thông số mới Số cực (2/4/6/8) và Độ trượt định mức; tốc độ = đồng bộ × (1 − trượt × mức tải), tăng dần khi khởi động (4 cực, trượt 4 %, đầy tải = 1440 vg/ph). Hiện ở nhãn và status.rpm của động cơ 3 pha.
+- **Kẹt rôto:** thông số Sự cố cơ khí = "Kẹt rôto": động cơ không quay, dòng giữ mức khởi động mãi.
+- **Cháy động cơ:** mô hình nhiệt cuộn dây theo dòng thật / dòng định mức (đường cong tương đương Class 20). Quá tải hoặc kẹt rôto kéo dài mà không có rơ le nhiệt cắt thì cuộn dây cháy: ghi "HỎNG", mất dòng, nút "Thay động cơ mới". Rơ le nhiệt đặt đúng (Class 10) nhảy trước. Cấp cách điện B/F/H (chịu lâu hơn), tuỳ chọn "Không (chỉ cảnh báo)", cảnh báo khi cuộn dây nóng.
+- **Khởi động mềm:** thông số mới Giới hạn dòng khởi động (× In, mặc định 3,5).
+- 10 test mới (tests/v340.test.ts), tổng 361 test.
+- **Giới hạn:** mô hình nhiệt đơn giản (một hằng số, nguội nhanh hơn thực tế ~20 s để mô phỏng không chạy mãi); độ trượt tuyến tính theo tải, không có đường cong mô-men - tốc độ; kẹt rôto chỉ đặt bằng thông số, chưa tự kẹt khi tải quá lớn; dòng khởi động vẫn là hệ số đặt tay; động cơ 2 tốc độ, 1 pha, DC chưa có độ trượt; khởi động mềm chưa có giảm tốc mềm, quá nhiệt thyristor, đếm số lần khởi động; biến tần chưa thêm bảo vệ quá tải, quá dòng, điện áp DC bus; chưa mô phỏng xung dòng lúc chuyển sao - tam giác hở mạch.
+
+## 0.33.0 - Đóng cắt và bảo vệ sát thực tế hơn (nhóm 1)
+- **Khả năng cắt Icu và hỏng thiết bị:** MCB, RCBO, RCD, MCCB, ACB, MPCB có thông số Icu (kA). Ngắn mạch dự kiến (thông số `isc` của nguồn) lớn hơn Icu thì tiếp điểm bị hàn: thiết bị ghi "HỎNG", vẫn đóng, không gạt được; có tem đỏ "HỎNG" trên hình và nút "Thay thiết bị mới (ở vị trí cắt)" ở bảng thuộc tính. Thiết bị phía trước (nếu đủ Icu) sẽ cắt thay. Dự án cũ (isc mặc định 3 kA) chạy như trước.
+- **Dòng sản phẩm:** chọn dòng (Acti9 iC60N/iC60H, ABB S200/S200M, Compact NSX100N, Tmax XT1N, ACB 65/85 kA...) tự điền Icu. Giá trị lấy từ catalogue phổ biến, cần đối chiếu datasheet trước khi dùng thật.
+- **Vùng cắt từ:** MCB B/C/D cắt từ trong dải (B 3-5, C 5-10, D 10-20 × In), không còn nhảy tức thời một ngưỡng; giữa hai ngưỡng thì cắt trễ khoảng 1 s.
+- **Nhiệt độ môi trường:** In giảm 0,5 %/°C so với chuẩn (30 °C MCB, 40 °C MCCB/ACB), kèm thông báo.
+- **MCCB/ACB bộ chỉnh điện tử LSI:** Ir, tr, Isd, tsd, Ii; chọn lọc theo thời gian (tsd), cắt trễ dài theo I²t. ACB mới đặt mặc định LSI; dự án cũ giữ nhiệt-từ.
+- **Cầu chì gG / aM / gR:** đường cong chảy theo loại; aM không chảy ở quá tải nhẹ, gR nhanh hơn gG.
+- **RCD:** loại S (chọn lọc, trễ 0,5/0,2/0,15 s theo bội số dòng rò); cảnh báo khi dòng rò từ 50 % IΔn.
+- **Rơ le nhiệt:** reset "Thủ công" hoặc "Tự động sau khi nguội" (thời gian nguội đặt được).
+- 21 test mới (tests/v330.test.ts), tổng 351 test.
+- **Giới hạn:** đường cong là xấp xỉ chung, không phải đường cong từng mã hàng; chọn lọc chỉ xấp xỉ (theo dòng và thời gian, chưa có năng lượng cho phép I²t / cascading của hãng); Icu một giá trị, chưa có Ics; chưa mô phỏng RCD loại A/AC/B với dòng rò một chiều; rơ le nhiệt chưa nhạy mất pha riêng.
+
+## 0.32.0 - Timer đôi (nháy luân phiên)
+- **Thiết bị mới `timer_twin` (Timer đôi):** chân A1, A2 (cuộn) và 15, 16, 18 (tiếp điểm đổi). Hai thời gian riêng T1 (đóng 15-18) và T2 (nghỉ 15-16), bắt đầu bằng T1 hoặc T2, số chu kỳ (0 = mãi mãi), điện áp cuộn như timer thường. Có điện cuộn thì tiếp điểm đổi qua lại liên tục; mất điện cuộn thì reset về 15-16 và lần sau đếm lại từ đầu.
+- **Mô phỏng:** dùng chung bộ đếm thời gian của timer (kiểu `timer`), nên cuộn dây, dòng, công suất, cảnh báo sai điện áp cuộn như timer thường. Nhãn báo "Chu kỳ n: T1 đóng 15-18, còn x s" hoặc "T2 nghỉ 15-16, còn x s"; hết số chu kỳ đặt thì "Xong" và dừng đếm (không cần chạy thêm theo thời gian).
+- **Hình riêng:** hai núm T1 và T2 (0-60 s, kim xoay theo thông số), đèn PWR nháy khi đang chạy, đèn OUT sáng ở pha T1, chữ 15-18 / 15-16 theo pha, "TWIN TIMER". Chân giữ vị trí kiểu timer đa chức năng.
+- **Mạch mẫu mới (30 mạch):** "Đèn nháy luân phiên (timer đôi)": SA1 cấp cuộn KT1, 18 cấp đèn xanh HL1 (T1 = 1 s), 16 cấp đèn đỏ HL2 (T2 = 2 s).
+- 8 test mới (tests/v320.test.ts), tổng 330 test; tổng 177 thiết bị.
+- Giới hạn: hai thời gian chỉnh bằng thông số (núm trên hình chỉ hiển thị, chưa kéo được); núm chia thang cố định 0-60 s, thời gian lớn hơn 60 s vẫn chạy đúng nhưng kim kẹt ở cuối thang; ký hiệu nguyên lý là khung chữ "TWIN" (chưa vẽ tiếp điểm đổi theo pha, xem pha ở nhãn và hình 2D); chưa có chế độ T1 trễ đóng rồi mới nháy; độ chính xác thời gian theo nhịp mô phỏng, không phải giây thực.
+
+## 0.31.0 - Servo và động cơ bước: định vị, quán tính, đồ thị tốc độ
+- **Trạng thái chuyển động mới:** mỗi động cơ bước / servo có góc trục (độ) và tốc độ thực (vg/ph, có dấu) tích phân theo thời gian mô phỏng.
+- **Chế độ định vị:** driver bước có thông số Chế độ (Liên tục / Định vị theo số xung), Số xung mỗi lệnh và Thời gian tăng tốc xung; mỗi sườn lên của PUL phát đúng N xung, góc = N × góc bước / vi bước (100 xung × 1,8° = 180°). Driver servo có Chế độ (Tốc độ nội / Vị trí) và Góc mỗi lệnh; mỗi sườn lên của CCW (hoặc CW) quay thêm (hoặc lùi) đúng góc đó. Lệnh mới khi chưa tới đích được cộng dồn.
+- **Tăng tốc, giảm tốc, quán tính:** tốc độ theo hình thang (tăng tốc, chạy đều, giảm tốc kịp dừng đúng đích; góc ngắn thì thành hình tam giác). Gia tốc = min(dốc driver, giới hạn theo mô-men / quán tính). Thông số mới: Quán tính rotor + tải (động cơ bước), Quán tính rotor và Tỉ lệ quán tính tải / rotor (servo). Dốc tăng tốc vượt 1,5 lần giới hạn của động cơ bước thì báo mất bước và đứng yên. Chế độ liên tục cũ vẫn giữ nguyên nhưng tốc độ nay tăng giảm theo dốc thay vì nhảy tức thì.
+- **Đồ thị:** chọn động cơ khi đang chạy, bảng thuộc tính vẽ đường tốc độ (xanh) và góc (cam nét đứt) theo thời gian, tối đa 400 mẫu gần nhất. Kim cam trên hình động cơ chỉ đúng góc trục ở chế độ định vị; nhãn ghi "Đang quay tới ...°" / "Đã dừng tại ...° (giữ vị trí)".
+- **2 mạch mẫu mới (29 mạch):** "Động cơ bước quay đúng 180° rồi dừng", "Servo quay đúng 180° rồi dừng".
+- 14 test mới (tests/v310.test.ts), tổng 322 test.
+- **Phần đơn giản hoá:** không mô phỏng mô-men tải, ma sát, cộng hưởng hay dao động; bước không bị mất ngoài hai điều kiện báo lỗi (vượt tốc độ tối đa, dốc tăng tốc quá lớn) nên góc luôn đúng tuyệt đối; servo vòng kín lý tưởng, không vọt lố và không có sai số bám (chỉ cảnh báo khi tỉ lệ quán tính lớn được ghi trong thông số, chưa có cảnh báo dao động); mất điện, ENA hoặc báo lỗi thì trục dừng ngay, không chạy đà; không có bộ đếm xung hay đầu vào xung thật từ PLC (một lệnh là một đoạn góc cố định); đồ thị chỉ ghi lúc trục chuyển động.
+
+## 0.30.0 - Công tắc xoay 3 vị trí, cam switch, ổ cắm
+- **Công tắc xoay 3 vị trí (selector3):** vị trí I - 0 - II nối COM với P1 / P0 / P2; vị trí ban đầu theo thông số; kiểu "Tự về giữa" tự về 0 khi nhả tay.
+- **Cam switch:** bảng tiếp điểm theo số vị trí: 2 vị trí (0 - I), 3 vị trí (I thuận - 0 - II nghịch: đảo L2/T3 và L3/T2 để đảo chiều động cơ 3 pha; cam 2 tầng đảo L1/T2, L2/T1), 4 vị trí (0, I đóng 1 tầng, II đóng 2 tầng, III đóng 3 tầng), 6 vị trí (như 4 vị trí cho 0-III, IV-V cắt). Thông số "Số tầng" giới hạn tầng đóng được.
+- **Bấm đổi vị trí khi chạy:** bấm nửa trái = lùi một vị trí, nửa phải = tiến một vị trí (cả 2D và nguyên lý); hoặc chọn thẳng ở bảng thuộc tính. Vị trí lưu thành bit `id:p1..pk` trong trạng thái mô phỏng.
+- **Ổ cắm thường (socket1, socket_gfci):** báo "Có điện ... V" theo điện áp thật ở L-N, đèn xanh trên mặt ổ; tải cắm vào L2/N2 chạy bình thường.
+- **Ổ cắm công nghiệp (socket):** thêm hàng chân ra phía lỗ cắm (L1o, L2o, L3o, No, PEo) để cấp tải; công tắc liên động bấm được khi chạy (ngắt / đóng điện ra); loại 1P chỉ cấp L1, loại 3P+E không cấp N. Chân cũ giữ nguyên nên dự án đã lưu vẫn mở.
+- **Hình trạng thái:** kim chỉ vị trí hiện tại và nhãn VT trên cam, "ĐẢO PHA" khi cam ở vị trí nghịch, cần gạt và đèn có điện trên ổ công nghiệp.
+- 13 test mới (tests/v300.test.ts), tổng 308 test.
+- Giới hạn: ký hiệu nguyên lý của SA3 / CAM vẫn là khung chữ, chưa đổi theo vị trí (xem trạng thái ở nhãn và hình 2D); bảng cam 4 và 6 vị trí là bảng tự chọn, không phải mọi hãng; ổ cắm chưa tính dòng tải và chưa cắt khi quá tải; công tắc liên động ổ công nghiệp là cần gạt bấm tay, chưa có phích cắm.
+
+## 0.29.0 - Mô phỏng rơ le mức nước (relay_level)
+- **Ba điện cực:** E3 chung (đáy bể), E2 mức thấp, E1 mức cao; mã chân giữ nguyên (L, N, E1, E2, E3, 11, 12, 14). Điện cực "thấy nước" khi điện trở nước nhỏ hơn ngưỡng nhạy.
+- **Thông số mới:** Độ nhạy (ngưỡng, kΩ) và Điện trở nước giữa hai điện cực (kΩ); núm ĐỘ NHẠY trên hình xoay theo độ nhạy. Dự án cũ không có hai thông số này vẫn mở được (dùng mặc định 50 kΩ và 10 kΩ).
+- **Logic có nhớ (trễ):** chế độ bơm cấp: nước xuống dưới E2 thì 11-14 đóng (bơm chạy), nước chạm E1 thì nhả, ở giữa giữ nguyên trạng thái; chế độ xả: ngược lại. Mất điện hoặc cấp sai điện áp thì tiếp điểm nhả, có cảnh báo. Nước dẫn điện kém hơn ngưỡng nhạy thì điện cực không thấy nước và có cảnh báo.
+- **Bấm đổi mức nước khi chạy:** bấm vào rơ le: Cạn → Giữa → Đầy → Giữa → Cạn (cả sơ đồ 2D và nguyên lý), hoặc chọn thẳng ở bảng thuộc tính.
+- **Hình trạng thái:** bể nước nhỏ có 3 điện cực, nước dâng theo mức, đầu điện cực sáng khi chạm nước, chữ NƯỚC CẠN / GIỮA / ĐẦY, đèn PWR và OUT.
+- **Mạch mẫu mới (27 mạch):** "Bơm nước tự động (rơ le mức)": rơ le mức, contactor, rơ le nhiệt, bơm 3 pha, đèn báo.
+- Giới hạn: bể nước chỉ là mức do người dùng bấm, chưa tự dâng hạ theo bơm hoặc lưu lượng; điện cực được coi là đã đặt đúng vào bể (không kiểm tra dây điện cực); hệ thống chỉ có 3 mức rời rạc, không có mức dưới E3; sơ đồ chân điện cực E1-E2-E3 theo quy ước phổ biến, có thể khác hãng.
+
+## 0.28.0 - Bộ giải mạch DC thật (phân tích nút)
+- **Bộ giải điện thế nút** (`src/simulation/dcsolve.ts`) cho mạch một chiều có nối nguồn DC (nguồn DC, bộ nguồn PSU, chỉnh lưu): nguồn có nội trở, điện trở, biến trở, đèn / còi / van điện từ / cuộn dây 24 V DC (điện trở tương đương từ điện áp và công suất), diode, LED, Zener (mô hình tuyến tính từng đoạn, lặp đến ổn định), tiếp điểm / công tắc / cầu chì đang đóng (1 mΩ), ampe kế (10 mΩ), volt kế (10 MΩ), cảm biến 3 dây (tải nuôi khoảng 10 mA, ngõ ra là tiếp điểm).
+- **Hiển thị:** điện áp và dòng ghi ngay trên từng dây, điện áp rơi, dòng và công suất ghi dưới thiết bị; volt kế và ampe kế đọc theo nghiệm thật (ampe kế đổi sang mA khi nhỏ hơn 1 A); dây ở nút có điện hiện màu và dòng chảy; dòng nhánh đưa vào bảo vệ (cầu chì, áp tô mát) thay cho dòng theo đường đi.
+- **Cuộn dây DC dùng điện áp thật:** hút khi đạt 75 % định mức, giữ đến khi còn 15 % (có trễ như rơ le thật); đèn và cảm biến cũng dùng điện áp thật.
+- **Cảnh báo tiếng Việt:** ngắn mạch DC (kèm dòng tính được), nguồn quá tải, điện trở quá công suất, LED quá dòng, diode quá dòng, cuộn dây thiếu / quá áp, ngõ ra cảm biến quá 200 mA, hở mạch (tải chỉ nối một chân).
+- Thêm 2 thông số cho nguồn DC: nội trở (mặc định 0,05 Ω) và dòng định mức (mặc định 10 A). Điện trở, biến trở, diode, LED, Zener nay được mô phỏng. Biến trở chỉnh được lúc đang chạy ở bảng thuộc tính.
+- **2 mạch mẫu mới (26 mạch):** "Phân áp và LED 24 V DC", "Rơ le 24 V DC qua biến trở, diode dập xung". 289 test, trong đó có test so với số liệu tính tay (cầu phân áp 16 V / 8 mA, LED 18,3 mA, rơ le 19,9 V hút và 11,8 V không hút).
+- Mạch xoay chiều giữ nguyên: bộ giải chỉ chạm tới mạng có nguồn DC.
+- Giới hạn: chỉ tuyến tính từng đoạn, không có tụ, cuộn cảm hay quá độ (xung dập, nạp xả); động cơ DC, PLC, biến tần, driver bước và servo chưa đưa vào bộ giải nên không tải được dòng thật; nguồn hạn dòng chỉ cảnh báo chứ không sụt áp; dòng trên dây là dòng của chân thiết bị nối với dây, ở nút có nhiều dây chỉ là xấp xỉ; mạng DC nối với AC qua biến áp hay chỉnh lưu chỉ giải phần DC (chỉnh lưu coi là 0,9 × điện áp xoay chiều, không gợn); tải rơ le dùng công suất cuộn dây giả định (rơ le 1,2 W, contactor 4 W, timer 1 W), không đổi được.
+
+## 0.27.0 - Vẽ lại khí cụ bảo vệ, có hình đóng / cắt / nhảy
+- **Vẽ lại 8 họ khí cụ**, mỗi loại một kiểu dáng và màu riêng: MCB trắng (1P/2P/3P/4P, tay gạt xanh dương) và MCB đen (tay gạt đen), MCCB vỏ đúc đen có tay gạt lớn, hai núm Ir/Im và nút PUSH TO TRIP, ACB mặt trước đen bạc có màn hình bộ bảo vệ, nút ON xanh / OFF đỏ, đèn CHARGED và nút RESET, tủ điện chính (panel_main) vỏ xám có tay xoay đỏ-vàng và đèn L1 L2 L3 N, RCD trắng-xanh dương, RCBO xám-xanh lá, MPCB vỏ đen có núm xoay và STOP/START, rơ le nhiệt thân be đầu xanh navy có núm chỉnh dòng.
+- **Ba trạng thái:** đóng (tay gạt lên, cửa sổ đỏ), cắt (tay gạt xuống, cửa sổ xanh lá), nhảy do sự cố (tay gạt ở giữa, màu cam, nhãn RESET sáng; ACB hiện TRIPPED và viền cam quanh nút RESET; rơ le nhiệt nhô nút RESET cam và đèn đỏ).
+- Mô phỏng: thêm cờ `trip` vào trạng thái thiết bị bảo vệ để hình biết đang nhảy. Logic trip, mã chân và vị trí chân giữ nguyên.
+- Giới hạn: nút RESET và tay gạt trên hình chỉ hiển thị, chưa tự bấm được trên hình (vẫn bấm vào thiết bị khi chạy mô phỏng như trước); dao cách ly (iso3/iso4), cầu chì và SPD chưa vẽ lại; hình mang tính gợi dáng, không phải bản sao của hãng nào.
+
 ## 0.26.0 - Vẽ lại rơ le trung gian và rơ le thời gian
 - **3 rơ le mới:** rơ le đế 8 chân (2 tiếp điểm đổi: cuộn 2-7, chung 1/8, thường mở 3/6, thường đóng 4/5), rơ le đế 11 chân (3 tiếp điểm đổi: cuộn 2-10, chung 1/6/11, thường mở 3/7/9, thường đóng 4/5/8), rơ le mỏng có đèn LED và cần test (1 tiếp điểm đổi). Tổng 176 thiết bị.
 - **Vẽ lại 12 loại** (rơ le 2CO, rơ le nhỏ 1CO, đế 8, đế 11, mỏng LED, rơ le mức, timer, timer đa chức năng, timer núm xoay ON/OFF, timer số ON/OFF), mỗi loại một kiểu dáng và màu riêng, không dùng logo hay tên hãng. Có lớp bóng, hốc đầu cực, ốc vít, kính phản sáng, nhãn thông số. Vòng cực: xanh dương cuộn dây, cam chung, xanh lá thường mở, vàng thường đóng.

@@ -43,6 +43,10 @@ export interface SimState {
   started: Record<string, number>;
   /** Tần số ra hiện tại (Hz) và chiều của biến tần có đặt thời gian tăng/giảm tốc. */
   vfd?: Record<string, { f: number; dir: 1 | -1 }>;
+  /** Chuyển động của động cơ bước / servo: góc trục (độ), tốc độ (vg/ph, có dấu), góc đích đang chạy tới, mức tín hiệu lệnh lần trước (để bắt sườn lên). */
+  motion?: Record<string, { pos: number; vel: number; goal: number | null; trig: boolean }>;
+  /** Đồ thị: mỗi mẫu là [thời gian (s), tốc độ (vg/ph), góc (độ)]. */
+  scope?: Record<string, [number, number, number][]>;
 }
 
 export type Phase = 'L1' | 'L2' | 'L3' | 'N' | 'PE' | 'DC+' | 'DC-' | 'L' | 'none';
@@ -76,14 +80,19 @@ export interface DeviceStatus {
   pf?: number;
   /** Đang trong giai đoạn khởi động (dòng khởi động). */
   starting?: boolean;
+  /** Góc trục (độ) và tốc độ thực (vg/ph, có dấu) của động cơ bước / servo. */
+  angle?: number;
+  rpm?: number;
   /** Lý do thiết bị bảo vệ đã nhảy (nếu có). */
   trip?: string;
+  /** Điện áp rơi trên thiết bị (V) hoặc điện áp ra của nguồn, chỉ có ở mạch một chiều do bộ giải DC tính. */
+  volts?: number;
 }
 
 export interface SimResult {
   status: Record<string, DeviceStatus>;
   /** Màu/pha của từng dây (id kết nối). */
-  wires: Record<string, { phase: Phase; live: boolean; short: boolean; /** Dòng (A) của thiết bị lớn nhất nối vào dây này; > 0 nghĩa là dây đang mang dòng. */ flow?: number }>;
+  wires: Record<string, { phase: Phase; live: boolean; short: boolean; /** Dòng (A) của thiết bị lớn nhất nối vào dây này; > 0 nghĩa là dây đang mang dòng. */ flow?: number; /** Điện thế nút (V, so với cực âm nguồn) và dòng (A) trên dây, chỉ ở mạch DC. */ volts?: number; amps?: number }>;
   messages: SimMessage[];
   shorted: boolean;
   /** Dòng điện từng chân / từng nhánh. Không có khi chưa tính được. */
@@ -103,16 +112,22 @@ export interface CurrentReport {
   power: Record<string, { p: number; s: number }>;
   /** Tải chưa tính được dòng (thiết bị có điện nhưng chưa mô phỏng dòng). */
   unknown: string[];
+  /** Dòng ra (A) của biến tần / khởi động mềm / biến áp theo id thiết bị. */
+  convOut?: Record<string, number>;
 }
 
 export interface LoadReading {
   amps: number;
   /** Dòng ở trạng thái chạy ổn định (không tính khởi động). */
   ampsRun: number;
+  /** Dòng định mức của động cơ (A), dùng cho mô hình nhiệt cuộn dây. */
+  rated?: number;
   watts: number;
   va: number;
   pf: number;
   starting: boolean;
+  /** Đang chạy ở điện áp giảm (đấu sao): tăng tốc chậm hơn. */
+  reduced?: boolean;
   estimated?: boolean;
 }
 

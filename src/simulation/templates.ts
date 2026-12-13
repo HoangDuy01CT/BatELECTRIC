@@ -919,6 +919,75 @@ const stepperTpl = (): CircuitProject =>
     ],
   );
 
+/* ------------------------------ Mạch DC 24 V: phân áp và LED ------------------------------ */
+const dcDividerTpl = (): CircuitProject =>
+  make(
+    'Phân áp và LED 24 V DC',
+    [
+      { key: 'G', type: 'source_dc', tag: 'G1', params: { voltage: 24 }, at: [0, 0.6] },
+      { key: 'PA', type: 'ammeter', tag: 'PA1', params: { kind: 'DC', range: 1 }, at: [1.2, 0] },
+      { key: 'R1', type: 'resistor', tag: 'R1', params: { r: 1000, power: 0.5 }, at: [2.4, 0] },
+      { key: 'R2', type: 'resistor', tag: 'R2', params: { r: 2000, power: 0.5 }, at: [3.6, 0] },
+      { key: 'PV', type: 'voltmeter', tag: 'PV1', params: { kind: 'DC', range: 30 }, at: [3.6, 1.2] },
+      { key: 'R3', type: 'resistor', tag: 'R3', params: { r: 1200, power: 0.5 }, at: [1.2, 2.4] },
+      { key: 'D', type: 'led', tag: 'VD1', params: { vf: 2, if: 20 }, at: [2.6, 2.4] },
+    ],
+    [
+      ['G.+', 'PA.1'], ['PA.2', 'R1.A'], ['R1.B', 'R2.A'], ['R2.B', 'G.-'],
+      ['PV.1', 'R2.A'], ['PV.2', 'R2.B'],
+      ['G.+', 'R3.A'], ['R3.B', 'D.A'], ['D.K', 'G.-'],
+    ],
+  );
+
+/* ------------------------------ Mạch DC 24 V: rơ le qua biến trở, diode dập xung ------------------------------ */
+const dcRelayTpl = (): CircuitProject =>
+  make(
+    'Rơ le 24 V DC qua biến trở',
+    [
+      { key: 'G', type: 'source_dc', tag: 'G1', params: { voltage: 24, imax: 2 }, at: [0, 0.8] },
+      { key: 'SA', type: 'sw1', tag: 'SA1', at: [1.2, 0] },
+      { key: 'RP', type: 'pot', tag: 'RP1', params: { r: 1000, pos: 10 }, at: [2.4, 0] },
+      { key: 'KA', type: 'relay', tag: 'KA1', params: { coilVoltage: '24 V DC' }, at: [3.6, 0.8] },
+      { key: 'D', type: 'diode', tag: 'VD1', at: [3.6, 2.4] },
+      { key: 'PV', type: 'voltmeter', tag: 'PV1', params: { kind: 'DC', range: 30 }, at: [2.4, 2.4] },
+      { key: 'HL', type: 'lamp', tag: 'HL1', params: { voltage: '24 V DC', power: 3 }, at: [4.9, 1.6] },
+    ],
+    [
+      ['G.+', 'SA.COM'], ['SA.L1', 'RP.A'], ['RP.W', 'RP.B'], ['RP.W', 'KA.A1'], ['KA.A2', 'G.-'],
+      ['D.K', 'KA.A1'], ['D.A', 'KA.A2'],
+      ['PV.1', 'KA.A1'], ['PV.2', 'KA.A2'],
+      ['G.+', 'KA.11'], ['KA.14', 'HL.X1'], ['HL.X2', 'G.-'],
+    ],
+  );
+
+/* ------------------------------ Bơm nước tự động bằng rơ le mức ------------------------------ */
+const waterPumpTpl = (): CircuitProject =>
+  make(
+    'Bơm nước tự động (rơ le mức)',
+    [
+      { key: 'G', type: 'source_ac3', tag: 'G1', at: [0, 0] },
+      { key: 'QF', type: 'mcb', tag: 'QF1', at: [0, 1] },
+      { key: 'KM', type: 'contactor', tag: 'KM1', at: [0, 2] },
+      { key: 'FR', type: 'thermal', tag: 'FR1', at: [0, 3] },
+      { key: 'M', type: 'motor3', tag: 'M1', at: [0, 4] },
+      { key: 'KL', type: 'relay_level', tag: 'KL1', params: { mode: 'Bơm cấp (điền đầy)', sens: 50, water: 10 }, at: [2.4, 1.2] },
+      { key: 'HL', type: 'lamp_green', tag: 'HL1', params: { voltage: 220 }, at: [4.4, 2.4] },
+    ],
+    [
+      ...trio('G', 'QF', L3, UP),
+      ...trio('QF', 'KM', DOWN, UP),
+      ...trio('KM', 'FR', DOWN, UP),
+      ...trio('FR', 'M', DOWN, MOT),
+      ...delta('M'),
+      ['G.PE', 'M.PE'],
+      // Nguồn điều khiển 220 V (L1 - N) cho rơ le mức; tiếp điểm 11-14 cấp cuộn KM1 qua tiếp điểm bảo vệ FR1.
+      ['G.L1', 'KL.L'], ['G.N', 'KL.N'],
+      ['G.L1', 'FR.95'], ['FR.96', 'KL.11'],
+      ['KL.14', 'KM.A1'], ['KM.A2', 'G.N'],
+      ['KM.A1', 'HL.X1'], ['HL.X2', 'G.N'],
+    ],
+  );
+
 /* ------------------------------ Servo + driver ------------------------------ */
 const servoTpl = (): CircuitProject =>
   make(
@@ -939,6 +1008,46 @@ const servoTpl = (): CircuitProject =>
       ['DR.COM', 'SA3.COM'], ['SA3.P1', 'DR.CW'],
       ['DR.U', 'M.U'], ['DR.V', 'M.V'], ['DR.W', 'M.W'],
       ['DR.EA', 'M.EA'], ['DR.EB', 'M.EB'], ['DR.EZ', 'M.EZ'], ['DR.5V', 'M.5V'], ['DR.0V', 'M.0V'],
+    ],
+  );
+
+
+/* ------------------------------ Động cơ bước quay đúng một góc rồi dừng ------------------------------ */
+const stepAngleTpl = (): CircuitProject => {
+  const p = stepperTpl();
+  const dr = Object.values(p.devices).find((d) => d.tag === 'DR1')!;
+  dr.params = { ...dr.params, mode: 'Định vị (số xung)', pulses: 100, pulseFreq: 500, microstep: '1', ramp: 150 };
+  p.name = 'Động cơ bước quay đúng 180° rồi dừng';
+  return p;
+};
+
+/* ------------------------------ Servo quay đúng một góc rồi dừng ------------------------------ */
+const servoAngleTpl = (): CircuitProject => {
+  const p = servoTpl();
+  const dr = Object.values(p.devices).find((d) => d.tag === 'DR1')!;
+  dr.params = { ...dr.params, mode: 'Vị trí', angle: 180, speed: 200, accel: 100 };
+  p.name = 'Servo quay đúng 180° rồi dừng';
+  return p;
+};
+
+/* ------------------------------ Đèn nháy luân phiên bằng timer đôi ------------------------------ */
+const flasherTpl = (): CircuitProject =>
+  make(
+    'Đèn nháy luân phiên (timer đôi)',
+    [
+      { key: 'G', type: 'source_ac1', tag: 'G1', at: [0, 0] },
+      { key: 'QF', type: 'mcb1', tag: 'QF1', at: [1.2, 0] },
+      { key: 'SA', type: 'selector', tag: 'SA1', at: [2.6, 0.2] },
+      { key: 'KT', type: 'timer_twin', tag: 'KT1', params: { coilVoltage: '220 V AC', t1: 1, t2: 2 }, at: [2.6, 1.6] },
+      { key: 'H1', type: 'lamp_green', tag: 'HL1', params: { voltage: 220 }, at: [1.2, 3.6] },
+      { key: 'H2', type: 'lamp_red', tag: 'HL2', params: { voltage: 220 }, at: [3.8, 3.6] },
+    ],
+    [
+      ['G.L', 'QF.1'],
+      ['QF.2', 'SA.COM'], ['SA.P1', 'KT.A1'], ['KT.A2', 'G.N'],
+      // Tiếp điểm đổi: 15 nhận pha, 18 (đóng trong T1) cấp HL1, 16 (đóng trong T2) cấp HL2.
+      ['QF.2', 'KT.15'], ['KT.18', 'H1.X1'], ['KT.16', 'H2.X1'],
+      ['H1.X2', 'G.N'], ['H2.X2', 'G.N'],
     ],
   );
 
@@ -1200,5 +1309,72 @@ export const TEMPLATES: Template[] = [
       'Thử đổi dây U và V giữa driver và động cơ, hoặc bỏ dây encoder: driver báo lỗi, không chạy.',
     ],
     build: servoTpl,
+  },
+  {
+    id: 'stepangle',
+    name: 'Động cơ bước quay đúng 180° rồi dừng',
+    summary: 'Driver bước ở chế độ định vị: mỗi lần bật SA1 (sườn lên của PUL) driver phát 100 xung, động cơ 1,8°/bước quay đúng 180° rồi giữ vị trí. Có tăng tốc / giảm tốc và đồ thị tốc độ.',
+    howTo: [
+      'Chạy mô phỏng, chọn động cơ M1 để xem đồ thị tốc độ và góc ở bảng thuộc tính.',
+      'Bật SA1: M1 quay thuận 500 Hz = 150 vg/ph, tăng tốc 150 ms, giảm tốc êm rồi dừng đúng 180,0°. Tắt rồi bật SA1 lần nữa: quay thêm 180° (360°).',
+      'Bật SA2 (DIR) rồi bật SA1: quay ngược 180°. Đổi "Số xung mỗi lệnh" ở driver (200 xung = 360° ở bước đủ) hoặc vi bước để đổi góc; tăng quán tính rotor + tải lên rất lớn để thấy báo mất bước.',
+    ],
+    build: stepAngleTpl,
+  },
+  {
+    id: 'servoangle',
+    name: 'Servo quay đúng 180° rồi dừng',
+    summary: 'Driver servo ở chế độ vị trí: SA1 = SON, mỗi lần bật SA2 (CCW) servo quay thêm 180°, bật SA3 (CW) quay ngược 180°, rồi giữ vị trí. Có đồ thị tốc độ hình thang.',
+    howTo: [
+      'Chạy mô phỏng, bật SA1 (SON), chọn M1 để xem đồ thị.',
+      'Bật SA2: servo quay 180° với tốc độ tối đa 200 vg/ph, tăng tốc 100 ms, giảm tốc rồi dừng đúng 180,0°. Tắt rồi bật SA2 thêm lần nữa: 360°.',
+      'Bật SA3 (CW): quay ngược 180°. Đổi "Góc mỗi lệnh" ở driver để đặt góc khác, hoặc chuyển chế độ về Tốc độ nội để quay liên tục.',
+    ],
+    build: servoAngleTpl,
+  },
+  {
+    id: 'flasher',
+    name: 'Đèn nháy luân phiên (timer đôi)',
+    summary: 'Timer đôi KT1 có hai thời gian: T1 = 1 s đóng 15-18 làm đèn xanh HL1 sáng, T2 = 2 s đóng 15-16 làm đèn đỏ HL2 sáng, lặp mãi khi bật SA1.',
+    howTo: [
+      'Chạy mô phỏng rồi bật SA1: KT1 có điện, đèn xanh HL1 sáng 1 s, đèn đỏ HL2 sáng 2 s, luân phiên mãi mãi.',
+      'Chọn KT1 và đổi T1, T2 trong bảng thuộc tính (ví dụ T1 = T2 = 0,5 s để nháy đều). Đổi "Bắt đầu bằng" thành Nghỉ T2 trước để đèn đỏ sáng trước.',
+      'Đặt "Số chu kỳ" = 3: sau 3 chu kỳ timer dừng ở 15-16. Tắt SA1 rồi bật lại: timer reset và đếm lại từ đầu.',
+    ],
+    build: flasherTpl,
+  },
+  {
+    id: 'dcdivider',
+    name: 'Phân áp và LED 24 V DC',
+    summary: 'Nguồn 24 V cấp cầu phân áp R1 = 1 kΩ, R2 = 2 kΩ (volt kế đo trên R2) và nhánh LED có điện trở hạn dòng R3. Bộ giải DC tính điện áp từng nút và dòng từng nhánh.',
+    howTo: [
+      'Chạy mô phỏng: PV1 đọc khoảng 16 V, PA1 khoảng 8 mA (24 V chia cho 3 kΩ); trên dây hiện điện áp và dòng.',
+      'LED VD1 sáng với khoảng 18,3 mA = (24 − 2) V / 1,2 kΩ. Chọn R3 rồi giảm điện trở xuống vài chục Ω: báo LED quá dòng.',
+      'Nối thẳng cực + với cực − của G1: báo ngắn mạch DC. Rút dây của R2 khỏi G1: PV1 đo lại điện áp mới, chân R2 báo hở mạch.',
+    ],
+    build: dcDividerTpl,
+  },
+  {
+    id: 'dcrelay',
+    name: 'Rơ le 24 V DC qua biến trở, diode dập xung',
+    summary: 'Công tắc SA1 cấp 24 V qua biến trở RP1 (mắc như điện trở nối tiếp) vào cuộn KA1 24 V DC; diode VD1 dập xung song song cuộn; tiếp điểm KA1 bật đèn HL1.',
+    howTo: [
+      'Bật SA1 với RP1 = 10 %: điện trở nối tiếp 100 Ω, cuộn nhận khoảng 19,9 V (83 %), KA1 hút, đèn HL1 sáng.',
+      'Dừng mô phỏng, đặt RP1 = 50 %, chạy lại rồi bật SA1: cuộn chỉ còn khoảng 11,8 V (49 %), thấp hơn mức hút 75 % nên KA1 không hút, đèn tắt và có cảnh báo thiếu điện áp cuộn dây.',
+      'Khi KA1 đang hút, kéo thanh trượt RP1 (ở bảng thuộc tính, chỉnh được lúc đang chạy) lên 50 %: KA1 vẫn giữ vì cuộn dây giữ được đến khi điện áp xuống dưới 15 % định mức (như rơ le thật). Với biến trở 1 kΩ, kéo hết cỡ cuộn vẫn còn khoảng 7,8 V (32 %) nên chưa nhả; muốn thấy nhả khi đang chạy, dừng mô phỏng và đặt điện trở tổng của biến trở lên 5 kΩ.',
+      'Diode VD1 bị phân cực ngược khi chạy bình thường nên không có dòng (nhãn Khoá). Đảo chiều VD1 (đổi chân A và K): diode dẫn, nối tắt cuộn (còn khoảng 0,7 V), KA1 nhả và đèn tắt; điện trở nối tiếp RP1 giữ dòng ở mức vài trăm mA.',
+    ],
+    build: dcRelayTpl,
+  },
+  {
+    id: 'waterpump',
+    name: 'Bơm nước tự động (rơ le mức)',
+    summary: 'Rơ le mức KL1 với 3 điện cực E1 (cao), E2 (thấp), E3 (chung) điều khiển contactor KM1 chạy bơm M1: nước cạn thì bơm, nước đầy thì dừng, ở giữa giữ nguyên trạng thái.',
+    howTo: [
+      'Chạy mô phỏng: bể đang cạn nên KL1 đóng 11-14, KM1 hút, bơm M1 quay, đèn HL1 sáng.',
+      'Bấm vào KL1 (hoặc chọn mức ở bảng thuộc tính): Cạn → Giữa → Đầy → Giữa → Cạn. Ở mức Giữa bơm vẫn chạy khi đang dâng; chạm E1 (Đầy) thì bơm dừng và giữ dừng cho đến khi nước hạ dưới E2 (Cạn).',
+      'Dừng mô phỏng, đặt "Điện trở nước" của KL1 lớn hơn "Độ nhạy" (ví dụ 80 kΩ so với 50 kΩ): điện cực không thấy nước, bơm chạy mãi và có cảnh báo. Đổi chế độ sang Xả (hút cạn) để chạy ngược lại.',
+    ],
+    build: waterPumpTpl,
   },
 ];

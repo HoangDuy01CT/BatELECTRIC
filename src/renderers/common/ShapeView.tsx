@@ -32,6 +32,8 @@ interface Props {
   tripped?: boolean;
   /** Cờ trạng thái phụ (xem DeviceStatus.flags). */
   flags?: Record<string, boolean>;
+  /** Góc trục (độ) của động cơ bước / servo, dùng cho hình có `rot.key === '@angle'`. */
+  angle?: number;
 }
 
 function boundText(bind: TextBind | undefined, fallback: string, params?: Record<string, string | number>, readout?: string): string {
@@ -45,16 +47,17 @@ function boundText(bind: TextBind | undefined, fallback: string, params?: Record
 }
 
 /** Góc xoay theo thông số (núm xoay): nội suy tuyến tính giữa a0 và a1. */
-function rotation(shape: Shape, params?: Record<string, string | number>): string | undefined {
+function rotation(shape: Shape, params?: Record<string, string | number>, angle?: number): string | undefined {
   const r = shape.rot;
   if (!r) return undefined;
+  if (r.key === '@angle') return `rotate(${(angle ?? 0).toFixed(1)} ${r.cx} ${r.cy})`; // góc trục thật của động cơ bước / servo
   const n = Number(params?.[r.key]);
   const f = Math.max(0, Math.min(1, (Number.isFinite(n) ? n : 0) / r.max));
   return `rotate(${(r.a0 + (r.a1 - r.a0) * f).toFixed(1)} ${r.cx} ${r.cy})`;
 }
 
 /** Vẽ một hình cơ bản từ dữ liệu khai báo thiết bị. */
-export const ShapeView = memo(function ShapeView({ shape, active: activeAll, view, dir = 1, speed = 1, params, readout, bits, tripped = false, flags }: Props) {
+export const ShapeView = memo(function ShapeView({ shape, active: activeAll, view, dir = 1, speed = 1, params, readout, bits, tripped = false, flags, angle }: Props) {
   const active = shape.btn ? !!bits?.[shape.btn - 1] : activeAll;
   if (shape.show === 'on' && !active) return null;
   if (shape.show === 'off' && active) return null;
@@ -86,7 +89,7 @@ export const ShapeView = memo(function ShapeView({ shape, active: activeAll, vie
     strokeLinecap: 'round' as const,
     strokeLinejoin: 'round' as const,
     className: shape.cls,
-    transform: rotation(shape, params),
+    transform: rotation(shape, params, angle),
     ...(shape.btn ? { 'data-btn': shape.btn, style: { cursor: 'pointer' } } : {}),
   };
 

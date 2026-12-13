@@ -1,6 +1,6 @@
 {
   "name": "batelectric",
-  "version": "0.26.0",
+  "version": "0.36.0",
   "description": "BATELECTRIC - Electrical Design & Simulation",
   "scripts": {
     "dev": "vite --host",
