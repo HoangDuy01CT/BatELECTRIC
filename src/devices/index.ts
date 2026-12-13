@@ -13,6 +13,9 @@ import { ROTARY_REDRAW } from './rotaryArt';
 import { BREAKER_REDRAW } from './breakerArt';
 import { applyContactorLayout } from './contactorLayout';
 import { applyRelayLayout } from './relayLayout';
+import { kindOf } from './variants';
+import { contactorSeriesOptions } from './contactorSeries';
+import type { ParamDef } from '../model/types';
 const ALL_REDRAW = { ...REDRAW, ...CONTROL_REDRAW, ...BREAKER_REDRAW, ...ROTARY_REDRAW };
 import { protect2Devices } from './definitions/protect2';
 import { powerDevices } from './definitions/power';
@@ -64,7 +67,32 @@ const OVERLAID: DeviceDef[] = BASE_DEVICES.map((d) => {
 });
 
 /** Hình vẽ riêng cho nhóm bảo vệ thay hoàn toàn hình chung (giữ nguyên chân, vị trí chân và ký hiệu nguyên lý). */
-export const DEVICES: DeviceDef[] = OVERLAID.map((d) => applyRelayLayout(applyContactorLayout(ALL_REDRAW[d.type] ? { ...d, shapes2d: ALL_REDRAW[d.type](d) } : d)));
+/** Thông số "đời thực" cho nhóm điều khiển: tuổi thọ tiếp điểm, lõi từ kẹt, sai số timer, lọc ngõ vào PLC... */
+function withRealism(d: DeviceDef): DeviceDef {
+  const k = kindOf(d.type);
+  const extra: ParamDef[] = [];
+  const has = (key: string) => d.params.some((p) => p.key === key);
+  const add = (p: ParamDef) => {
+    if (!has(p.key)) extra.push(p);
+  };
+  if (k === 'contactor' || k === 'relay') {
+    if (k === 'contactor') add({ key: 'series', label: 'Mã hàng', kind: 'select', options: contactorSeriesOptions(), default: 'Tuỳ chọn' });
+    add({ key: 'life', label: 'Tuổi thọ điện (lần đóng cắt)', kind: 'number', default: k === 'contactor' ? 1000000 : 100000, min: 1 });
+    add({ key: 'ops', label: 'Số lần đã đóng cắt (thiết bị cũ)', kind: 'number', default: 0, min: 0 });
+    add({ key: 'armature', label: 'Lõi từ', kind: 'select', options: ['Bình thường', 'Kẹt (không hút)'], default: 'Bình thường' });
+  } else if (k === 'timer') {
+    add({ key: 'tol', label: 'Sai số thời gian', kind: 'number', default: 0, unit: '%' });
+  } else if (d.type === 'pb_start' || d.type === 'pb_stop') {
+    add({ key: 'life', label: 'Tuổi thọ tiếp điểm (lần nhấn)', kind: 'number', default: 1000000, min: 1 });
+    add({ key: 'ops', label: 'Số lần đã nhấn (thiết bị cũ)', kind: 'number', default: 0, min: 0 });
+  } else if (d.type === 'plc') {
+    add({ key: 'filter', label: 'Lọc ngõ vào (0 = tắt)', kind: 'number', default: 0, unit: 'ms', min: 0 });
+    add({ key: 'outtype', label: 'Kiểu ngõ ra', kind: 'select', options: ['Rơ le (2 A)', 'Transistor (0,5 A)'], default: 'Rơ le (2 A)' });
+  }
+  return extra.length ? { ...d, params: [...d.params, ...extra] } : d;
+}
+
+export const DEVICES: DeviceDef[] = OVERLAID.map((d) => withRealism(applyRelayLayout(applyContactorLayout(ALL_REDRAW[d.type] ? { ...d, shapes2d: ALL_REDRAW[d.type](d) } : d))));
 
 export const CATEGORIES: CategoryDef[] = [
   { id: 'operator', name: 'Công tắc và nút nhấn' },

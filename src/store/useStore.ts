@@ -19,6 +19,7 @@ import { fitBounds, screenToWorld, zoomAt } from '../model/camera';
 import { deviceBounds, sizeOf, unionBounds } from '../model/geometry';
 import { replaceDevice, resetFault } from '../simulation/engine';
 import { seriesIcu } from '../simulation/protection';
+import { contactorSeriesOf } from '../devices/contactorSeries';
 import { kindOf } from '../devices/variants';
 import { createSim, cycleLevel, setPos, springBack, stepPos, evaluate, isMomentary, needsTick, setInput, setLevel, settle, step } from '../simulation/engine';
 import { forgetLast, listProjects, saveProject } from '../storage/projects';
@@ -545,6 +546,11 @@ export const useStore = create<AppState>()((set, get) => {
         const dev = np.devices[id];
         const icu = dev ? seriesIcu(kindOf(dev.type), String(value)) : undefined;
         if (icu !== undefined) np = setParamOnProject(np, id, 'icu', icu);
+        const cs = contactorSeriesOf(String(value));
+        if (cs) {
+          np = setParamOnProject(np, id, 'rating', cs.ie);
+          np = setParamOnProject(np, id, 'life', cs.life);
+        }
       }
       commit(np);
     },

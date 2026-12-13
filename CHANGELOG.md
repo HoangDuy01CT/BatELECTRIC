@@ -1,5 +1,15 @@
 # Nhật ký thay đổi
 
+## 0.37.0 - Nhóm 3: điều khiển và PLC (contactor, rơ le, timer, nút nhấn, PLC)
+- **Contactor/rơ le, cuộn dây:** cấp sai điện áp cuộn dây thì hỏng thật: quá áp (>110 %) làm cuộn nóng và cháy sau một thời gian ("HỎNG – cháy cuộn dây"); thấp áp 50-85 % thì không hút được, cuộn bị nung và cháy chậm; contactor xoay chiều đã hút giữ được đến 50 % điện áp (trễ hút - nhả). Thông số "Lõi từ": "Kẹt (không hút)" làm cuộn dòng gấp 8 lần và cháy sau khoảng 30 s.
+- **Contactor, tiếp điểm:** thông số "Mã hàng" (Schneider TeSys D LC1D09-95, ABB AF09-96) tự điền dòng AC-3 và tuổi thọ điện; "Tuổi thọ điện", "Số lần đã đóng cắt" (đếm đóng thật). Hết tuổi thọ thì tiếp điểm chính hàn dính (contactor không nhả, cảnh báo "còn N lần" khi gần hết). Ngắn mạch >12 lần dòng định mức khi chưa có bảo vệ cắt cũng làm hàn tiếp điểm. Dòng tải vượt định mức 105 % có cảnh báo.
+- **Timer:** thông số "Sai số thời gian (%)" cộng vào thời gian đặt.
+- **Nút nhấn START/STOP:** có tuổi thọ; hết thì mòn, hở mạch (START không đóng được, STOP mất tiếp điểm), báo HỎNG, thay thiết bị mới thì dùng lại.
+- **PLC:** "Lọc đầu vào (ms)" (0 = tắt, đúng cũ) làm bỏ qua xung ngắn hơn thời gian lọc; "Kiểu ngõ ra": rơ le (2 A) hay transistor (0,5 A). Quá tải ngõ ra gấp 3 lần thì rơ le hàn dính còn transistor cháy (hở), có cảnh báo khi quá giới hạn.
+- Thay thiết bị mới xoá hết trạng thái hỏng, bộ đếm và nhiệt cuộn dây.
+- 22 test mới (tests/v370.test.ts), tổng 403 test.
+- **Giới hạn còn lại:** dòng định mức, tuổi thọ của các mã contactor nhập theo trí nhớ, cần đối chiếu catalogue trước khi dùng thật; chưa có nảy tiếp điểm, hồ quang, hàn theo dòng cắt (chỉ hàn do hết tuổi thọ hoặc ngắn mạch chưa cắt); đường cong cháy cuộn dây là xấp xỉ chung; sai số timer là độ lệch cố định (chưa có độ lặp lại, thời gian reset); PLC chưa mô hình thời gian quét, bộ đếm tốc độ cao; công tắc hành trình, công tắc chọn chưa có tuổi thọ; tiếp điểm phụ của contactor hàn vẫn theo cuộn dây.
+
 ## 0.36.0 - Hoàn tất các mục còn lại của nhóm 2 (truyền động)
 - **Tốc độ động cơ theo thời gian thật:** tốc độ tăng dần theo thời gian khởi động; đấu sao chỉ có 1/3 mô-men nên tăng tốc chậm gấp 3; khi mất điện động cơ chạy đà giảm dần (khoảng 1,5 × thời gian khởi động). Bấm khởi động lại khi còn chạy đà thì dòng khởi động thấp hơn khởi động từ nghỉ.
 - **Xung dòng chuyển sao - tam giác:** chuyển sang tam giác khi chưa đủ tốc độ thì dòng vọt lên (chuyển sớm ~ dòng khởi động trực tiếp, chuyển muộn thì xung nhỏ), rồi giảm về dòng chạy. Dạng dòng khởi động nay giữ mức cao đến 70 % tốc độ (trước là 80 %).

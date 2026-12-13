@@ -112,3 +112,4 @@ export const seriesIcu = (kind: string, label: string): number | undefined => SE
 
 /** Thời gian nhiệt cơ sở của áp tô mát (dùng chung với đường cong cũ để không đổi hành vi). */
 export { breakerTripTime };
+

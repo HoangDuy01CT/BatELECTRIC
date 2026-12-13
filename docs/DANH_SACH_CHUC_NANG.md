@@ -266,3 +266,8 @@ Thêm rơ le đế 8 chân, đế 11 chân, rơ le mỏng LED + cần test; 12 l
 - Biến tần: quá áp DC bus OV, điện trở hãm, chống kẹt.
 - Khởi động mềm: tuỳ chọn bypass.
 - Giới hạn: xem CHANGELOG 0.36.0.
+
+## 0.37.0 — Nhóm 3 (điều khiển và PLC)
+- Cuộn dây contactor/rơ le/timer cháy khi sai điện áp hoặc kẹt lõi từ; mã hàng, tuổi thọ điện, hàn tiếp điểm.
+- Sai số timer, tuổi thọ nút nhấn, lọc đầu vào và kiểu ngõ ra PLC (quá tải rơ le/transistor).
+- Giới hạn: xem CHANGELOG 0.37.0.

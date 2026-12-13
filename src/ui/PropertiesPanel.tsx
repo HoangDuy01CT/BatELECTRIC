@@ -80,7 +80,7 @@ export function PropertiesPanel() {
   const simReplace = useStore((s) => s.simReplace);
   const simResetFault = useStore((s) => s.simResetFault);
   const latchedNow = useStore((s) => !!(s.sim && s.selectedId && s.sim.trips?.[s.selectedId]?.startsWith('LỖI')));
-  const failedNow = useStore((s) => !!(s.sim && s.selectedId && s.sim.trips?.[s.selectedId]?.startsWith('HỎNG')));
+  const failedNow = useStore((s) => !!(s.sim && s.selectedId && Object.entries(s.sim.trips ?? {}).some(([k, v]) => (k === s.selectedId || k.startsWith(`${s.selectedId}#`)) && v.startsWith('HỎNG'))));
   const simSpringBack = useStore((s) => s.simSpringBack);
   const posNow = useStore((s) => (s.sim && s.selectedId ? posOf(s.sim, s.selectedId) : 0));
   const [typeNote, setTypeNote] = useState('');
@@ -234,7 +234,7 @@ export function PropertiesPanel() {
           {failedNow && running && (
             <>
               <h3>Thiết bị đã hỏng</h3>
-              <p className="muted note">{/^motor/.test(device.type) ? 'Cuộn dây đã cháy vì quá nhiệt. Tìm nguyên nhân (quá tải, kẹt rôto, thiếu rơ le nhiệt) rồi thay động cơ.' : 'Tiếp điểm bị hàn vì ngắn mạch vượt khả năng cắt. Cắt nguồn phía trước rồi thay thiết bị.'}</p>
+              <p className="muted note">{/^motor/.test(device.type) ? 'Cuộn dây đã cháy vì quá nhiệt. Tìm nguyên nhân (quá tải, kẹt rôto, thiếu rơ le nhiệt) rồi thay động cơ.' : (/^(mcb|mccb|acb|rcd|rcbo|mpcb|isolator|fuse|breaker)/.test(device.type) ? 'Tiếp điểm bị hàn vì ngắn mạch vượt khả năng cắt. Cắt nguồn phía trước rồi thay thiết bị.' : 'Thiết bị đã hỏng, không thao tác được. Xem thông báo để tìm nguyên nhân rồi thay thiết bị mới.')}</p>
               <button type="button" className="btn primary" onClick={() => simReplace(device.id)}>{/^motor/.test(device.type) ? 'Thay động cơ mới' : 'Thay thiết bị mới (ở vị trí cắt)'}</button>
             </>
           )}

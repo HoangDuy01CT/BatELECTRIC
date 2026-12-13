@@ -10,6 +10,7 @@ import { INVT_PARAMS, invtStoredChanged, invtVal, invtVolts, isInvt } from '../d
 import { pinName, plcProgramText } from '../devices/models';
 import { MAGNETIC, breakerTripTime, computeFlow, thermalTripTime } from './current';
 import { MAGNETIC_BAND, ambientFactor, fuseInstantMult, fuseMeltTime, icuAmps, isLsi, isSelectiveRcd, lsiLongTime, lsiOf, rcdSelectiveTime } from './protection';
+import { lifeOf, opsTotal } from '../devices/contactorSeries';
 import type { ConverterSpec, CurveClass, FlowInput, FlowResult, LoadSpec, SourceTerm } from './current';
 import type { DeviceStatus, Phase, SimMessage, SimResult, SimState, TimerState } from './types';
 
@@ -230,10 +231,44 @@ export const isInteractive = (type: string) => isMomentary(type) || isToggle(typ
 export const isFailed = (sim: SimState, id: string): boolean => !!sim.trips?.[id]?.startsWith('HỎNG');
 /** Thay thiết bị mới cho thiết bị đã hỏng: xoá hỏng hóc, thiết bị mới ở vị trí cắt. */
 export function replaceDevice(sim: SimState, id: string): SimState {
-  if (!isFailed(sim, id)) return sim;
+  const sub = Object.keys(sim.trips ?? {}).filter((k) => k.startsWith(`${id}#`) && sim.trips[k].startsWith('HỎNG'));
+  if (!isFailed(sim, id) && sub.length === 0) return sim;
   const trips = { ...sim.trips };
   delete trips[id];
-  return { ...sim, trips, inputs: { ...sim.inputs, [id]: false }, i2t: { ...sim.i2t, [id]: 0, [`m:${id}`]: 0 } };
+  for (const k of sub) delete trips[k];
+  const heat = { ...sim.heat };
+  delete heat[`${id}#ops`];
+  return {
+    ...sim,
+    trips,
+    heat,
+    inputs: { ...sim.inputs, [id]: false },
+    i2t: { ...sim.i2t, [id]: 0, [`m:${id}`]: 0, [`c:${id}`]: 0 },
+  };
+}
+/** Tiếp điểm contactor / rơ le bị hàn (kẹt ở trạng thái hút). */
+export const isWelded = (sim: SimState, id: string): boolean => !!sim.trips?.[id]?.startsWith('HỎNG: tiếp điểm');
+const isCoilBurnt = (sim: SimState | undefined, id: string): boolean => !!sim?.trips?.[id]?.startsWith('HỎNG: cuộn dây');
+const isArmatureJam = (d: DeviceInstance) => String(d.params.armature ?? '').startsWith('Kẹt');
+/** Thời gian đặt thực của timer, tính cả sai số %. */
+const timerDelay = (d: DeviceInstance) => num(d.params.delay, 5) * (1 + num(d.params.tol, 0) / 100);
+
+/** Nút nhấn hết tuổi thọ tiếp điểm: hỏng hở mạch (START không đóng được, STOP luôn hở). */
+function wearOut(project: CircuitProject, sim: SimState): SimState {
+  let out = sim;
+  for (const id of project.order) {
+    const d = project.devices[id];
+    if (d.type !== 'pb_start' && d.type !== 'pb_stop') continue;
+    if (isFailed(out, id)) continue;
+    const life = lifeOf(d, 1000000);
+    if (opsTotal(d, out.heat?.[`${id}#ops`]) < life) continue;
+    out = {
+      ...out,
+      trips: { ...out.trips, [id]: `HỎNG: tiếp điểm nút nhấn mòn, hở mạch (hết tuổi thọ ${life} lần nhấn)` },
+      inputs: { ...out.inputs, [id]: d.type === 'pb_stop' },
+    };
+  }
+  return out;
 }
 
 /** Reset lỗi đã chốt (biến tần, khởi động mềm) sau khi người dùng bấm "Reset lỗi". */
@@ -247,7 +282,7 @@ export function resetFault(sim: SimState, id: string): SimState {
 export function setInput(sim: SimState, id: string, value: boolean): SimState {
   if (sim.inputs[id] === value) return sim;
   if (isFailed(sim, id)) return sim;
-  const next = { ...sim, inputs: { ...sim.inputs, [id]: value } };
+  const next = { ...sim, inputs: { ...sim.inputs, [id]: value }, heat: value ? { ...sim.heat, [`${id}#ops`]: (sim.heat?.[`${id}#ops`] ?? 0) + 1 } : sim.heat };
   // Người dùng thao tác lên thiết bị bảo vệ đã nhảy = reset thủ công.
   if (sim.trips?.[id]) {
     const trips = { ...sim.trips };
@@ -341,8 +376,24 @@ const RELAY_SETS: Record<string, [string, string, string][]> = {
   relay_11: [['1', '3', '4'], ['6', '7', '5'], ['11', '9', '8']],
 };
 
+/** Dòng lớn nhất qua thiết bị (A) trong trạng thái hiện tại, dùng cho thông báo. */
+function an0Pin(project: CircuitProject, sim: SimState, net: Net, id: string, pin: string): number {
+  an0Current(project, sim, net, id);
+  return anMemo.get(net)?.report.pins[pinKey({ deviceId: id, pinId: pin })] ?? 0;
+}
+const anMemo = new WeakMap<Net, FlowResult>();
+function an0Current(project: CircuitProject, sim: SimState, net: Net, id: string): number {
+  let f = anMemo.get(net);
+  if (!f) {
+    f = analyse(project, sim, net).flow;
+    anMemo.set(net, f);
+  }
+  return f.report.device[id] ?? 0;
+}
+
 function internalLinks(d: DeviceInstance, sim: SimState): [string, string][] {
-  const on = !!sim.coils[d.id];
+  const coilOn = !!sim.coils[d.id];
+  const on = coilOn || isWelded(sim, d.id);
   const inp = !!sim.inputs[d.id];
   const links: [string, string][] = [];
   switch (kindOf(d.type)) {
@@ -351,10 +402,11 @@ function internalLinks(d: DeviceInstance, sim: SimState): [string, string][] {
       const ids = new Set(getDef(d.type)?.pins.map((p) => p.id));
       const has = (a: string, b: string) => ids.has(a) && ids.has(b);
       if (ids.has('A2T')) links.push(['A2', 'A2T']); // hai đầu A2 (trên và dưới) thông nhau
+      // Tiếp điểm chính có thể bị hàn kẹt đóng; tiếp điểm phụ theo cuộn dây.
       for (let k = 1; k <= 7; k += 2) if (on && has(String(k), String(k + 1))) links.push([String(k), String(k + 1)]);
       for (let x = 1; x <= 8; x++) {
-        if (on && has(`${x}3`, `${x}4`)) links.push([`${x}3`, `${x}4`]);
-        if (!on && x >= 2 && has(`${x}1`, `${x}2`)) links.push([`${x}1`, `${x}2`]);
+        if (coilOn && has(`${x}3`, `${x}4`)) links.push([`${x}3`, `${x}4`]);
+        if (!coilOn && x >= 2 && has(`${x}1`, `${x}2`)) links.push([`${x}1`, `${x}2`]);
       }
       break;
     }
@@ -530,7 +582,12 @@ function internalLinks(d: DeviceInstance, sim: SimState): [string, string][] {
     }
     case 'plc': {
       const v = sim.plc[d.id];
-      if (v?.RUN) for (let n = 0; n < 4; n++) if (v[`Q${n}`]) links.push([`Q${n}`, '1L']);
+      for (let n = 0; n < 4; n++) {
+        const f = sim.trips?.[`${d.id}#Q${n}`];
+        if (f?.startsWith('HỎNG')) {
+          if (f.includes('hàn')) links.push([`Q${n}`, '1L']); // tiếp điểm rơ le đầu ra bị hàn: luôn đóng
+        } else if (v?.RUN && v[`Q${n}`]) links.push([`Q${n}`, '1L']);
+      }
       break;
     }
   }
@@ -947,9 +1004,10 @@ function coilPins(d: DeviceInstance): [string, string] | null {
 }
 
 /** Cuộn dây có điện áp phù hợp không: 'ok' | 'none' | 'wrong'. */
-function coilDrive(project: CircuitProject, net: Net, d: DeviceInstance): { st: 'ok' | 'none' | 'wrong'; detail?: string } {
+function coilDrive(project: CircuitProject, net: Net, d: DeviceInstance): { st: 'ok' | 'none' | 'wrong'; detail?: string; ratio?: number } {
   const pins = coilPins(d);
   if (!pins) return { st: 'none' };
+  if (isCoilBurnt(net.sim, d.id)) return { st: 'none' };
   const a = net.of.get(pinKey({ deviceId: d.id, pinId: pins[0] }));
   const b = net.of.get(pinKey({ deviceId: d.id, pinId: pins[1] }));
   const rated = parseCoil(d.params.coilVoltage);
@@ -959,10 +1017,11 @@ function coilDrive(project: CircuitProject, net: Net, d: DeviceInstance): { st: 
     if (dv !== null) {
       const v = Math.abs(dv);
       const thr = net.sim?.coils[d.id] ? 0.15 : 0.75; // hút ở 75 % định mức, nhả khi còn dưới 15 %
-      if (v >= thr * rated.v && v <= 1.3 * rated.v) return { st: 'ok' };
+      if (v >= thr * rated.v && v <= 1.3 * rated.v) return { st: 'ok', ratio: v / rated.v };
       if (v < 1) return { st: 'none' };
       return {
         st: 'wrong',
+        ratio: v / rated.v,
         detail: v < thr * rated.v
           ? `Cuộn dây ${d.tag} định mức ${rated.v} V DC nhưng chỉ có ${v.toFixed(1)} V (${Math.round((v / rated.v) * 100)} %): thấp hơn mức hút ${Math.round(thr * 100)} % nên không hút.`
           : `Cuộn dây ${d.tag} định mức ${rated.v} V DC nhưng đang bị cấp ${v.toFixed(1)} V: quá áp.`,
@@ -971,9 +1030,13 @@ function coilDrive(project: CircuitProject, net: Net, d: DeviceInstance): { st: 
   }
   const volt = voltageBetween(project, net, a, b);
   if (!volt) return { st: 'none' };
-  if (rated.kind === volt.kind && near(volt.v, rated.v)) return { st: 'ok' };
+  const ratio = volt.v / rated.v;
+  if (rated.kind === volt.kind && near(volt.v, rated.v)) return { st: 'ok', ratio };
+  // Cuộn xoay chiều đã hút thì giữ được đến khoảng 50 % áp định mức (nhả ở 30-60 %), chịu tới 130 %.
+  if (rated.kind === 'AC' && volt.kind === 'AC' && net.sim?.coils[d.id] && ratio >= 0.5 && ratio <= 1.3) return { st: 'ok', ratio };
   return {
     st: 'wrong',
+    ratio: volt.kind === rated.kind ? ratio : undefined,
     detail: `Cuộn dây ${d.tag} định mức ${rated.v} V ${rated.kind} nhưng đang được cấp khoảng ${Math.round(volt.v)} V ${volt.kind}: cuộn dây không hút (không đánh giá mức hư hỏng).`,
   };
 }
@@ -1455,7 +1518,7 @@ function twinTick(d: DeviceInstance, t: TimerState | undefined, powered: boolean
 }
 /** Một bước của bộ định thời kiểu bất kỳ (timer thường hoặc timer đôi). */
 const timerStep = (d: DeviceInstance, t: TimerState | undefined, powered: boolean, dt: number): TimerState =>
-  d.type === 'timer_twin' ? twinTick(d, t, powered, dt) : timerTick(t, String(d.params.mode), num(d.params.delay, 5), powered, dt);
+  d.type === 'timer_twin' ? twinTick(d, t, powered, dt) : timerTick(t, String(d.params.mode), timerDelay(d), powered, dt);
 
 /** Ngắn mạch: một thành phần chứa hai đầu nguồn khác loại (pha-pha, pha-trung tính/đất, +/-). */
 function findShorts(project: CircuitProject, net: Net): { comps: Set<number>; texts: string[] } {
@@ -1616,7 +1679,28 @@ function plcStep(project: CircuitProject, net: Net, d: DeviceInstance, sim: SimS
     return { ...sim, plc, timers };
   }
   const prog = compile(plcProgramText(d, String(d.params.program ?? '')));
-  const { on } = plcInputs(project, net, d);
+  const raw = plcInputs(project, net, d).on;
+  const fil = num(d.params.filter, 0) / 1000;
+  let on = raw;
+  let heat = sim.heat;
+  if (fil > 0) {
+    // Bộ lọc ngõ vào: trạng thái chỉ đổi khi tín hiệu giữ ổn định đủ thời gian lọc (xung ngắn hơn, tiếp điểm nảy bị bỏ qua).
+    heat = { ...sim.heat };
+    on = raw.map((v, n) => {
+      const kf = `${id}#f${n}`;
+      const kt = `${id}#t${n}`;
+      if (heat[kf] === undefined) heat[kf] = v ? 1 : 0;
+      if ((v ? 1 : 0) === heat[kf]) delete heat[kt];
+      else {
+        if (heat[kt] === undefined) heat[kt] = sim.time;
+        if (sim.time - heat[kt] >= fil - 1e-9) {
+          heat[kf] = v ? 1 : 0;
+          delete heat[kt];
+        }
+      }
+      return heat[kf] === 1;
+    });
+  }
   const r = scan(
     prog,
     id,
@@ -1630,8 +1714,9 @@ function plcStep(project: CircuitProject, net: Net, d: DeviceInstance, sim: SimS
   for (const k of Object.keys(r.timers)) if (k.startsWith(prefix) && !keep.has(k)) delete r.timers[k];
   const sameVars = JSON.stringify(r.vars) === JSON.stringify(prevVars);
   const sameTimers = JSON.stringify(r.timers) === JSON.stringify(sim.timers);
-  if (sameVars && sameTimers) return null;
-  return { ...sim, plc: { ...sim.plc, [id]: r.vars }, timers: r.timers };
+  const sameHeat = heat === sim.heat || JSON.stringify(heat) === JSON.stringify(sim.heat);
+  if (sameVars && sameTimers && sameHeat) return null;
+  return { ...sim, plc: { ...sim.plc, [id]: r.vars }, timers: r.timers, heat };
 }
 
 /* ---------------------------- Tính trạng thái ổn định ---------------------------- */
@@ -1684,6 +1769,7 @@ export function settle(project: CircuitProject, sim0: SimState, dt = 0): SimStat
     sim = heatUp(project, sim, dt);
     sim = autoReset(project, sim, dt);
   }
+  sim = wearOut(project, sim);
   sim = { ...sim, oscillating: false, faults: [] };
   sim = settleLoop(project, sim);
   // Bảo vệ tự nhảy theo dòng đã tính; sau mỗi lần nhảy mạch được tính lại (tối đa 8 lần).
@@ -1710,9 +1796,16 @@ function settleLoop(project: CircuitProject, sim0: SimState): SimState {
     for (const id of project.order) {
       const d = project.devices[id];
       if (kindOf(d.type) === 'contactor' || kindOf(d.type) === 'relay') {
-        const want = coilDrive(project, net, d).st === 'ok';
+        const want = coilDrive(project, net, d).st === 'ok' && !isArmatureJam(d);
         if (want !== !!sim.coils[id]) {
-          sim = { ...sim, coils: { ...sim.coils, [id]: want } };
+          let heat = sim.heat;
+          let trips = sim.trips;
+          if (want) heat = { ...heat, [`${id}#ops`]: (heat[`${id}#ops`] ?? 0) + 1 };
+          else if (!isFailed(sim, id) && opsTotal(d, heat[`${id}#ops`]) >= lifeOf(d, kindOf(d.type) === 'contactor' ? 1000000 : 100000)) {
+            // Hết tuổi thọ điện: lần nhả tiếp theo tiếp điểm bị hàn dính.
+            trips = { ...trips, [id]: `HỎNG: tiếp điểm bị hàn dính (hết tuổi thọ điện ${lifeOf(d, 0)} lần đóng cắt)` };
+          }
+          sim = { ...sim, coils: { ...sim.coils, [id]: want }, heat, trips };
           changed = true;
           break;
         }
@@ -2008,11 +2101,12 @@ function gatherLoads(project: CircuitProject, sim: SimState, net: Net): Gathered
       case 'contactor':
       case 'relay':
       case 'timer': {
-        const on = kindOf(d.type) === 'timer' ? !!sim.timers[id]?.powered : !!sim.coils[id];
+        const jam = kindOf(d.type) !== 'timer' && isArmatureJam(d) && coilDrive(project, net, d).st === 'ok';
+        const on = jam || (kindOf(d.type) === 'timer' ? !!sim.timers[id]?.powered : !!sim.coils[id]);
         if (!on) break;
         const c = parseCoil(d.params.coilVoltage);
         // Công suất giữ cuộn dây chưa có trong thông số: dùng giá trị điển hình (đánh dấu là ước tính).
-        const va = kindOf(d.type) === 'contactor' ? 8 : kindOf(d.type) === 'relay' ? 1.5 : 2;
+        const va = (kindOf(d.type) === 'contactor' ? 8 : kindOf(d.type) === 'relay' ? 1.5 : 2) * (jam ? 8 : 1); // lõi kẹt: dòng khởi động của cuộn dây không giảm
         fixed(d, ['A1'], ['A2'], va / c.v, c.kind === 'DC' ? va : va * 0.4, va, c.v, true);
         break;
       }
@@ -2369,6 +2463,67 @@ function protect(project: CircuitProject, sim: SimState, dt: number, an: Analysi
       } else clear(c.id, c.rating === 0 ? 0 : c.amps, c.reason);
     }
   }
+  // Cuộn dây contactor / rơ le / timer: quá áp, lõi kẹt hoặc điện áp thấp kéo dài làm cháy cuộn dây.
+  const coilDevs = project.order.filter((id) => ['contactor', 'relay', 'timer'].includes(kindOf(project.devices[id].type)) && !isCoilBurnt(sim, id));
+  if (coilDevs.length) {
+    const netC = buildNet(project, sim);
+    for (const id of coilDevs) {
+      const d = project.devices[id];
+      const isTimer = kindOf(d.type) === 'timer';
+      const dr = coilDrive(project, netC, d);
+      const r = dr.ratio ?? 0;
+      const pulled = isTimer ? !!sim.timers[id]?.powered : !!sim.coils[id];
+      let tBurn = Infinity;
+      let why = '';
+      if (!isTimer && isArmatureJam(d) && dr.st === 'ok') {
+        tBurn = 30;
+        why = 'lõi từ bị kẹt, dòng cuộn dây không giảm';
+      } else if (r > 1.1) {
+        tBurn = 300 / (r * r - 1.21);
+        why = `bị cấp ${Math.round(r * 100)} % điện áp định mức`;
+      } else if (!isTimer && r >= 0.5 && r < 0.85 && !pulled) {
+        tBurn = 90;
+        why = 'điện áp thấp làm lõi từ không hút hẳn, rung và nóng';
+      }
+      if (accumulate(`c:${id}`, r, tBurn)) {
+        trips[id] = `HỎNG: cuộn dây ${d.tag} cháy (${why})`;
+        delete i2t[`c:${id}`];
+        changed = true;
+      }
+    }
+  }
+  // Tiếp điểm contactor / rơ le: ngắn mạch chạy qua mà không thiết bị bảo vệ nào cắt kịp thì hàn dính.
+  if (!changed) {
+    for (const id of project.order) {
+      const d = project.devices[id];
+      const k = kindOf(d.type);
+      if ((k !== 'contactor' && k !== 'relay') || isFailed(sim, id) || !sim.coils[id]) continue;
+      const ie = num(d.params.rating, k === 'contactor' ? 25 : 10);
+      const I = an.flow.report.device[id] ?? 0;
+      if (I > 12 * ie) {
+        trips[id] = `HỎNG: tiếp điểm ${d.tag} bị hàn dính (dòng ngắn mạch ${fmt(I)} A = ${(I / ie).toFixed(0)} × Ie ${ie} A không được thiết bị bảo vệ cắt kịp)`;
+        changed = true;
+      }
+    }
+  }
+  // Ngõ ra PLC: quá dòng làm tiếp điểm rơ le bị hàn hoặc transistor bị cháy (hở mạch).
+  for (const id of project.order) {
+    const d = project.devices[id];
+    if (d.type !== 'plc') continue;
+    const tr = String(d.params.outtype ?? '').startsWith('Transistor');
+    const lim = tr ? 0.5 : 2;
+    for (let n = 0; n < 4; n++) {
+      const key = `${id}#Q${n}`;
+      if (trips[key]?.startsWith('HỎNG')) continue;
+      const I = an.flow.report.pins[pinKey({ deviceId: id, pinId: `Q${n}` })] ?? 0;
+      if (I > 3 * lim) {
+        trips[key] = tr
+          ? `HỎNG: ngõ ra transistor Q${n} bị cháy (dòng ${fmt(I)} A, giới hạn ${lim} A), hở mạch`
+          : `HỎNG: tiếp điểm rơ le ngõ ra Q${n} bị hàn dính (dòng ${fmt(I)} A, giới hạn ${lim} A)`;
+        changed = true;
+      }
+    }
+  }
   const same = !changed && JSON.stringify(i2t) === JSON.stringify(sim.i2t);
   if (same) return { sim, changed: false };
   return { sim: { ...sim, inputs, trips, i2t }, changed };
@@ -2441,7 +2596,25 @@ function evaluateInner(project: CircuitProject, sim: SimState): SimResult {
       case 'relay': {
         const drive = coilDrive(project, net, d);
         if (drive.st === 'wrong') messages.push({ tone: 'warn', text: drive.detail!, deviceId: id });
-        st = { active: on, label: on ? 'Hút' : 'Nhả', tone: on ? 'ok' : 'info' };
+        const ie = num(d.params.rating, kindOf(d.type) === 'contactor' ? 25 : 10);
+        const left = lifeOf(d, kindOf(d.type) === 'contactor' ? 1000000 : 100000) - opsTotal(d, sim.heat?.[`${id}#ops`]);
+        if (isArmatureJam(d) && drive.st === 'ok')
+          messages.push({ tone: 'error', cat: 'device', deviceId: id, text: `${d.tag}: lõi từ bị kẹt, cuộn dây có điện nhưng không hút, dòng cuộn dây không giảm nên sẽ nóng và cháy.` });
+        else if (drive.ratio !== undefined && drive.ratio > 1.1 && drive.st !== 'none')
+          messages.push({ tone: 'warn', cat: 'device', deviceId: id, text: `${d.tag}: cuộn dây bị cấp ${Math.round(drive.ratio * 100)} % điện áp định mức: nóng quá mức, để lâu sẽ cháy cuộn dây.` });
+        else if (drive.ratio !== undefined && drive.ratio >= 0.5 && drive.ratio < 0.85 && !on && drive.st !== 'none')
+          messages.push({ tone: 'warn', cat: 'device', deviceId: id, text: `${d.tag}: điện áp cuộn dây chỉ ${Math.round(drive.ratio * 100)} % định mức, lõi từ chưa hút hẳn (kêu rung) và cuộn dây nóng dần.` });
+        if (!isFailed(sim, id) && left <= 0.1 * lifeOf(d, 1000000) && left > 0)
+          messages.push({ tone: 'warn', cat: 'device', deviceId: id, text: `${d.tag}: còn ${left} lần đóng cắt là hết tuổi thọ điện của tiếp điểm, nên thay sớm.` });
+        const curI = an0Current(project, sim, net, id);
+        if (curI > ie * 1.05 && !isFailed(sim, id))
+          messages.push({ tone: 'warn', cat: 'overload', deviceId: id, text: `${d.tag}: dòng qua tiếp điểm ${curI.toFixed(1)} A lớn hơn dòng định mức ${ie} A, tiếp điểm nóng và mòn nhanh.` });
+        st = {
+          active: on,
+          label: isCoilBurnt(sim, id) ? 'HỎNG – cháy cuộn dây' : isWelded(sim, id) ? 'HỎNG – tiếp điểm bị hàn' : on ? 'Hút' : isArmatureJam(d) && drive.st === 'ok' ? 'Kẹt – không hút' : 'Nhả',
+          tone: isFailed(sim, id) || (isArmatureJam(d) && drive.st === 'ok') ? 'error' : on ? 'ok' : 'info',
+          flags: isFailed(sim, id) ? { fail: true } : undefined,
+        };
         break;
       }
       case 'relay_level': {
@@ -2483,7 +2656,7 @@ function evaluateInner(project: CircuitProject, sim: SimState): SimResult {
           }
           break;
         }
-        const delay = num(d.params.delay, 5);
+        const delay = timerDelay(d);
         const off = d.params.mode === 'OFF-delay';
         let label = 'Chờ';
         if (t?.out) label = off && !t.powered ? `Giữ ${Math.max(0, delay - t.elapsed).toFixed(1)} s` : 'Đã tác động';
@@ -2944,8 +3117,16 @@ function evaluateInner(project: CircuitProject, sim: SimState): SimResult {
       case 'plc': {
         const powered = plcPowered(project, net, d);
         const prog = compile(plcProgramText(d, String(d.params.program ?? '')));
-        const { on, bad } = plcInputs(project, net, d);
+        const { on: rawOn, bad } = plcInputs(project, net, d);
+        const on = num(d.params.filter, 0) > 0 && powered ? rawOn.map((x, n) => sim.heat?.[`${id}#f${n}`] === undefined ? x : sim.heat[`${id}#f${n}`] === 1) : rawOn;
         const v = sim.plc[id] ?? {};
+        const lim = String(d.params.outtype ?? '').startsWith('Transistor') ? 0.5 : 2;
+        for (let n = 0; n < 4; n++) {
+          const f = sim.trips?.[`${id}#Q${n}`];
+          const I = an0Pin(project, sim, net, id, `Q${n}`);
+          if (f) messages.push({ tone: 'error', cat: 'device', deviceId: id, text: `${d.tag}: ${f}. Thay PLC mới (nút "Thay thiết bị mới") sau khi sửa tải.` });
+          else if (I > lim) messages.push({ tone: 'warn', cat: 'overload', deviceId: id, text: `${d.tag}: ngõ ra Q${n} mang ${I.toFixed(2)} A vượt giới hạn ${lim} A của ngõ ra ${lim === 2 ? 'rơ le' : 'transistor'}; nên dùng contactor/rơ le trung gian.` });
+        }
         if (powered) {
           for (const e of prog.errors) messages.push({ tone: 'error', text: `${d.tag}: lỗi chương trình, ${e}.`, deviceId: id });
           if (prog.stmts.length === 0 && prog.errors.length === 0)
@@ -3000,7 +3181,9 @@ function evaluateInner(project: CircuitProject, sim: SimState): SimResult {
     if (tr && status[id]) {
       status[id] = { ...status[id], trip: tr };
       if (tr.startsWith('HỎNG')) {
-        messages.push({ cat: 'protect', tone: 'error', deviceId: id, text: `${d.tag} ${tr}. ${/^motor/.test(kindOf(d.type)) ? `Động cơ không chạy được nữa: tìm nguyên nhân (quá tải, kẹt rôto, thiếu rơ le nhiệt hoặc đặt sai dòng) rồi thay động cơ.` : `Thiết bị không thao tác được nữa: thiết bị phía trước (nguồn) phải cắt thay, rồi thay ${d.tag} bằng thiết bị có Icu lớn hơn dòng ngắn mạch.`}` });
+        messages.push({ cat: 'protect', tone: 'error', deviceId: id, text: `${d.tag} ${tr}. ${/^motor/.test(kindOf(d.type)) ? `Động cơ không chạy được nữa: tìm nguyên nhân (quá tải, kẹt rôto, thiếu rơ le nhiệt hoặc đặt sai dòng) rồi thay động cơ.` : isBreaker(d.type)
+          ? `Thiết bị không thao tác được nữa: thiết bị phía trước (nguồn) phải cắt thay, rồi thay ${d.tag} bằng thiết bị có Icu lớn hơn dòng ngắn mạch.`
+          : `Thay ${d.tag} bằng thiết bị mới (nút "Thay thiết bị mới" ở bảng thuộc tính) sau khi tìm ra nguyên nhân.`}` });
       } else
       messages.push({
         cat: 'protect', tone: 'error', deviceId: id,
@@ -3272,6 +3455,7 @@ export function needsTick(project: CircuitProject, sim: SimState): boolean {
     });
   });
   if (plcTimer) return true;
+  if (Object.keys(sim.heat ?? {}).some((k) => /#t\d$/.test(k))) return true; // ngõ vào PLC đang chờ lọc
   if (project.order.some((id) => autoResetOn(project.devices[id]) && sim.inputs[id] && sim.trips?.[id])) return true;
   const th = project.order.filter((id) => autoTrip(project.devices[id]));
   if (th.length === 0) return false;
