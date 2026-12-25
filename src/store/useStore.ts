@@ -4,6 +4,7 @@ import {
   addConnection,
   addDevice as addDeviceToProject,
   changeDeviceType,
+  removeConnection,
   type ConnectResult,
   createStarterProject,
   isStarterOnly,
@@ -22,7 +23,6 @@ import { seriesIcu } from '../simulation/protection';
 import { contactorSeriesOf } from '../devices/contactorSeries';
 import { kindOf } from '../devices/variants';
 import { createSim, cycleLevel, setPos, springBack, stepPos, evaluate, isMomentary, needsTick, setInput, setLevel, settle, step } from '../simulation/engine';
-import { shortIfJoined } from '../wiring/nets';
 import { forgetLast, listProjects, saveProject } from '../storage/projects';
 import { TEMPLATES } from '../simulation/templates';
 import type { SimResult, SimState } from '../simulation/types';
@@ -53,21 +53,6 @@ export interface AppState {
   selectedId: string | null;
   /** Dây đang chọn (loại trừ với thiết bị đang chọn). */
   selectedWireId: string | null;
-  /** Các dây chọn thêm (chọn nhiều); cùng với selectedWireId tạo thành tập dây đang chọn. */
-  extraWires: string[];
-  /** Thêm dây vào tập đang chọn, hoặc bỏ dây đó khỏi tập. */
-  toggleWire: (id: string) => void;
-  /** Chế độ "chọn nhiều dây": mỗi lần bấm dây là thêm/bỏ khỏi tập chọn (cho điện thoại, không có phím Shift). */
-  multiWire: boolean;
-  setMultiWire: (v: boolean) => void;
-  /** Nhãn hiện trên dây: không, tên mạng (L1, N, PE...), hoặc tiết diện và chiều dài. */
-  wireLabels: 'off' | 'net' | 'cable';
-  setWireLabels: (m: 'off' | 'net' | 'cable') => void;
-  /** Nối liên tiếp: sau khi nối xong, chân xuất phát vẫn được giữ để bấm tiếp các chân khác. */
-  chain: boolean;
-  setChain: (v: boolean) => void;
-  chainFrom: PinRef | null;
-  setChainFrom: (r: PinRef | null) => void;
   /** Dây đang được kéo từ một chân. */
   wiring: WiringState | null;
   /** Kiểu đi dây: tự động (tránh thiết bị) hoặc thủ công (bấm từng điểm gấp khúc). */
@@ -110,8 +95,8 @@ export interface AppState {
   persist: () => boolean;
   toast: { id: number; text: string; tone: 'ok' | 'error' | 'info' } | null;
   notify: (text: string, tone?: 'ok' | 'error' | 'info') => void;
-  dialog: 'projects' | 'wiring' | null;
-  setDialog: (d: 'projects' | 'wiring' | null) => void;
+  dialog: 'projects' | null;
+  setDialog: (d: 'projects' | null) => void;
   busy: string | null;
   setBusy: (b: string | null) => void;
   /** Mở một dự án có sẵn (từ kho lưu hoặc tệp), thay thế dự án hiện tại. */
@@ -176,14 +161,6 @@ const fitFor = (project: CircuitProject, view: ViewMode, canvas: Size): Camera =
 const keepWire = (id: string | null, p: CircuitProject): string | null =>
   id && p.connections.some((c) => c.id === id) ? id : null;
 
-function loadLabels(): 'off' | 'net' | 'cable' {
-  try {
-    const v = localStorage.getItem('batelectric.wireLabels');
-    if (v === 'net' || v === 'cable') return v;
-  } catch { /* bỏ qua */ }
-  return 'off';
-}
-
 export const useStore = create<AppState>()((set, get) => {
   /** Áp dụng một thay đổi có lưu lịch sử. */
   const commit = (next: CircuitProject) => {
@@ -201,18 +178,6 @@ export const useStore = create<AppState>()((set, get) => {
     view: 'view2d',
     selectedId: null,
     selectedWireId: null,
-    extraWires: [],
-    multiWire: false,
-    setMultiWire: (multiWire) => set({ multiWire }),
-    wireLabels: loadLabels(),
-    setWireLabels: (wireLabels) => {
-      try { localStorage.setItem('batelectric.wireLabels', wireLabels); } catch { /* bỏ qua */ }
-      set({ wireLabels });
-    },
-    chain: false,
-    setChain: (chain) => set({ chain, chainFrom: null }),
-    chainFrom: null,
-    setChainFrom: (chainFrom) => set({ chainFrom }),
     wiring: null,
     simPaused: false,
     simLog: [],
@@ -374,17 +339,8 @@ export const useStore = create<AppState>()((set, get) => {
     },
 
     setView: (view) => set({ view }),
-    select: (id) => set({ selectedId: id, selectedWireId: null, extraWires: [], chainFrom: null }),
-    selectWire: (id) => set({ selectedWireId: id, selectedId: null, extraWires: [] }),
-    toggleWire: (id) =>
-      set((s) => {
-        if (!s.selectedWireId) return { selectedWireId: id, selectedId: null, extraWires: [] };
-        if (id === s.selectedWireId) {
-          const [first, ...rest] = s.extraWires;
-          return { selectedWireId: first ?? null, extraWires: rest };
-        }
-        return { selectedId: null, extraWires: s.extraWires.includes(id) ? s.extraWires.filter((x) => x !== id) : [...s.extraWires, id] };
-      }),
+    select: (id) => set({ selectedId: id, selectedWireId: null }),
+    selectWire: (id) => set({ selectedWireId: id, selectedId: null }),
 
     startWire: (from, cursor) =>
       get().sim
@@ -405,12 +361,11 @@ export const useStore = create<AppState>()((set, get) => {
       }),
     setConnectionColor: (id, color, end = 'both') => {
       if (get().sim) return;
-      const { project, selectedWireId, extraWires } = get();
-      const group = selectedWireId && (id === selectedWireId || extraWires.includes(id)) ? new Set([selectedWireId, ...extraWires]) : new Set([id]);
+      const { project } = get();
       commit({
         ...project,
         connections: project.connections.map((c) => {
-          if (!group.has(c.id)) return c;
+          if (c.id !== id) return c;
           if (end === 'B') {
             const { colorB: _b, ...restB } = c;
             void _b;
@@ -482,9 +437,6 @@ export const useStore = create<AppState>()((set, get) => {
       if (!wiring || !wiring.hover) return 'cancelled';
       const res = addConnection(project, wiring.from, wiring.hover);
       if (res.result === 'ok') {
-        const bad = shortIfJoined(project, wiring.from, wiring.hover);
-        if (bad) get().notify(bad + ' Dây vẫn được nối; xoá dây nếu đấu nhầm.', 'error');
-        if (get().chain) set({ chainFrom: wiring.from });
         const { wireColor } = get();
         const extra: { color?: string; route?: { view2d?: Point[]; schematic?: Point[] } } = {};
         if (wireColor) extra.color = wireColor;
@@ -558,11 +510,10 @@ export const useStore = create<AppState>()((set, get) => {
 
     deleteSelected: () => {
       if (get().sim) return;
-      const { project, selectedId, selectedWireId, extraWires } = get();
+      const { project, selectedId, selectedWireId } = get();
       if (selectedWireId) {
-        const ids = new Set([selectedWireId, ...extraWires]);
-        commit({ ...project, connections: project.connections.filter((c) => !ids.has(c.id)) });
-        set({ selectedWireId: null, extraWires: [] });
+        commit(removeConnection(project, selectedWireId));
+        set({ selectedWireId: null });
         return;
       }
       if (!selectedId) return;

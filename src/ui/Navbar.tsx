@@ -126,10 +126,6 @@ export function Navbar() {
                   <b>Mở từ tệp JSON…</b>
                   <span>Nhập dự án đã xuất trước đó</span>
                 </button>
-                <button role="menuitem" className="menu-item" data-act="wiring" onClick={act(() => setDialog('wiring'))}>
-                  <b>Bảng đấu dây và kiểm tra…</b>
-                  <span>Danh sách dây, lỗi đấu dây, xuất CSV</span>
-                </button>
                 <div className="menu-title">Xuất</div>
                 <button role="menuitem" className="menu-item" data-act="png" onClick={act(() => void exportCurrentPng())}>
                   <b>Ảnh PNG của trang đang xem</b>

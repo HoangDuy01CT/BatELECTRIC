@@ -1,14 +1,14 @@
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { getDef } from '../devices';
+import { deviceBounds, sizeOf } from '../model/geometry';
 import type { CircuitProject, ViewMode } from '../model/types';
 import { DeviceNode, type NodeStyle } from '../renderers/common/DeviceNode';
 import type { SimResult } from '../simulation/types';
 import { GRADIENT_DEFS } from '../devices/gradients';
 import { pathD } from '../wiring/route';
 import { wireColor } from '../wiring/WireLayer';
-import { secondHalf } from '../wiring/paths';
-import { layoutWires } from '../wiring/layout';
+import { connectionPoints, secondHalf } from '../wiring/paths';
 
 const STYLE: Record<ViewMode, NodeStyle> = {
   view2d: { pinRadius: 5.5, pinFont: 9 },
@@ -19,11 +19,34 @@ export const VIEW_TITLE: Record<ViewMode, string> = { view2d: 'SƠ ĐỒ 2D', sc
 
 /** Cảnh tĩnh của một trang: dây + thiết bị, không có tương tác. */
 function Scene({ project, view, result }: { project: CircuitProject; view: ViewMode; result: SimResult | null }) {
-  const laid = new Map(layoutWires(project, view).map((w) => [w.id, w]));
+  const obstacles = project.order.map((id) =>
+    deviceBounds(sizeOf(getDef(project.devices[id].type), view), project.layouts[view][id]),
+  );
   const linked: Record<string, string[]> = {};
   for (const c of project.connections) for (const r of [c.from, c.to]) (linked[r.deviceId] ??= []).push(r.pinId);
   return (
     <g id="scene">
+      <g className={`wires wires-${view}`}>
+        {project.connections.flatMap((c) => {
+          const rt = connectionPoints(project, view, c, obstacles);
+          if (!rt) return [];
+          const a = { pt: rt.a };
+          const b = { pt: rt.b };
+          const d = pathD(rt.pts, view === 'view2d' ? 8 : 0);
+          const w = result?.wires[c.id];
+          const cls = !w ? '' : w.short ? ' sim short' : w.live ? ` sim live ph-${w.phase.replace('+', 'P').replace('-', 'M')}` : ' sim dead';
+          return [
+            <g key={c.id} className={`wire-group${cls}${c.colorB && c.colorB !== c.color ? ' two-tone' : ''}`} style={{ ['--wc' as string]: c.color ?? wireColor(view, c.from.pinId, c.to.pinId, c.id), ['--wcb' as string]: c.colorB }}>
+              <path className="wire-casing" d={d} />
+              <path className="wire" d={d} />
+              <path className="wire-hl" d={d} />
+              {c.colorB && c.colorB !== c.color && <path className="wire wire-b" d={pathD(secondHalf(rt.pts), view === 'view2d' ? 8 : 0)} />}
+              <circle className="ferrule" cx={a.pt.x} cy={a.pt.y} r={4.2} />
+              <circle className="ferrule" cx={b.pt.x} cy={b.pt.y} r={4.2} />
+            </g>,
+          ];
+        })}
+      </g>
       {project.order.map((id) => {
         const device = project.devices[id];
         return (
@@ -40,28 +63,6 @@ function Scene({ project, view, result }: { project: CircuitProject; view: ViewM
           />
         );
       })}
-      <g className={`wires wires-${view}`}>
-        {project.connections.flatMap((c) => {
-          const lw = laid.get(c.id);
-          if (!lw) return [];
-          const rt = { pts: lw.pts, a: lw.a, b: lw.b };
-          const a = { pt: rt.a };
-          const b = { pt: rt.b };
-          const d = pathD(rt.pts, view === 'view2d' ? 8 : 0, lw.hops);
-          const w = result?.wires[c.id];
-          const cls = !w ? '' : w.short ? ' sim short' : w.live ? ` sim live ph-${w.phase.replace('+', 'P').replace('-', 'M')}` : ' sim dead';
-          return [
-            <g key={c.id} className={`wire-group${cls}${c.colorB && c.colorB !== c.color ? ' two-tone' : ''}`} style={{ ['--wc' as string]: c.color ?? wireColor(view, c.from.pinId, c.to.pinId, c.id), ['--wcb' as string]: c.colorB }}>
-              <path className="wire-casing" d={d} />
-              <path className="wire" d={d} />
-              <path className="wire-hl" d={d} />
-              {c.colorB && c.colorB !== c.color && <path className="wire wire-b" d={pathD(secondHalf(rt.pts), view === 'view2d' ? 8 : 0)} />}
-              <circle className="ferrule" cx={a.pt.x} cy={a.pt.y} r={4.2} />
-              <circle className="ferrule" cx={b.pt.x} cy={b.pt.y} r={4.2} />
-            </g>,
-          ];
-        })}
-      </g>
     </g>
   );
 }

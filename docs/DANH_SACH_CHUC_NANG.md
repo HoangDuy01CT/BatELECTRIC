@@ -338,6 +338,3 @@ Thêm rơ le đế 8 chân, đế 11 chân, rơ le mỏng LED + cần test; 12 l
 
 ## iPhone: vùng an toàn, bàn phím, vuốt cạnh (0.50.2)
 - Bố cục điện thoại cho iPhone xoay ngang, khung cố định chừa vùng an toàn trái/phải, đẩy bảng lên trên bàn phím ảo, chặn kéo từ mép màn hình, chặn vuốt quay lại khi chạy như ứng dụng đã cài (src/viewportGuard.ts).
-
-## Nâng cấp đi dây (0.51.0)
-- Dây vẽ trên thiết bị, định tuyến tránh thiết bị và tránh chồng dây (tách làn, cầu vượt, chấm nối), nối liên tiếp, chọn nhiều dây, nhãn tên mạng/tiết diện, bảng đấu dây xuất CSV, kiểm tra đấu dây khi thiết kế (src/wiring/layout.ts, nets.ts, src/ui/WiringDialog.tsx).
