@@ -1,5 +1,17 @@
 # Nhật ký thay đổi
 
+## 0.51.0 — Nâng cấp đi dây: dây không chồng nhau, không bị khuất, nhãn và bảng đấu dây
+
+- Dây vẽ TRÊN thiết bị (trước đây nằm dưới nên dây đi ngang qua thiết bị bị khuất). Lớp bắt chạm vẫn nằm dưới nên chân và thân thiết bị bấm được như cũ.
+- Định tuyến mới (src/wiring/route.ts, layout.ts): dây tự động lần lượt tránh thiết bị và tránh chồng lên dây đã đi (phạt đoạn trùng và điểm cắt); không có đường mẫu nào sạch thì tìm bằng lưới Dijkstra có phạt góc rồi mới dùng đường thẳng cũ; đoạn giữa đang chồng dây khác được dịch làn (bước 7 px, tối đa 3 bước) mà không đụng đầu chân. Dây thủ công giữ nguyên và các dây tự động tránh chúng. Hai dây chung chân được phép đi sát nhau.
+- Cầu vượt tại điểm hai dây không cùng chân cắt nhau; chấm nối ở chân có từ 2 dây trở lên. Hình xuất PNG/PDF dùng cùng bố cục.
+- Nối liên tiếp: nối xong, chân xuất phát được giữ (viền sáng), bấm các chân khác để nối tiếp; bấm lại chân đó, vùng trống hoặc Esc để thôi.
+- Chọn nhiều dây (nút "Chọn nhiều dây" cho điện thoại, hoặc Shift/Ctrl+bấm): đổi màu và xoá cùng lúc.
+- Nhãn trên dây: tắt / tên mạng (L1, L2, L3, N, PE, +, − hoặc N1, N2...) / tiết diện và chiều dài. Bảng Thuộc tính của dây có thêm dòng "Mạng".
+- Bảng đấu dây (menu Dự án hoặc nút "Bảng dây"): mỗi dây một hàng (từ, đến, mạng, màu, tiết diện, chiều dài), bấm hàng để chọn dây, xuất CSV (mở được bằng Excel).
+- Kiểm tra khi thiết kế: khi kéo dây nối hai chân nguồn khác nhau (L1 với L2, + với −...) dây tạm đỏ và có thông báo khi nối; bảng đấu dây liệt kê nguồn bị nối tắt, thiết bị chưa có dây, thiết bị vỏ kim loại chưa nối PE, cuộn dây A1/A2 chỉ nối một đầu.
+- Giới hạn: mô hình dây vẫn là chân-tới-chân nên chưa rẽ nhánh từ giữa một dây (dùng "Nối liên tiếp" hoặc đấu qua cầu đấu). Tên mạng chỉ biết khi dây nối thẳng tới chân nguồn, sau tiếp điểm chỉ đánh số. Kiểm tra ngắn mạch lúc thiết kế chỉ bắt nối tắt giữa các chân nguồn; ngắn mạch qua tiếp điểm do bộ mô phỏng báo khi chạy. Dự án đã lưu mở bình thường (không đổi dữ liệu). Chưa thử trên iPhone thật.
+
 ## 0.50.2 — iPhone: vùng an toàn khi xoay ngang, bàn phím ảo, vuốt cạnh
 
 - Xoay ngang các iPhone lớn (Pro Max, Plus: rộng trên 899 px) trước đây dùng bố cục máy tính nên cột thư viện, khung vẽ và bảng thuộc tính bị chen và tràn khỏi màn hình. Nay điện thoại xoay ngang (cảm ứng, cao tối đa 520 px) dùng bố cục điện thoại.

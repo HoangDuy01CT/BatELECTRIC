@@ -158,6 +158,21 @@ export function Canvas({ view, className = '', children }: Props) {
       gesture.current = { kind: 'none' };
       return;
     }
+    if (pinRef && e.button === 0 && st.chain && st.chainFrom && !st.sim) {
+      // Nối liên tiếp: chân xuất phát đang được giữ, bấm chân khác là nối ngay.
+      const from = st.chainFrom;
+      const w = screenToWorld(pt, cam0);
+      gesture.current = { kind: 'none' };
+      if (pinRef.deviceId === from.deviceId && pinRef.pinId === from.pinId) {
+        st.setChainFrom(null);
+        return;
+      }
+      st.startWire(from, w);
+      st.moveWire(w, pinRef);
+      const res = st.finishWire();
+      if (res === 'duplicate') st.notify('Hai chân này đã có dây nối với nhau.', 'info');
+      return;
+    }
     if (pinRef && e.button === 0) {
       st.startWire(pinRef, screenToWorld(pt, cam0));
       gesture.current = { kind: 'wire', start: pt };
@@ -165,7 +180,9 @@ export function Canvas({ view, className = '', children }: Props) {
     }
     const wireEl = (e.target as Element).closest('[data-wire-id]');
     if (wireEl && e.button === 0) {
-      st.selectWire(wireEl.getAttribute('data-wire-id'));
+      const wid = wireEl.getAttribute('data-wire-id')!;
+      if (e.shiftKey || e.ctrlKey || e.metaKey || st.multiWire) st.toggleWire(wid);
+      else st.selectWire(wid);
       gesture.current = { kind: 'none' };
       return;
     }

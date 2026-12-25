@@ -14,6 +14,7 @@ import { isInvt } from '../devices/invt';
 import { kindOf } from '../devices/variants';
 import { MODEL_PARAM, paramHidden, paramLabelOf, pinLabelOf, presetOf } from '../devices/models';
 import { WIRE_COLORS } from '../wiring/paths';
+import { buildNets } from '../wiring/nets';
 import { WirePicker, WireSample } from './WirePicker';
 import { Icon } from './icons';
 import { CONVEYOR_GUIDE } from '../devices/conveyorGuide';
@@ -125,6 +126,7 @@ export function PropertiesPanel() {
 
   const device = selectedId ? project.devices[selectedId] : undefined;
   const def = device ? getDef(device.type) : undefined;
+  const extraCount = useStore((s) => s.extraWires.length);
   const wire = selectedWireId ? project.connections.find((c) => c.id === selectedWireId) : undefined;
   const endText = (r: { deviceId: string; pinId: string }) => {
     const d = project.devices[r.deviceId];
@@ -153,6 +155,11 @@ export function PropertiesPanel() {
       {wire ? (
         <fieldset className="props-body lock" disabled={running}>
           <h3>Kết nối</h3>
+          {extraCount > 0 && <p className="muted">Đang chọn {extraCount + 1} dây: đổi màu hoặc xoá sẽ áp dụng cho tất cả.</p>}
+          <div className="row">
+            <label>Mạng</label>
+            <div className="conn-end">{buildNets(project).byConnection.get(wire.id)?.name ?? ''}</div>
+          </div>
           <div className="row">
             <label>Từ</label>
             <div className="conn-end">{endText(wire.from)}</div>

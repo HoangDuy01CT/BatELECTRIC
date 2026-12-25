@@ -6,6 +6,7 @@ import { Icon } from './ui/icons';
 import { Navbar } from './ui/Navbar';
 import { PropertiesPanel } from './ui/PropertiesPanel';
 import { ProjectsDialog } from './ui/ProjectsDialog';
+import { WiringDialog } from './ui/WiringDialog';
 import { Toast } from './ui/Toast';
 import { lastProjectId, loadProject } from './storage/projects';
 import { SimPanel } from './ui/SimPanel';
@@ -136,6 +137,7 @@ export default function App() {
       <GradientDefs />
       <Navbar />
       <ProjectsDialog />
+      <WiringDialog />
       <Toast />
       <div className="main">
         <div className={`library-wrap${running ? ' locked' : ''}${libOpen ? ' open' : ''}`}>

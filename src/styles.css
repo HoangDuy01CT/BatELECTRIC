@@ -823,3 +823,28 @@ fieldset.lock-in { border: 0; margin: 0; padding: 0; min-width: 0; }
   .menu-backdrop { z-index: 55; }
   .navbar { z-index: 58; }
 }
+
+/* ===== 0.51.0 — dây vẽ trên thiết bị ===== */
+.wire-top .wire-group { pointer-events: none; }
+.wire-top .waypoint { pointer-events: all; }
+.junction { fill: #1a2230; stroke: #fff; stroke-width: 1.4; pointer-events: none; }
+.wires-schematic .junction { fill: #1b2333; stroke: none; }
+.wire-tag { fill: #1f2937; paint-order: stroke; stroke: #fff; stroke-width: 3px; stroke-linejoin: round; font-weight: 700; pointer-events: none; }
+.wire.temp.bad { stroke: #ff3b30 !important; }
+.pin.chain-from, .pin.source circle { filter: drop-shadow(0 0 4px #f59e0b); }
+.toolbar .seg-btn.on.toggle { background: var(--gold, #f2c230); color: #111; }
+.wiring-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.wiring-table th, .wiring-table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid rgba(128,128,128,.25); white-space: nowrap; }
+.wiring-table tbody tr { cursor: pointer; }
+.wiring-table tbody tr:hover { background: rgba(245,158,11,.12); }
+.wiring-scroll { overflow: auto; max-height: 48vh; }
+.wiring-checks { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 6px; }
+.wiring-checks li { padding: 8px 10px; border-radius: 8px; background: rgba(245,158,11,.12); font-size: 13px; cursor: pointer; }
+.wiring-checks li.err { background: rgba(255,59,48,.14); }
+.wiring-checks li.good { background: rgba(31,163,92,.14); cursor: default; }
+.btn.small.on { background: var(--gold, #f2c230); color: #111; border-color: transparent; }
+select.btn.small { padding-right: 6px; }
+.toolbar { overflow-x: auto; scrollbar-width: none; max-width: 100%; }
+.toolbar::-webkit-scrollbar { display: none; }
+.toolbar > * { flex-shrink: 0; }
+.toolbar .btn.small, .toolbar select.btn.small { white-space: nowrap; height: 34px; padding: 0 10px; font-size: 13px; }

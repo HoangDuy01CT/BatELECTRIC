@@ -12,8 +12,11 @@ export function CanvasToolbar() {
   const hasWire = useStore((s) => s.selectedWireId !== null);
   const wireMode = useStore((s) => s.wireMode);
   const wireColor = useStore((s) => s.wireColor);
+  const wireLabels = useStore((s) => s.wireLabels);
+  const chain = useStore((s) => s.chain);
+  const multiWire = useStore((s) => s.multiWire);
   const wiringNow = useStore((s) => s.wiring !== null);
-  const { setWireMode, setWireColor, cancelWire } = useStore.getState();
+  const { setWireMode, setWireColor, cancelWire, setWireLabels, setChain, setMultiWire, setDialog } = useStore.getState();
   const { rotateSelected, duplicateSelected, deleteSelected, zoomBy, fitView } = useStore.getState();
   void view;
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -54,6 +57,14 @@ export function CanvasToolbar() {
         <span className="wc-label">{wireColor ? (WIRE_COLORS.find((c) => c.value === wireColor)?.name ?? 'Tuỳ chỉnh') : 'Màu tự động'}</span>
       </button>
       {pickerOpen && <WirePicker value={wireColor} autoLabel="Màu tự động theo tên chân" onPick={setWireColor} onClose={() => setPickerOpen(false)} />}
+      <button className={`btn small${chain ? ' on' : ''}`} aria-pressed={chain} disabled={running} onClick={() => setChain(!chain)} title="Nối liên tiếp: nối xong, chân xuất phát vẫn được giữ; bấm các chân khác để nối tiếp nhiều dây từ một chân. Bấm lại chân đó hoặc vùng trống để thôi.">Nối liên tiếp</button>
+      <button className={`btn small${multiWire ? ' on' : ''}`} aria-pressed={multiWire} onClick={() => setMultiWire(!multiWire)} title="Chọn nhiều dây: mỗi lần bấm dây là thêm hoặc bỏ khỏi tập chọn (hoặc giữ Shift/Ctrl). Sau đó đổi màu hoặc xoá cùng lúc.">Chọn nhiều dây</button>
+      <select className="btn small" value={wireLabels} onChange={(e) => setWireLabels(e.target.value as 'off' | 'net' | 'cable')} aria-label="Nhãn trên dây" title="Nhãn hiện trên dây">
+        <option value="off">Nhãn: tắt</option>
+        <option value="net">Nhãn: tên mạng</option>
+        <option value="cable">Nhãn: tiết diện</option>
+      </select>
+      <button className="btn small" onClick={() => setDialog('wiring')} title="Bảng đấu dây và kiểm tra lỗi đấu dây">Bảng dây</button>
       {wiringNow && wireMode === 'manual' && (
         <button className="btn small" onClick={cancelWire}>Huỷ dây</button>
       )}

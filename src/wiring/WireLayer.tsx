@@ -1,28 +1,14 @@
 import { memo, useMemo } from 'react';
-import { getDef } from '../devices';
-import { deviceBounds, sizeOf } from '../model/geometry';
 import { pinWorld } from '../model/circuit';
 import type { ViewMode } from '../model/types';
 import { useStore } from '../store/useStore';
-import { connectionPoints, manualRoute, secondHalf } from './paths';
+import { manualRoute, secondHalf } from './paths';
+import { layoutWires } from './layout';
+import { buildNets, shortIfJoined } from './nets';
+import { wireColor } from './colors';
 import { pathD, routeWire } from './route';
 
-/** Màu dây mặc định theo tên chân (L1 vàng, L2 xanh lá, L3 đỏ, N xanh dương, PE xanh lá sọc...), còn lại chọn ổn định theo mã dây. */
-const PALETTE = ['#d6483c', '#2f7fd6', '#e6a700', '#1fa35c', '#8b5cf6', '#e2792b', '#0e9fb3', '#d6489c'];
-export function wireColor(view: ViewMode, fromPin: string, toPin: string, id: string): string {
-  if (view === 'schematic') return '#1b2333';
-  const names = [fromPin, toPin].map((x) => x.toUpperCase());
-  const has = (re: RegExp) => names.some((n) => re.test(n));
-  if (has(/^L1$|^U$|^R$/)) return '#e6b800';
-  if (has(/^L2$|^V$|^S$/)) return '#1fa35c';
-  if (has(/^L3$|^W$|^T$/)) return '#d6483c';
-  if (has(/^N$|^0V$|^-$|^DC-$|^M$|^BU$/)) return '#2f7fd6';
-  if (has(/^PE$|^PE\d?$/)) return '#5aa02c';
-  if (has(/^BN$|^\+$|^24V$|^DC\+$|^L\+$/)) return '#8a5a2b';
-  let h = 0;
-  for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return PALETTE[h % PALETTE.length];
-}
+export { wireColor };
 
 /** Điểm giữa theo chiều dài của đường dây. */
 function midOf(pts: { x: number; y: number }[]): { x: number; y: number } {
@@ -44,41 +30,79 @@ const dcLabel = (w?: { volts?: number; amps?: number }) =>
 const wireClass = (w?: { phase: string; live: boolean; short: boolean; flow?: number }) =>
   !w ? '' : w.short ? ' sim short' : w.live ? ` sim live${(w.flow ?? 0) > 0.001 ? ' flowing' : ''} ph-${w.phase.replace('+', 'P').replace('-', 'M')}` : ' sim dead';
 
+/** Dữ liệu vẽ của mọi dây trên một trang (dùng chung cho lớp bắt chạm và lớp hiển thị). */
+function useWires(view: ViewMode) {
+  const project = useStore((s) => s.project);
+  const radius = view === 'view2d' ? 8 : 0;
+  return useMemo(() => {
+    const byId = new Map(project.connections.map((c) => [c.id, c]));
+    return layoutWires(project, view).flatMap((lw) => {
+      const c = byId.get(lw.id)!;
+      return [{
+        id: c.id, mid: midOf(lw.pts), net: buildNets(project).byConnection.get(c.id)?.name ?? '', cable: c.section ? `${c.section} mm²${c.length ? ` · ${c.length} m` : ''}` : '', d: pathD(lw.pts, radius, lw.hops), a: lw.a, b: lw.b, manual: lw.manual,
+        via: c.route?.[view] ?? [],
+        dB: c.colorB && c.colorB !== c.color ? pathD(secondHalf(lw.pts), radius) : null,
+        colorB: c.colorB, custom: !!c.color || !!c.colorB,
+        color: c.color ?? wireColor(view, c.from.pinId, c.to.pinId, c.id),
+      }];
+    });
+  }, [project, view, radius]);
+}
+
 /**
- * Vẽ mọi dây của dự án trên một trang. Dữ liệu là danh sách kết nối dùng chung;
- * mỗi trang tự tính đường đi từ vị trí chân của mình, nên nối ở trang nào
- * thì trang kia tự có dây tương ứng mà không cần sao chép gì.
+ * Lớp bắt chạm của dây, vẽ DƯỚI thiết bị để không che chân và thân thiết bị:
+ * bấm vào dây chỗ hở thì chọn dây, chỗ có thiết bị thì chọn thiết bị.
+ */
+export const WireHits = memo(function WireHits({ view }: { view: ViewMode }) {
+  const wires = useWires(view);
+  return (
+    <g className={`wires wire-hits wires-${view}`}>
+      {wires.map((w) => (
+        <g key={w.id} data-wire-id={w.id}>
+          <path className="wire-hit" d={w.d} />
+        </g>
+      ))}
+    </g>
+  );
+});
+
+/**
+ * Lớp hiển thị dây, vẽ TRÊN thiết bị nên dây đi ngang qua thiết bị vẫn nhìn thấy.
+ * Dữ liệu là danh sách kết nối dùng chung; mỗi trang tự tính đường đi từ vị trí chân
+ * của mình, nên nối ở trang nào thì trang kia tự có dây tương ứng.
  */
 export const WireLayer = memo(function WireLayer({ view }: { view: ViewMode }) {
   const project = useStore((s) => s.project);
   const selectedWireId = useStore((s) => s.selectedWireId);
+  const extraWires = useStore((s) => s.extraWires);
+  const labels = useStore((s) => s.wireLabels);
   const wiring = useStore((s) => s.wiring);
   const simResult = useStore((s) => s.simResult);
   const radius = view === 'view2d' ? 8 : 0;
-  const obstacles = useMemo(
-    () =>
-      project.order.map((id) =>
-        deviceBounds(sizeOf(getDef(project.devices[id].type), view), project.layouts[view][id]),
-      ),
-    [project.order, project.devices, project.layouts, view],
-  );
+  const wires = useWires(view);
 
-  const wires = useMemo(
-    () =>
-      project.connections.flatMap((c) => {
-        const r = connectionPoints(project, view, c, obstacles);
-        if (!r) return [];
-        return [{ id: c.id, mid: midOf(r.pts), d: pathD(r.pts, radius), a: r.a, b: r.b, manual: r.manual, via: c.route?.[view] ?? [], dB: c.colorB && c.colorB !== c.color ? pathD(secondHalf(r.pts), radius) : null, colorB: c.colorB, custom: !!c.color || !!c.colorB, color: c.color ?? wireColor(view, c.from.pinId, c.to.pinId, c.id) }];
-      }),
-    [project, view, obstacles, radius],
-  );
+  // chân có từ 2 dây trở lên: vẽ chấm nối
+  const junctions = useMemo(() => {
+    const n = new Map<string, { pt: { x: number; y: number }; n: number }>();
+    for (const w of wires) {
+      for (const pt of [w.a, w.b]) {
+        const k = `${pt.x},${pt.y}`;
+        const e = n.get(k);
+        if (e) e.n++;
+        else n.set(k, { pt, n: 1 });
+      }
+    }
+    return [...n.values()].filter((e) => e.n >= 2).map((e) => e.pt);
+  }, [wires]);
 
   let temp: string | null = null;
+  let bad = false;
   if (wiring) {
     const a = pinWorld(project, view, wiring.from);
     if (a) {
       const hover = wiring.hover ? pinWorld(project, view, wiring.hover) : null;
       const end = hover ?? { pt: wiring.cursor };
+      if (wiring.hover) bad = shortIfJoined(project, wiring.from, wiring.hover) !== null;
       temp = wiring.points.length > 0 || wiring.manual
         ? pathD(manualRoute(a, end, wiring.points), radius)
         : pathD(routeWire(a, end), radius);
@@ -86,10 +110,9 @@ export const WireLayer = memo(function WireLayer({ view }: { view: ViewMode }) {
   }
 
   return (
-    <g className={`wires wires-${view}`}>
+    <g className={`wires wire-top wires-${view}`}>
       {wires.map((w) => (
-        <g key={w.id} data-wire-id={w.id} style={{ ['--wc' as string]: w.color, ['--wcb' as string]: w.colorB }} className={`wire-group${w.custom ? ' custom' : ''}${w.dB ? ' two-tone' : ''}${w.id === selectedWireId ? ' selected' : ''}${wireClass(simResult?.wires[w.id])}`}>
-          <path className="wire-hit" d={w.d} />
+        <g key={w.id} data-wire-id={w.id} style={{ ['--wc' as string]: w.color, ['--wcb' as string]: w.colorB }} className={`wire-group${w.custom ? ' custom' : ''}${w.dB ? ' two-tone' : ''}${w.id === selectedWireId || extraWires.includes(w.id) ? ' selected' : ''}${wireClass(simResult?.wires[w.id])}`}>
           <path className="wire-casing" d={w.d} />
           <path className="wire" d={w.d} />
           <path className="wire-hl" d={w.d} />
@@ -98,6 +121,9 @@ export const WireLayer = memo(function WireLayer({ view }: { view: ViewMode }) {
           {dcLabel(simResult?.wires[w.id]) && (
             <text className="wire-dc-label" x={w.mid.x} y={w.mid.y - 5} textAnchor="middle" fontSize={view === 'view2d' ? 11 : 10}>{dcLabel(simResult?.wires[w.id])}</text>
           )}
+          {labels !== 'off' && (labels === 'net' ? w.net : w.cable) && !dcLabel(simResult?.wires[w.id]) && (
+            <text className="wire-tag" x={w.mid.x} y={w.mid.y - 5} textAnchor="middle" fontSize={10}>{labels === 'net' ? w.net : w.cable}</text>
+          )}
           <circle className="ferrule" cx={w.a.x} cy={w.a.y} r={4.2} />
           <circle className="ferrule" cx={w.b.x} cy={w.b.y} r={4.2} />
           {w.id === selectedWireId && w.via.map((p, i) => (
@@ -105,8 +131,9 @@ export const WireLayer = memo(function WireLayer({ view }: { view: ViewMode }) {
           ))}
         </g>
       ))}
+      {junctions.map((p, i) => <circle key={`j${i}`} className="junction" cx={p.x} cy={p.y} r={5.6} />)}
       {wiring && wiring.points.map((p, i) => <circle key={`t${i}`} className="waypoint temp" cx={p.x} cy={p.y} r={4} />)}
-      {temp && <path className="wire temp" d={temp} />}
+      {temp && <path className={`wire temp${bad ? ' bad' : ''}`} d={temp} />}
     </g>
   );
 });

@@ -2,7 +2,7 @@ import { getDef } from '../../devices';
 import { useStore } from '../../store/useStore';
 import { Canvas } from '../common/Canvas';
 import { useMemo } from 'react';
-import { WireLayer } from '../../wiring/WireLayer';
+import { WireHits, WireLayer } from '../../wiring/WireLayer';
 import { Device2D } from './Device2D';
 
 /** Trang Sơ đồ 2D: đọc dữ liệu trung tâm và bố cục `view2d`. */
@@ -10,6 +10,7 @@ export function Diagram2D() {
   const project = useStore((s) => s.project);
   const selectedId = useStore((s) => s.selectedId);
   const wiring = useStore((s) => s.wiring);
+  const chainFrom = useStore((s) => s.chainFrom);
   const simResult = useStore((s) => s.simResult);
   const linked = useMemo(() => {
     const m: Record<string, string[]> = {};
@@ -23,7 +24,7 @@ export function Diagram2D() {
     : project.order;
   return (
     <Canvas view="view2d" className="ws-2d">
-      <WireLayer view="view2d" />
+      <WireHits view="view2d" />
       {ids.map((id) => {
         const device = project.devices[id];
         return (
@@ -35,11 +36,12 @@ export function Diagram2D() {
             selected={id === selectedId}
             linked={linked[id]}
             hot={wiring?.hover?.deviceId === id ? wiring.hover.pinId : null}
-            source={wiring?.from.deviceId === id ? wiring.from.pinId : null}
+            source={wiring?.from.deviceId === id ? wiring.from.pinId : chainFrom?.deviceId === id ? chainFrom.pinId : null}
             status={simResult?.status[id]}
           />
         );
       })}
+      <WireLayer view="view2d" />
     </Canvas>
   );
 }
