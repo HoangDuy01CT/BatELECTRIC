@@ -36,11 +36,11 @@ const withParam = (p: CircuitProject, tag: string, k: string, v: string | number
 
 describe('trình biên dịch PLC', () => {
   it('đọc đúng câu lệnh, bỏ chú thích, báo lỗi theo dòng', () => {
-    const p = compile('// c\nQ0 = (I0 OR Q0) AND NOT I1; T1 = TON(I2, 5)\nQ9 = I0\nQ1 = I7');
+    const p = compile('// c\nQ0 = (I0 OR Q0) AND NOT I1; T1 = TON(I2, 5)\nQ99 = I0\nQ1 = I99');
     expect(p.stmts.map((s) => s.target)).toEqual(['Q0', 'T1']);
     expect(p.stmts[1].timer).toEqual({ mode: 'ON-delay', delay: 5 });
     expect(p.errors).toHaveLength(2);
-    expect(p.errors.join('|')).toContain('Q9');
+    expect(p.errors.join('|')).toContain('Q99');
   });
   it('T chỉ gán bằng TON/TOF và TON chỉ gán cho T', () => {
     expect(compile('T1 = I0').errors).toHaveLength(1);

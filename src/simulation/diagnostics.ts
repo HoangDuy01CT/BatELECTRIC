@@ -43,7 +43,7 @@ const GUIDE: Partial<Record<MsgCat, string>> = {
   power:
     'Gợi ý nguồn điện: thêm Nguồn AC 3 pha / 1 pha / DC, nối L1-L2-L3 (và N) tới đầu vào áp tô mát rồi đóng áp tô mát. Kiểm tra điện áp định mức của tải trong bảng thuộc tính có khớp nguồn không, và nối đúng cực + / − với tải một chiều.',
   wiring:
-    'Gợi ý đấu nối: kéo từ chân này sang chân kia để đấu dây. Cuộn dây phải đủ A1-A2, đèn đủ X1-X2, động cơ 3 pha đủ U1-V1-W1. Bấm vào dây rồi nhấn Delete để xoá dây sai; dùng "Dây thủ công" nếu muốn tự chọn đường đi.',
+    'Gợi ý đấu nối: kéo từ chân này sang chân kia để đấu dây. Cuộn dây phải đủ A1-A2, đèn đủ X1-X2, động cơ 3 pha đủ U1-V1-W1. Bấm vào dây rồi nhấn Delete để xoá dây sai; dùng "Đi dây thủ công" nếu muốn tự chọn đường đi.',
   short:
     'Khắc phục ngắn mạch: tìm dây nối trực tiếp giữa hai pha, giữa pha với N/PE hoặc giữa + và −; xoá dây đó và đặt tải (cuộn dây, đèn, động cơ) vào giữa hai điểm.',
   overload:
@@ -75,7 +75,7 @@ const REQUIRED: Record<string, string[][]> = {
   contactor: [['A1', 'A2']], relay: [['A1', 'A2']], timer: [['A1', 'A2']], solenoid: [['A1', 'A2']],
   lamp: [['X1', 'X2']], lamp_green: [['X1', 'X2']], lamp_red: [['X1', 'X2']], lamp_yellow: [['X1', 'X2']],
   bulb: [['X1', 'X2']], fluorescent: [['X1', 'X2']], buzzer: [['X1', 'X2']],
-  motor3: [['U1', 'V1', 'W1']], motor3_kdb: [['U', 'V', 'W']], conveyor: [['U', 'V', 'W']], motor_2speed: [['U1', 'V1', 'W1']], motor_vibration: [['U1', 'V1', 'W1']],
+  motor3: [['U1', 'V1', 'W1']], motor3_kdb: [['U', 'V', 'W']], conveyor: [['U', 'V', 'W']], conveyor_pro: [['U', 'V', 'W']], conveyor_sort: [['U', 'V', 'W']], conveyor_safe: [['U', 'V', 'W']], motor_2speed: [['U1', 'V1', 'W1']], motor_vibration: [['U1', 'V1', 'W1']],
   stepper_driver: [['V+', 'V-']], servo_drive: [['L1', 'L2']],
   motor1: [['L', 'N']], motor_dc: [['A+', 'A-']], plc: [['L', 'N']], psu: [['L', 'N']], voltmeter: [['1', '2']],
   proximity: [['BN', 'BU']], photo: [['BN', 'BU']], level: [['BN', 'BU']], laser: [['BN', 'BU']],

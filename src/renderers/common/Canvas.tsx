@@ -6,6 +6,7 @@ import { snap } from '../../model/geometry';
 import { BOX_BUTTONS, isInteractive, isMomentary } from '../../simulation/engine';
 import type { Camera, Point, ViewMode } from '../../model/types';
 import { useStore } from '../../store/useStore';
+import { isEdgeTouch } from '../../viewportGuard';
 
 type Gesture =
   | { kind: 'none' }
@@ -84,6 +85,12 @@ export function Canvas({ view, className = '', children }: Props) {
       return;
     }
     if (pointers.current.size > 2) return;
+
+    // Chạm sát mép màn hình (dễ trùng cử chỉ vuốt của iOS): chỉ kéo cuộn khung, không bắt đầu kéo thiết bị hay chân.
+    if (isEdgeTouch(e.clientX, window.innerWidth, e.pointerType) && !st.wiring) {
+      gesture.current = { kind: 'pan', start: pt, cam0, moved: false };
+      return;
+    }
 
     if (st.sim) {
       // Chế độ chạy mô phỏng: không sửa mạch, chỉ thao tác nút/công tắc.

@@ -138,7 +138,6 @@ export function Library({ onAdded, onClose }: Props) {
         </nav>
       </div>
       <p className="lib-hint">
-        Kéo thả vào vùng làm việc, hoặc bấm để thêm vào giữa màn hình.
         <span className="app-version" style={{ display: 'block' }}>Phiên bản {APP_VERSION}</span>
       </p>
     </aside>

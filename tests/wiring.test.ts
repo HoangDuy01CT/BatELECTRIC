@@ -146,7 +146,7 @@ describe('store: dây đồng bộ hai trang và hoàn tác', () => {
     useStore.getState().selectWire(wire);
     useStore.getState().deleteSelected();
     expect(useStore.getState().project.connections).toHaveLength(0);
-    expect(useStore.getState().project.order).toHaveLength(2);
+    expect(useStore.getState().project.order).toHaveLength(3); // + nguồn G1 có sẵn
   });
 
   it('xoá thiết bị đang có dây xoá cả dây và hoàn tác khôi phục cả hai', () => {

@@ -1,5 +1,18 @@
 # BATELECTRIC 0.12.0 — Chức năng đã làm và chưa làm
 
+## 0.44.0 – PLC theo mã hàng
+
+- 12 mã PLC (FX3U, S7-1200, LOGO!, CP1E, DVP, Zelio) với số ngõ vào/ra riêng, địa chỉ kiểu hãng, ngõ vào DC/AC theo mã, hiển thị sink/source.
+- Mô-đun mở rộng vào/ra gắn vào PLC chủ, địa chỉ nối tiếp.
+
+## 0.43.0 – PLC: sơ đồ Ladder
+
+- Ladder tô màu dòng điện theo thời gian thực, soạn được tiếp điểm/nhánh/ngõ ra, đồng bộ hai chiều với chương trình văn bản.
+
+## 0.42.0 – PLC: RUN/STOP, giám sát, ép
+
+- Công tắc RUN/STOP; giám sát I/Q/M/T/C/D thời gian thực; ép ngõ vào/ra có nhả ép; thời gian quét ước tính.
+
 ## Đã hoàn thành (đã kiểm tra bằng test đơn vị và trình duyệt)
 
 **Thư viện 123 thiết bị, 12 nhóm** (11 nhóm A–K theo danh mục yêu cầu, thêm nhóm Tải điện theo SimuBus; đèn báo và động cơ chuyển sang nhóm này, mã thiết bị không đổi): mỗi thiết bị có tên tiếng Việt, hình 2D, ký hiệu nguyên lý, chân đấu nối đúng mã chân, bảng thông số riêng theo chức năng, tìm kiếm theo tên và từ khoá.
@@ -271,3 +284,57 @@ Thêm rơ le đế 8 chân, đế 11 chân, rơ le mỏng LED + cần test; 12 l
 - Cuộn dây contactor/rơ le/timer cháy khi sai điện áp hoặc kẹt lõi từ; mã hàng, tuổi thọ điện, hàn tiếp điểm.
 - Sai số timer, tuổi thọ nút nhấn, lọc đầu vào và kiểu ngõ ra PLC (quá tải rơ le/transistor).
 - Giới hạn: xem CHANGELOG 0.37.0.
+
+## 0.38.0 — Âm thanh thiết bị
+- Tiếng đóng cắt, nhảy bảo vệ, cháy hỏng và tiếng chạy liên tục (động cơ, biến tần, biến áp, còi); nút loa bật/tắt, âm lượng.
+- Giới hạn: xem CHANGELOG 0.38.0.
+
+## 0.38.1 — Đổi tên "Đi dây tự động" / "Đi dây thủ công"
+- Chỉ đổi tên hiển thị, chức năng giữ nguyên.
+
+## 0.39.0 — Dự án mới có sẵn nguồn AC 3 pha G1
+- Áp dụng khi mở ứng dụng và khi tạo dự án trống mới.
+
+## 0.39.1 — Gọn giao diện
+- Bỏ các dòng chữ hướng dẫn thừa và nhãn trang trùng lặp.
+
+## 0.40.0 — Tối ưu iPhone
+- Cụm nút zoom nổi, thanh trên và thanh công cụ gọn, xoay ngang không bị cắt, căn mạch vừa khung, nút Thư viện không đè.
+- Giới hạn: xem CHANGELOG 0.40.0.
+
+## 0.41.0 — PLC giai đoạn 1: bộ lệnh đầy đủ
+- Timer TON/TOF/TP, counter CTU/CTD/CTUD, R_TRIG/F_TRIG, SET/RESET, thanh ghi D0-D31, số học, so sánh, IF ... THEN; mạch mẫu PLC đếm.
+- Giới hạn: xem CHANGELOG 0.41.0.
+
+
+## PLC giai đoạn 5 (0.45.0)
+- Mô-đun tương tự 4 kênh 0–10 V (`plcx_ai4`), đọc bằng AI0–AI7.
+- Máy phát xung (`pulse_gen`) và bộ đếm tốc độ cao HSC.
+- Mô-đun RS485 (`plcx_485`) và Modbus chủ-tớ giữa hai PLC bằng MBW/MBR/MBOK.
+- Mẫu "PLC chủ-tớ Modbus RS485". Giới hạn xem CHANGELOG 0.45.0.
+
+
+## PLC giai đoạn 6 (0.46.0)
+- Nhớ khi mất điện (D, bộ đếm, M16-M31), watchdog theo thời gian quét ước tính.
+- Xuất/nhập chương trình PLC ra tệp .txt. Giới hạn xem CHANGELOG 0.46.0.
+
+
+## Băng tải đa năng (0.47.0)
+- Thùng hàng thật, cảm biến S1/S2, đếm, băng nghiêng, mặt băng cao su/PVC/con lăn, tải tối đa, phanh. Mẫu "Băng tải đa năng". Giới hạn xem CHANGELOG 0.47.0.
+
+
+## Băng tải phân loại (0.48.0)
+- Bộ gạt Y1-Y2 + LS1/LS2, băng nhánh + S3, encoder EA/EB vào HSC của PLC. Mẫu "Băng tải phân loại: PLC gạt thùng theo encoder". Giới hạn xem CHANGELOG 0.48.0.
+
+
+## Băng tải nâng cao (0.49.0)
+- Thùng nhiều cỡ, độ cao lắp cảm biến S1/S2, cảm biến khoảng cách AO 0-10 V, tải thật lên động cơ. Mẫu "Băng tải phân loại thùng cao/thấp bằng cảm biến khoảng cách". Giới hạn xem CHANGELOG 0.49.0.
+
+## Băng tải an toàn có cân (0.50.0)
+- Dây kéo dừng khẩn cấp A/B, cảm biến lệch băng trái/phải (tiếp điểm thường đóng, mắc vào mạch dừng), rách mép khi chạy lệch quá lâu; bàn cân AW 0-10 V theo khối lượng, thùng thiếu hàng. Hai mẫu: "Băng tải an toàn" và "Băng tải cân: PLC loại thùng thiếu hàng". Giới hạn xem CHANGELOG 0.50.0.
+
+## Hướng dẫn sử dụng băng tải (0.50.1)
+- Khung "Hướng dẫn sử dụng" trong bảng Thuộc tính cho 4 loại băng tải (nội dung ở src/devices/conveyorGuide.ts).
+
+## iPhone: vùng an toàn, bàn phím, vuốt cạnh (0.50.2)
+- Bố cục điện thoại cho iPhone xoay ngang, khung cố định chừa vùng an toàn trái/phải, đẩy bảng lên trên bàn phím ảo, chặn kéo từ mép màn hình, chặn vuốt quay lại khi chạy như ứng dụng đã cài (src/viewportGuard.ts).

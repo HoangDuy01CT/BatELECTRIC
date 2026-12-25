@@ -31,8 +31,8 @@ export interface SimState {
   faults: string[];
   /** Tích nhiệt mô phỏng của rơ-le nhiệt đã bật "tự nhảy" (giây). */
   heat: Record<string, number>;
-  /** Biến của từng PLC: RUN, Q0-Q3, M0-M7 (chỉ lưu biến đang true). */
-  plc: Record<string, Record<string, boolean>>;
+  /** Biến của từng PLC: RUN, Q0-Q3, M0-M31, C1-C8 (bool), D0-D31 và giá trị đếm C#cv (số); chỉ lưu biến khác 0/false. */
+  plc: Record<string, Record<string, boolean | number>>;
   /** Xi lanh khí nén: true = đang duỗi ra. */
   cyl: Record<string, boolean>;
   /** Mức "tích nhiệt" 0..1 của thiết bị bảo vệ theo đường cong thời gian - dòng (1 = nhảy). */
@@ -44,6 +44,8 @@ export interface SimState {
   /** Tần số ra hiện tại (Hz) và chiều của biến tần có đặt thời gian tăng/giảm tốc. */
   vfd?: Record<string, { f: number; dir: 1 | -1 }>;
   /** Chuyển động của động cơ bước / servo: góc trục (độ), tốc độ (vg/ph, có dấu), góc đích đang chạy tới, mức tín hiệu lệnh lần trước (để bắt sườn lên). */
+  /** Băng tải đa năng: vị trí thùng, tốc độ băng, trạng thái cảm biến, số thùng đếm được. */
+  belt?: Record<string, import('../devices/belt').BeltState>;
   motion?: Record<string, { pos: number; vel: number; goal: number | null; trig: boolean }>;
   /** Đồ thị: mỗi mẫu là [thời gian (s), tốc độ (vg/ph), góc (độ)]. */
   scope?: Record<string, [number, number, number][]>;
@@ -60,6 +62,8 @@ export interface DeviceStatus {
   dir?: 1 | -1;
   /** Tốc độ quay tương đối (1 = định mức) để vẽ chuyển động cánh quạt. */
   speed?: number;
+  /** Băng tải đa năng: tâm thùng (tỉ lệ 0-1 theo chiều dài băng), bề rộng thùng (tỉ lệ), góc nghiêng (độ). */
+  belt?: { boxes: { f: number; w: number; h: number }[]; tilt: number; branch?: { f: number; w: number; h: number }[] };
   /** Số đọc hiển thị trên thiết bị (ví dụ tần số ra của biến tần). */
   readout?: string;
   /** Đã nhảy / đứt (áp tô mát, rơ-le nhiệt, cầu chì): dùng để vẽ cờ báo nhảy. */
@@ -97,6 +101,29 @@ export interface SimResult {
   shorted: boolean;
   /** Dòng điện từng chân / từng nhánh. Không có khi chưa tính được. */
   currents?: CurrentReport;
+  /** Màn hình giám sát từng PLC (khoá = id PLC). */
+  plc?: Record<string, PlcView>;
+}
+
+export interface PlcView {
+  mode: 'RUN' | 'STOP' | 'OFF';
+  inputs: { on: boolean; forced: boolean }[];
+  outputs: { on: boolean; forced: boolean }[];
+  mems: { name: string; on: boolean }[];
+  timers: { name: string; mode: string; pt: number; et: number; q: boolean }[];
+  counters: { name: string; type: string; pv: number; cv: number; q: boolean }[];
+  regs: { name: string; v: number }[];
+  /** Thời gian quét ước tính (ms), tính theo số lệnh, KHÔNG phải đo thật. */
+  scanMs: number;
+  /** Kiểu đấu chung của ngõ vào DC: chung nối +24 V (sink) hoặc nối 0 V (source). */
+  common?: 'sink' | 'source';
+  /** Chương trình có dùng Modbus (MBR/MBW) và lần trao đổi gần nhất có thành công không. */
+  modbus?: { ok: boolean };
+  /** Ngõ vào analog AI0.. của các mô-đun AI: giá trị số 0-4095, điện áp thật (V). */
+  analog: { raw: number; volts: number; over: boolean }[];
+  /** Giá trị cuối chu kỳ quét của mọi biến bool / số (dùng tô màu ladder). */
+  bools: Record<string, boolean>;
+  nums: Record<string, number>;
 }
 
 export interface CurrentReport {

@@ -207,6 +207,17 @@ export function solveDc(inp: DcInput): DcSolution {
         if (hasPin(d, 'X1')) mk('load', 'X1', 'X2', 1 / loadR(r.v, num(d.params.power, 3)), { meta: { vr: r.v, pr: num(d.params.power, 3) } });
         break;
       }
+      case 'motor3_kdb':
+        // Băng tải phân loại: cuộn gạt Y1-Y2 là tải một chiều 8 W.
+        if (d.type === 'conveyor_sort' || d.type === 'conveyor_safe') {
+          const o = inp.derived.get(id);
+          if (o && o.kind === 'DC') mk('source', 'AO', 'N', 1 / 100, { e: o.volts, meta: { imax: 0.02 } });
+          const ow = inp.derived.get(`${id}#w`);
+          if (ow && ow.kind === 'DC') mk('source', 'AW', 'N', 1 / 100, { e: ow.volts, meta: { imax: 0.02 } });
+          const v = num(d.params.coilV, 24);
+          mk('load', 'Y1', 'Y2', 1 / loadR(v, 8), { meta: { vr: v, pr: 8, coil: 1 } });
+        }
+        break;
       case 'solenoid': {
         const r = rated(d.params.voltage);
         if (r.dc) mk('load', 'A1', 'A2', 1 / loadR(r.v, num(d.params.power, 8)), { meta: { vr: r.v, pr: num(d.params.power, 8) } });
@@ -418,6 +429,8 @@ export function solveDc(inp: DcInput): DcSolution {
         msg('short', 'error', `Ngắn mạch DC: hai cực của ${d.tag} (${fmtV(E)}) gần như nối thẳng với nhau, điện áp ra sụp còn ${fmtV(Math.max(0, vt))}, dòng tính được ${fmtA(I)}. Tìm dây nối thẳng cực + với cực − hoặc tải bị chập; ngoài thực tế cầu chì hoặc áp tô mát phải cắt.`, e.dev);
       } else if (I > imax * 1.001) {
         msg('overload', 'warn', `Nguồn ${d.tag} quá tải: dòng ${fmtA(I)} vượt dòng định mức ${fmtA(imax)}. Giảm tải hoặc dùng nguồn lớn hơn.`, e.dev);
+      } else if (I < 1e-6 && (raw.pa === 'AO' || raw.pa === 'AW') && (!hasWire(e.dev, raw.pa) || E < 0.01)) {
+        // Ngõ ra analog của băng tải chưa nối dây: không cần cảnh báo.
       } else if (I < 1e-6 && els.some((x) => x.kind === 'load' || x.kind === 'res' || x.kind === 'led')) {
         msg('wiring', 'info', `Mạch DC của ${d.tag} đang hở: nguồn không cấp dòng. Kiểm tra công tắc/tiếp điểm đang cắt hoặc dây chưa nối về cực âm.`, e.dev);
       }

@@ -25,7 +25,8 @@ import { switchDevices } from './definitions/switches';
 /** Thêm một thiết bị mới chỉ cần khai báo trong thư mục definitions và đưa vào danh sách này. */
 /** Thiết bị khai báo từ đầu mang nhóm cũ; chuyển sang 11 nhóm thư viện mà không đổi `type` (dự án đã lưu vẫn mở được). */
 const GROUP_OF: Record<string, CategoryId> = {
-  plc: 'protect', contactor: 'protect', relay: 'protect', thermal: 'protect', timer: 'protect', protection: 'protect',
+  plc: 'protect', plc_fx3u14: 'protect', plc_fx3u24: 'protect', plc_fx3u32: 'protect', plc_s71212: 'protect', plc_s71214: 'protect', plc_logo8: 'protect',
+  plc_cp1e20: 'protect', plc_cp1e40: 'protect', plc_dvp14: 'protect', plc_dvp24: 'protect', plc_zelio10: 'protect', plc_zelio26: 'protect', plcx_i8: 'protect', plcx_o8: 'protect', plcx_io16: 'protect', plcx_ai4: 'protect', plcx_485: 'protect', pulse_gen: 'protect', contactor: 'protect', relay: 'protect', thermal: 'protect', timer: 'protect', protection: 'protect',
   mcb: 'protect', mccb: 'protect', acb: 'protect', fuse: 'protect',
   pb_start: 'operator', pb_stop: 'operator', selector: 'operator', limit: 'operator', lamp: 'load',
   motor1: 'load', motor3: 'load', vfd: 'drive',
@@ -85,8 +86,10 @@ function withRealism(d: DeviceDef): DeviceDef {
   } else if (d.type === 'pb_start' || d.type === 'pb_stop') {
     add({ key: 'life', label: 'Tuổi thọ tiếp điểm (lần nhấn)', kind: 'number', default: 1000000, min: 1 });
     add({ key: 'ops', label: 'Số lần đã nhấn (thiết bị cũ)', kind: 'number', default: 0, min: 0 });
-  } else if (d.type === 'plc') {
+  } else if (k === 'plc') {
     add({ key: 'filter', label: 'Lọc ngõ vào (0 = tắt)', kind: 'number', default: 0, unit: 'ms', min: 0 });
+    add({ key: 'retain', label: 'Nhớ khi mất điện (D, bộ đếm, M16-M31)', kind: 'select', options: ['Không', 'Có'], default: 'Không' });
+    add({ key: 'wdt', label: 'Watchdog (0 = tắt)', kind: 'number', default: 0, unit: 'ms', min: 0 });
     add({ key: 'outtype', label: 'Kiểu ngõ ra', kind: 'select', options: ['Rơ le (2 A)', 'Transistor (0,5 A)'], default: 'Rơ le (2 A)' });
   }
   return extra.length ? { ...d, params: [...d.params, ...extra] } : d;

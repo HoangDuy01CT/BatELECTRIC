@@ -1,5 +1,6 @@
 import type { DeviceInstance, ParamDef } from '../model/types';
 import { INVT_MODEL, invtDefaults } from './invt';
+import { kindOf } from './variants';
 
 /**
  * Mẫu / thương hiệu cho Biến tần và PLC.
@@ -151,34 +152,50 @@ export interface PlcAddr {
 
 const seq = (f: (n: number) => string, n: number) => Array.from({ length: n }, (_, i) => f(i));
 
+const pad2 = (n: number) => String(n).padStart(2, '0');
+const hex = (n: number) => n.toString(16).toUpperCase();
+const mem = (f: (n: number) => string) => seq(f, 32);
+
+/** Tên địa chỉ theo kiểu hãng cho tối đa 32 ngõ vào / 32 ngõ ra (số ngõ thật tuỳ mã hàng). */
+const addrOf = (inp: (i: number) => string, out: (i: number) => string, m: (i: number) => string): PlcAddr => ({
+  inputs: seq(inp, 32), outputs: seq(out, 32), memory: mem(m),
+});
+
+export const LOGO_STYLE = 'Siemens kiểu LOGO! (I1/Q1)';
+export const ZELIO_STYLE = 'Schneider kiểu Zelio (I1/Q1)';
+
 export const PLC_ADDR: Record<string, PlcAddr> = {
-  [GENERIC_PLC]: { inputs: seq((i) => `I${i}`, 4), outputs: seq((i) => `Q${i}`, 4), memory: seq((i) => `M${i}`, 8) },
-  'Mitsubishi kiểu FX (X/Y)': { inputs: seq((i) => `X${i}`, 4), outputs: seq((i) => `Y${i}`, 4), memory: seq((i) => `M${i}`, 8) },
-  'Siemens kiểu S7-1200 (I0.0/Q0.0)': { inputs: seq((i) => `I0.${i}`, 4), outputs: seq((i) => `Q0.${i}`, 4), memory: seq((i) => `M0.${i}`, 8) },
-  'Omron kiểu CP1E (0.00/100.00)': { inputs: seq((i) => `0.0${i}`, 4), outputs: seq((i) => `100.0${i}`, 4), memory: seq((i) => `W0.0${i}`, 8) },
-  'Delta kiểu DVP (X/Y)': { inputs: seq((i) => `X${i}`, 4), outputs: seq((i) => `Y${i}`, 4), memory: seq((i) => `M${i}`, 8) },
-  'Schneider kiểu M221 (%I/%Q)': { inputs: seq((i) => `%I0.${i}`, 4), outputs: seq((i) => `%Q0.${i}`, 4), memory: seq((i) => `%M${i}`, 8) },
-  'LS kiểu XBC (P00/P40)': { inputs: seq((i) => `P0${i}`, 4), outputs: seq((i) => `P4${i}`, 4), memory: seq((i) => `M${i}`, 8) },
+  [GENERIC_PLC]: addrOf((i) => `I${i}`, (i) => `Q${i}`, (i) => `M${i}`),
+  // Mitsubishi và Delta đánh số NGÕ theo hệ bát phân: X0-X7, X10-X17 (không có X8, X9).
+  'Mitsubishi kiểu FX (X/Y)': addrOf((i) => `X${i.toString(8)}`, (i) => `Y${i.toString(8)}`, (i) => `M${i}`),
+  'Siemens kiểu S7-1200 (I0.0/Q0.0)': addrOf((i) => `I${Math.floor(i / 8)}.${i % 8}`, (i) => `Q${Math.floor(i / 8)}.${i % 8}`, (i) => `M${Math.floor(i / 8)}.${i % 8}`),
+  'Omron kiểu CP1E (0.00/100.00)': addrOf((i) => `${Math.floor(i / 12)}.${pad2(i % 12)}`, (i) => `${100 + Math.floor(i / 8)}.${pad2(i % 8)}`, (i) => `W${Math.floor(i / 8)}.${pad2(i % 8)}`),
+  'Delta kiểu DVP (X/Y)': addrOf((i) => `X${i.toString(8)}`, (i) => `Y${i.toString(8)}`, (i) => `M${i}`),
+  'Schneider kiểu M221 (%I/%Q)': addrOf((i) => `%I0.${i}`, (i) => `%Q0.${i}`, (i) => `%M${i}`),
+  'LS kiểu XBC (P00/P40)': addrOf((i) => `P${Math.floor(i / 16)}${hex(i % 16)}`, (i) => `P${4 + Math.floor(i / 16)}${hex(i % 16)}`, (i) => `M${i}`),
+  [LOGO_STYLE]: addrOf((i) => `I${i + 1}`, (i) => `Q${i + 1}`, (i) => `M${i + 1}`),
+  [ZELIO_STYLE]: addrOf((i) => `I${i + 1}`, (i) => `Q${i + 1}`, (i) => `M${i + 1}`),
 };
 
 const plcPins = (a: PlcAddr, com: string, outCom: string, power: [string, string]): Record<string, string> => {
   const r: Record<string, string> = { L: power[0], N: power[1], IC: com, '1L': outCom };
-  a.inputs.forEach((n, i) => (r[`I${i}`] = n));
-  a.outputs.forEach((n, i) => (r[`Q${i}`] = n));
+  // Nhãn chỉ cho các chân có thật ở mã lớn nhất (24 ngõ vào, 16 ngõ ra).
+  a.inputs.slice(0, 24).forEach((n, i) => (r[`I${i}`] = n));
+  a.outputs.slice(0, 16).forEach((n, i) => (r[`Q${i}`] = n));
   return r;
 };
 
-const plcParams = (a: PlcAddr, supply: string) => ({
+const plcParams = (a: PlcAddr, supply: string, nIn = 4, nOut = 4, outKind = 'RƠ LE') => ({
   supply,
-  ioIn: `${a.inputs[0]} - ${a.inputs[3]}`,
-  ioOut: `${a.outputs[0]} - ${a.outputs[3]} (RƠ LE)`,
+  ioIn: `${a.inputs[0]} - ${a.inputs[nIn - 1]}`,
+  ioOut: `${a.outputs[0]} - ${a.outputs[nOut - 1]} (${outKind})`,
 });
 
 export const PLC_MODELS: ModelPreset[] = [
   {
     name: GENERIC_PLC,
     brand: 'BATELECTRIC',
-    note: 'PLC mô phỏng tổng quát: I0-I3, Q0-Q3 (rơ-le), nhớ M0-M7, định thời T1-T4.',
+    note: 'PLC mô phỏng tổng quát: I0-I3, Q0-Q3 (rơ-le), nhớ M0-M31, định thời T1-T8, bộ đếm C1-C8, thanh ghi D0-D31.',
     params: plcParams(PLC_ADDR[GENERIC_PLC], '220 V AC'),
   },
   {
@@ -223,6 +240,20 @@ export const PLC_MODELS: ModelPreset[] = [
     pinLabels: plcPins(PLC_ADDR['LS kiểu XBC (P00/P40)'], 'COM', 'COM', ['L', 'N']),
     params: plcParams(PLC_ADDR['LS kiểu XBC (P00/P40)'], '220 V AC'),
   },
+  {
+    name: LOGO_STYLE,
+    brand: 'Siemens',
+    note: PLC_NOTE + ' Kiểu LOGO! đánh số từ 1 (I1, Q1): ở kiểu này I1 là ngõ vào thứ nhất, KHÔNG viết địa chỉ chung I0/Q0 trong cùng chương trình.',
+    pinLabels: plcPins(PLC_ADDR[LOGO_STYLE], 'N', 'Q', ['L1', 'N']),
+    params: plcParams(PLC_ADDR[LOGO_STYLE], '220 V AC'),
+  },
+  {
+    name: ZELIO_STYLE,
+    brand: 'Schneider',
+    note: PLC_NOTE + ' Kiểu Zelio đánh số từ 1 (I1, Q1): ở kiểu này I1 là ngõ vào thứ nhất, KHÔNG viết địa chỉ chung I0/Q0 trong cùng chương trình.',
+    pinLabels: plcPins(PLC_ADDR[ZELIO_STYLE], 'COM', 'COM', ['+24V', '0V']),
+    params: plcParams(PLC_ADDR[ZELIO_STYLE], '24 V DC'),
+  },
 ];
 
 export const MODEL_PARAM = 'model';
@@ -230,10 +261,10 @@ export const modelNames = (list: ModelPreset[]) => list.map((m) => m.name);
 
 const REGISTRY: Record<string, ModelPreset[]> = { vfd: VFD_MODELS, plc: PLC_MODELS };
 
-export const hasModels = (type: string) => type in REGISTRY;
+export const hasModels = (type: string) => kindOf(type) in REGISTRY;
 
 export function presetOf(d: { type: string; params: Record<string, string | number> }): ModelPreset | undefined {
-  const list = REGISTRY[d.type];
+  const list = REGISTRY[kindOf(d.type)];
   if (!list) return undefined;
   const name = String(d.params[MODEL_PARAM] ?? '');
   return list.find((m) => m.name === name);
@@ -241,7 +272,7 @@ export function presetOf(d: { type: string; params: Record<string, string | numb
 
 /** Thông số đặt thêm khi chọn một mẫu (rỗng nếu không phải thiết bị có mẫu). */
 export function presetParams(type: string, name: string): Record<string, string | number> {
-  const m = REGISTRY[type]?.find((x) => x.name === name);
+  const m = REGISTRY[kindOf(type)]?.find((x) => x.name === name);
   return m ? { ...m.params } : {};
 }
 

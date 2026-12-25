@@ -206,7 +206,7 @@ h2, h3 { margin: 0; }
 .shape-text { pointer-events: none; user-select: none; }
 
 /* ---------- Điện thoại / máy tính bảng ---------- */
-@media (max-width: 899px) {
+@media (max-width: 899px), (max-height: 520px) and (pointer: coarse) {
   .navbar { flex-wrap: wrap; gap: 6px 8px; padding: 6px 10px; }
   .brand-text { display: none; }
   .project-name { flex: 1; width: auto; min-width: 0; }
@@ -355,7 +355,7 @@ fieldset.lock-in { border: 0; margin: 0; padding: 0; min-width: 0; }
 .wire-group.ph-DCP .wire { stroke: #ef4d4d; }
 .wire-group.ph-PE .wire { stroke: #8ad04a; }
 
-@media (max-width: 899px) {
+@media (max-width: 899px), (max-height: 520px) and (pointer: coarse) {
   .btn-menu .lbl { display: none; }
   .run-btn span { display: none; }
   .run-btn { padding: 0 10px; }
@@ -383,7 +383,7 @@ fieldset.lock-in { border: 0; margin: 0; padding: 0; min-width: 0; }
 .toast.ok { border-color: #2fb05e; }
 .toast.error { border-color: var(--danger); background: #2a1716; }
 .menu { max-height: 75vh; }
-@media (max-width: 899px) { .save-state { display: none; } }
+@media (max-width: 899px), (max-height: 520px) and (pointer: coarse) { .save-state { display: none; } }
 
 .field.prog { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; line-height: 1.45; resize: vertical; min-height: 120px; white-space: pre; }
 
@@ -502,7 +502,7 @@ fieldset.lock-in { border: 0; margin: 0; padding: 0; min-width: 0; }
 .lib-tabs { width: 84px; flex: none; background: #f1f4f6; display: flex; flex-direction: column; overflow-y: auto; }
 .lib-tabs button { background: transparent; border: 0; padding: 14px 6px; font-size: 13px; line-height: 1.25; font-weight: 600; color: #374151; text-align: center; min-height: 52px; }
 .lib-tabs button.on { background: #fff; color: #0fa968; }
-@media (max-width: 899px) {
+@media (max-width: 899px), (max-height: 520px) and (pointer: coarse) {
   .library-wrap { width: min(94vw, 460px); }
 }
 
@@ -572,7 +572,7 @@ fieldset.lock-in { border: 0; margin: 0; padding: 0; min-width: 0; }
 @media (pointer: coarse) { .kp-key { min-height: 46px; } }
 
 /* ============ 0.12.1: tối ưu điện thoại ============ */
-@media (max-width: 899px) {
+@media (max-width: 899px), (max-height: 520px) and (pointer: coarse) {
   /* Thanh công cụ: cuộn ngang thay vì bị cắt hai đầu */
   .toolbar {
     left: 8px; right: 8px; transform: none; max-width: none; justify-content: flex-start;
@@ -614,7 +614,7 @@ fieldset.lock-in { border: 0; margin: 0; padding: 0; min-width: 0; }
 .wp-custom input[type=color] { width: 44px; height: 36px; padding: 0; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; }
 .wire-color-btn { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line2, #cbd5e1); background: #fff; color: #334155; border-radius: 8px; padding: 2px 8px; font-size: 12px; cursor: pointer; min-height: 36px; }
 .wire-pick-btn { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 8px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; color: #334155; font-size: 13px; cursor: pointer; }
-@media (max-width: 899px) { .sheet-modal { align-items: end; padding: 0; } .sheet-modal .modal { border-radius: 16px 16px 0 0; max-height: 88dvh; } }
+@media (max-width: 899px), (max-height: 520px) and (pointer: coarse) { .sheet-modal { align-items: end; padding: 0; } .sheet-modal .modal { border-radius: 16px 16px 0 0; max-height: 88dvh; } }
 
 /* Băng tải: nét đứt trên dây băng chạy khi thiết bị hoạt động, theo chiều quay */
 .is-active .belt-run { animation: beltrun 0.9s linear infinite; }
@@ -676,3 +676,150 @@ fieldset.lock-in { border: 0; margin: 0; padding: 0; min-width: 0; }
 .blink { animation: bx-blink 0.8s linear infinite; }
 
 .wire-dc-label { fill: #1f2937; paint-order: stroke; stroke: #fff; stroke-width: 3px; stroke-linejoin: round; font-weight: 700; pointer-events: none; }
+
+/* Âm thanh mô phỏng */
+.menu.sound-pop { width: min(270px, calc(100vw - 20px)); padding: 10px; }
+.sound-row { display: flex; align-items: center; gap: 10px; padding: 6px 4px; font-size: 13px; }
+.sound-row input[type=range] { flex: 1; min-width: 0; }
+.sound-note { margin: 6px 4px 2px; font-size: 11.5px; color: var(--muted, #98a0ad); line-height: 1.4; }
+@media (max-width: 760px) {
+  .menu.sound-pop { position: fixed; top: 64px; left: 10px; right: 10px; width: auto; }
+}
+.seg { flex: none; }
+.wire-color-btn { white-space: nowrap; flex: 0 1 auto; min-width: 0; }
+.wire-color-btn span { overflow: hidden; text-overflow: ellipsis; }
+
+/* ============ 0.40.0: tối ưu iPhone ============ */
+.zoom-float { display: none; }
+.zoom-group { display: contents; }
+@media (max-width: 899px), (max-height: 520px) and (pointer: coarse) {
+  .zoom-inline { display: none; }
+  .zoom-float {
+    display: flex; flex-direction: column; align-items: center; gap: 2px; position: absolute; z-index: 5;
+    right: 8px; top: 64px; padding: 3px; border-radius: 10px; background: rgba(255, 255, 255, .94);
+    border: 1px solid var(--line2); box-shadow: 0 2px 10px rgba(20, 30, 50, .18);
+  }
+  .zoom-float .icon-btn { color: var(--text); min-width: 40px; min-height: 40px; }
+  .zoom-float .zoom-pct { min-width: 0; font-size: 11px; color: #475569; }
+  /* Thanh công cụ gọn: nhãn màu dây ẩn bớt, vừa một hàng */
+  .wire-color-btn .wc-label { display: none; }
+  .wire-color-btn { padding: 2px 6px; }
+  .seg-btn { padding: 8px 9px; font-size: 12.5px; }
+  .toolbar { right: 8px; }
+  /* Thanh trên: gọn, đang chạy thì ẩn hoàn tác/làm lại để nút Dừng không rớt hàng */
+  .navbar { gap: 4px 6px; padding-left: max(8px, var(--sal)); padding-right: max(8px, var(--sar)); }
+  .brand-mark { width: 30px; height: 30px; }
+  .navbar[data-running] .ur { display: none; }
+  .view-switch button { min-height: 38px; }
+  /* Nút Thư viện luôn nằm trên bảng mô phỏng, không đè chữ */
+  .fab-lib { bottom: calc(var(--simh, 0px) + 12px); padding: 8px 12px; font-size: 13px; }
+  .has-sel .fab-lib { bottom: calc(var(--simh, 0px) + 80px + var(--sab)); }
+  .has-sel .center .sim-panel:not(.running) { display: none; }
+  .toolbar { right: auto; max-width: calc(100% - 16px); }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .navbar { min-height: 48px; }
+  .brand-mark { width: 28px; height: 28px; }
+  .project-name { flex: 1 1 0; width: auto; min-width: 70px; }
+  .view-switch { flex: none; width: auto; max-width: none; }
+  .view-switch button { padding: 4px 10px; }
+  .run-btn.pause .pz-txt { display: none; }
+  .run-btn.pause { padding: 0; min-width: 44px; justify-content: center; }
+  .toolbar .icon-btn, .zoom-float .icon-btn { min-width: 36px; min-height: 36px; }
+  .seg-btn { min-height: 32px; padding: 4px 8px; }
+  .toolbar { top: 6px; }
+  .zoom-float { top: 56px; flex-direction: row; right: 8px; }
+  .zoom-float .zoom-pct { display: none; }
+  .sim-head { padding: 5px 12px; }
+}
+@media (max-width: 899px), (max-height: 520px) and (pointer: coarse) {
+  .toolbar { padding: 2px; gap: 0; }
+  .toolbar .icon-btn { min-width: 36px; min-height: 36px; width: 36px; height: 36px; }
+  .toolbar .sep { margin: 0 3px; }
+  .seg-btn { padding: 6px 7px; font-size: 12px; min-height: 34px; }
+  .wire-color-btn { min-height: 34px; padding: 2px 5px; }
+  .zoom-float .icon-btn { min-width: 36px; min-height: 36px; width: 36px; height: 36px; }
+}
+
+/* ---- 0.42.0 Giám sát PLC ---- */
+.plc-monitor h4{margin:10px 0 4px;font-size:12px;opacity:.75}
+.plc-row{display:flex;align-items:center;gap:8px;padding:3px 0;font-size:13px}
+.plc-row.forced{background:rgba(234,88,12,.12);border-radius:6px;padding:3px 4px}
+.plc-led{width:12px;height:12px;border-radius:50%;background:#9ca3af;flex:none}
+.plc-led.on{background:#22c55e;box-shadow:0 0 6px #22c55e}
+.plc-force{margin-left:auto;display:flex;gap:4px}
+.plc-force .btn{min-width:34px;padding:4px 8px}
+.plc-warn{color:#ea580c;font-size:12px;margin:6px 0}
+.plc-chips{display:flex;flex-wrap:wrap;gap:4px}
+.plc-chips .chip{padding:2px 8px;border-radius:10px;background:rgba(127,127,127,.18);font-size:12px}
+.plc-chips .chip.on{background:rgba(34,197,94,.3)}
+.plc-line{font-size:13px;padding:1px 0}
+
+/* ---- 0.43.0 Ladder ---- */
+.lad-modal{position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,.55);display:flex;align-items:stretch;justify-content:center;padding:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
+.lad-panel{background:var(--panel,#fff);color:var(--text,#111);border-radius:12px;width:min(1100px,100%);display:flex;flex-direction:column;overflow:hidden}
+.lad-title{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid rgba(127,127,127,.3)}
+.lad-title .btn{margin-left:auto}
+.lad-body{flex:1;overflow:auto;padding:8px 14px}
+.lad-foot{padding:8px 14px;border-top:1px solid rgba(127,127,127,.3)}
+.lad-note{margin:6px 14px;font-size:12px}
+.lad-rung-wrap{padding:6px 0;border-bottom:1px dashed rgba(127,127,127,.3)}
+.lad-rung-head{display:flex;align-items:center;font-size:12px}
+.lad-tools{margin-left:auto;display:flex;gap:4px}
+.lad-tools .btn{padding:2px 8px;min-width:32px}
+.lad-scroll{overflow-x:auto;padding:4px 0}
+.lad-rung{display:flex;align-items:stretch;min-width:max-content}
+.lad-rail{width:4px;background:#16a34a;border-radius:2px;flex:none}
+.lad-branches{display:flex;flex-direction:column;flex:1;position:relative;min-width:80px}
+.lad-branches.multi{border-left:3px solid #16a34a}
+.lad-branches.multi.outon{border-right:3px solid #16a34a}
+.lad-branches.multi:not(.outon){border-right:3px solid #9ca3af}
+.lad-branch{display:flex;align-items:center;min-height:50px}
+.lad-seg{display:flex;align-items:center}
+.lad-wire{height:3px;width:14px;background:#9ca3af;flex:none}
+.lad-wire.grow{flex:1;min-width:14px}
+.lad-wire.on{background:#16a34a}
+.lad-contact{display:flex;flex-direction:column;align-items:center;background:none;border:2px solid transparent;border-radius:6px;padding:0 2px;cursor:pointer;color:inherit}
+.lad-contact svg line{stroke:#9ca3af;stroke-width:3}
+.lad-contact.on svg line,.lad-contact.pass svg line{stroke:#16a34a}
+.lad-contact.sel,.lad-cmp.sel,.lad-out.sel{border-color:#2563eb}
+.lad-name{font-size:12px;font-weight:700}
+.lad-cmp{border:2px solid #9ca3af;border-radius:6px;background:none;padding:4px 8px;font-size:12px;cursor:pointer;color:inherit}
+.lad-cmp.on{border-color:#16a34a;background:rgba(34,197,94,.15)}
+.lad-out{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:90px;padding:4px 10px;border:2px solid #9ca3af;border-radius:8px;background:none;cursor:pointer;color:inherit;font-weight:700;margin:0 4px}
+.lad-out.on{border-color:#16a34a;background:rgba(34,197,94,.2)}
+.lad-out small{font-weight:400;font-size:11px}
+.lad-add{border:1px dashed #9ca3af;background:none;border-radius:6px;font-size:12px;padding:2px 8px;cursor:pointer;color:inherit;margin:0 4px}
+.lad-add.par{align-self:flex-start;margin:4px 0 2px 10px}
+.lad-edit{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 8px;background:rgba(37,99,235,.1);border-radius:8px;margin-top:4px}
+.lad-chk{display:flex;align-items:center;gap:4px;font-size:12px}
+@media (max-width:760px){.lad-modal{padding:0}.lad-panel{border-radius:0}.lad-contact svg{width:34px}}
+
+.guide { margin-top: 14px; border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; background: rgba(214,164,0,0.06); }
+.guide summary { cursor: pointer; font-weight: 700; font-size: 14px; padding: 4px 0; }
+.guide h4 { margin: 10px 0 4px; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.guide ul { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.5; }
+.guide li { margin-bottom: 4px; }
+
+/* ============ 0.50.2: vùng an toàn trái/phải, bàn phím ảo ============ */
+@media (max-width: 899px), (max-height: 520px) and (pointer: coarse) {
+  /* Các khung cố định không nằm trong .app nên tự chừa vùng an toàn trái/phải (xoay ngang). */
+  .props { padding-left: var(--sal); padding-right: var(--sar); bottom: var(--kb, 0px); max-height: min(64dvh, calc(var(--vvh, 100dvh) - 24px)); }
+  html[data-kb] .props { padding-bottom: 0; }
+  .sheet-modal { padding: 0 var(--sar) 0 var(--sal); }
+  .modal-back { bottom: var(--kb, 0px); }
+  .sheet-modal .modal { max-height: min(88dvh, calc(var(--vvh, 100dvh) - 16px)); }
+  .menu.sound-pop { left: max(10px, var(--sal)); right: max(10px, var(--sar)); }
+  .lad-modal { padding-left: var(--sal); padding-right: var(--sar); bottom: var(--kb, 0px); }
+  .toast-zone { bottom: calc(18px + var(--sab) + var(--kb, 0px)); }
+}
+@media (max-width: 760px) {
+  .lad-modal { padding: 0 var(--sar) 0 var(--sal); }
+}
+
+/* Menu thả xuống luôn nằm trên bảng thuộc tính, không dài quá vùng nhìn thấy, cuộn được. */
+@media (max-width: 899px), (max-height: 520px) and (pointer: coarse) {
+  .menu { max-height: calc(var(--vvh, 100dvh) - 72px - var(--sat) - var(--sab)); overflow-y: auto; overscroll-behavior: contain; z-index: 60; }
+  .menu-backdrop { z-index: 55; }
+  .navbar { z-index: 58; }
+}

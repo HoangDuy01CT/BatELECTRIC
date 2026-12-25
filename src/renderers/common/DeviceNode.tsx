@@ -1,3 +1,4 @@
+import { BELT_GEOM, BELT_PUSH_AT } from '../../devices/belt';
 import { memo } from 'react';
 import { deviceBounds, localToWorld, rotateSide, sizeOf } from '../../model/geometry';
 import type { DeviceStatus } from '../../simulation/types';
@@ -63,6 +64,31 @@ function currentText(st: DeviceStatus): string {
   return parts.join(' · ');
 }
 
+/** Thùng hàng của băng tải đa năng: vẽ theo vị trí thật trong mô phỏng, nghiêng cùng khung băng; kích thước theo cỡ thùng. */
+function BeltBoxes({ belt }: { belt: { boxes: { f: number; w: number; h: number }[]; tilt: number; branch?: { f: number; w: number; h: number }[] } }) {
+  const g = BELT_GEOM;
+  const x0 = g.l + g.pad;
+  const span = g.r - g.l - 2 * g.pad;
+  const bx0 = g.l + g.pad + BELT_PUSH_AT * span - 20;
+  const bspan = g.r - bx0 - 16;
+  const pxH = (h: number) => Math.max(12, Math.min(52, h * 120));
+  const crate = (key: string, cx: number, base: number, w: number, h: number, fill: string) => (
+    <g key={key}>
+      <rect x={cx - w / 2} y={base - h} width={w} height={h} rx={2} fill={fill} stroke="#6b4a1f" strokeWidth={1.2} />
+      <rect x={cx - Math.min(5, w / 4)} y={base - h} width={Math.min(10, w / 2)} height={h} fill="#ecd29a" />
+      <rect x={cx - w / 2 + 3} y={base - Math.min(12, h / 2)} width={Math.min(12, w / 3)} height={Math.min(8, h / 3)} rx={1} fill="#fff" stroke="#9a7b3d" strokeWidth={0.6} />
+    </g>
+  );
+  return (
+    <>
+      {belt.branch?.map((b, i) => crate(`b${i}`, bx0 + 8 + b.f * bspan, 176, Math.max(10, b.w * bspan), Math.min(30, pxH(b.h)), '#d9a66a'))}
+      <g transform={`rotate(${-belt.tilt} ${g.l} ${g.y + g.hh / 2})`} pointerEvents="none">
+        {belt.boxes.map((b, i) => crate(`m${i}`, x0 + b.f * span, g.y, Math.max(10, b.w * span), pxH(b.h), '#c8975a'))}
+      </g>
+    </>
+  );
+}
+
 export const DeviceNode = memo(function DeviceNode(props: DeviceNodeProps) {
   const { view, def, device, placement, selected, active = false, style, linked = '', hot = null, source = null, status } = props;
   const isActive = status ? status.active : active;
@@ -87,6 +113,7 @@ export const DeviceNode = memo(function DeviceNode(props: DeviceNodeProps) {
           {shapes.map((s, i) => (
             <ShapeView key={i} shape={s} active={isActive} view={view} dir={status?.dir} speed={status?.speed} params={device.params} readout={status?.readout} bits={status?.bits} tripped={status?.tripped} flags={status?.flags} angle={status?.angle} />
           ))}
+          {view === 'view2d' && status?.belt && <BeltBoxes belt={status.belt} />}
         </g>
       </g>
 

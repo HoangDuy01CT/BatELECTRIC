@@ -1,5 +1,144 @@
 # Nhật ký thay đổi
 
+## 0.50.2 — iPhone: vùng an toàn khi xoay ngang, bàn phím ảo, vuốt cạnh
+
+- Xoay ngang các iPhone lớn (Pro Max, Plus: rộng trên 899 px) trước đây dùng bố cục máy tính nên cột thư viện, khung vẽ và bảng thuộc tính bị chen và tràn khỏi màn hình. Nay điện thoại xoay ngang (cảm ứng, cao tối đa 520 px) dùng bố cục điện thoại.
+- Các khung cố định (bảng thuộc tính kéo lên, hộp thoại dạng sheet, bảng Ladder, menu âm thanh, thông báo) chừa vùng an toàn trái/phải, nên chữ không bị tai thỏ hoặc cạnh bo tròn che khi xoay ngang.
+- Bàn phím ảo: theo dõi vùng nhìn thấy thật (visualViewport); bảng thuộc tính và hộp thoại được đẩy lên trên bàn phím, ô đang gõ được cuộn vào giữa vùng nhìn thấy.
+- Menu thả xuống (Dự án...) nằm trên bảng thuộc tính, không dài quá vùng nhìn thấy và cuộn được.
+- Vuốt cạnh của iOS: chạm cảm ứng sát mép trái/phải (18 px) trên khung vẽ chỉ kéo cuộn khung, không bắt đầu kéo thiết bị hay chân dây. Khi chạy như ứng dụng đã cài lên màn hình chính, cử chỉ vuốt quay lại bị chặn và có thông báo.
+- Giới hạn: không web nào tắt được cử chỉ hệ thống của iOS; trong tab Safari thường, vuốt từ mép vẫn quay lại trang trước. Vùng an toàn và bàn phím chỉ kiểm tra bằng giả lập (đặt số vùng an toàn thủ công, đặt chiều cao bàn phím thủ công), chưa thử trên iPhone thật. Chưa sửa mục "chừa vùng an toàn trên bị tính hai lần" vì cần ảnh từ máy thật.
+
+## 0.50.1 — Hướng dẫn sử dụng các băng tải
+
+- Chọn một băng tải (băng tải thường, đa năng, phân loại, an toàn có cân) thì bảng Thuộc tính có thêm khung "Hướng dẫn sử dụng" (mở sẵn, thu gọn được): cấp điện cho motor và đảo chiều, đấu cảm biến S1/S2 (PNP/NPN), thả thùng và quan sát, bộ gạt, băng nhánh, encoder với HSC, cảm biến khoảng cách AO, dây kéo và lệch băng, cân thùng, thông số nên chỉnh, mẫu để thử, giới hạn cần biết.
+- Nội dung nằm trong `src/devices/conveyorGuide.ts`; có test kiểm tra mọi loại băng đều có hướng dẫn, tên mẫu và tên chân nhắc tới có thật.
+- Không đổi mô phỏng, mã chân hay định dạng dự án.
+
+## 0.50.0 — Băng tải an toàn có cân: dây kéo, lệch băng, bàn cân
+
+- Thiết bị mới `conveyor_safe` "Băng tải an toàn có cân" (nhóm Tải điện, 198 thiết bị); các băng cũ giữ nguyên mã chân. Có đủ tính năng của băng phân loại (S1-S3, gạt Y1-Y2, LS, encoder, AO chiều cao) cộng thêm phần dưới.
+- Dừng khẩn cấp và an toàn: hai dây kéo A, B (ZA1-ZA2, ZB1-ZB2) và hai cảm biến lệch băng trái, phải (MA1-MA2, MB1-MB2) là tiếp điểm thường đóng, mở khi tác động. Phải mắc nối tiếp vào mạch dừng của contactor mới có tác dụng (bài tập đấu dây). Bấm tay nắm DÂY KÉO trên băng để giật (chốt, bấm lần nữa để reset), bấm LỆCH TRÁI/PHẢI để giả lập băng lệch.
+- Cảnh báo: dây kéo đã giật; dây kéo giật quá 1,5 giây mà băng vẫn chạy (báo lỗi, chỉ ra mạch dừng chưa mắc); băng chạy lệch quá thời gian đặt (mặc định 10 s) thì rách mép và kẹt, phải chạy lại mô phỏng.
+- Cân thùng: bàn cân dưới băng (trước bộ gạt), chân AW cho 0–10 V theo khối lượng thùng đè lên bàn (tầm cân đặt được, mặc định 10 kg = 10 V). Thùng nằm một phần trên bàn chỉ tính phần đó nên điện áp tăng, giảm dần theo vị trí. Thông số "cứ mỗi N thùng có 1 thùng thiếu hàng" (nhẹ 60 %) để tập loại thùng sai trọng lượng.
+- Hai mẫu mới (38 mẫu): "Băng tải an toàn: dây kéo dừng khẩn cấp và chống lệch băng" và "Băng tải cân: PLC loại thùng thiếu hàng" (PLC đếm xung encoder, đọc AI0 khi thùng nằm giữa bàn cân, thùng nhẹ hơn 4 kg bị gạt xuống nhánh).
+- Dọn: bỏ cảnh báo "mạch DC hở" giả cho ngõ AO/AW chưa nối dây hoặc đang 0 V.
+- Giới hạn: dây kéo và lệch băng chỉ là tiếp điểm, mạch dừng do người dùng mắc; chỉ có tiếp điểm thường đóng (chưa có tiếp điểm NO); sự cố lệch băng giả lập bằng nút, không tự xảy ra; cân động đọc tổng phần thùng nằm trên bàn, không lọc rung, không hiệu chuẩn, không bù góc dốc; 8 chân an toàn nằm ở cạnh phải nên sơ đồ nguyên lý của thiết bị này cao hơn các băng khác.
+
+## 0.49.0 — Băng tải: thùng nhiều cỡ, tải thật lên motor, cảm biến chiều cao
+
+- Thùng nhiều cỡ (băng tải đa năng và băng phân loại): chọn "Một cỡ", "Xen kẽ nhỏ-vừa-to", "Chỉ thùng nhỏ" hoặc "Chỉ thùng to"; mỗi thùng có chiều dài, khối lượng, chiều cao riêng, chặn nhau theo kích thước thật và vẽ đúng cỡ. Thêm thông số chiều cao thùng cỡ vừa.
+- Cảm biến chiều cao: độ cao lắp S1 và S2 (0 = thấy mọi thùng); thùng thấp hơn độ cao lắp thì cảm biến không thấy.
+- Băng phân loại thêm chân AO: cảm biến khoảng cách tại S1 cho 0–10 V theo chiều cao thùng (tầm đo đặt được, mặc định 0,5 m = 10 V), cần cấp 24 V DC cho +24V và 0V. Nối vào mô-đun AI của PLC để phân loại. Mẫu mới "Băng tải phân loại thùng cao/thấp bằng cảm biến khoảng cách".
+- Tải thật lên động cơ: tải (% công suất định mức) tính từ khối lượng thùng, ma sát mặt băng (cao su/PVC/con lăn), góc dốc và tốc độ băng. Dòng motor, công suất thay đổi theo tải; trên 100 % có cảnh báo, trên 160 % băng chậm lại; để lâu không có rơ-le nhiệt thì cuộn dây cháy theo mô hình nhiệt có sẵn.
+- Sửa lỗi: khi băng tải có cảm biến đang sáng (đóng mạch 24 V) thì dòng và công suất động cơ bị mất khỏi bảng đọc số; nay giữ đúng số liệu động cơ.
+- Giới hạn: tải động cơ là ước tính theo công suất cơ (hiệu suất cố định 85 %), không mô phỏng mô-men khởi động theo tải; cảm biến khoảng cách luôn đo tại vị trí S1 và chỉ báo chiều cao tối đa của thùng dưới nó; thùng chưa có khối lượng khác nhau ngẫu nhiên, chỉ theo mẫu xen kẽ cố định.
+
+## 0.48.0 — Băng tải phân loại: bộ gạt, băng nhánh, encoder
+
+- Thiết bị mới `conveyor_sort` "Băng tải phân loại" (nhóm Tải điện); băng tải cũ và băng tải đa năng 0.47 giữ nguyên.
+- Bộ gạt: cuộn Y1-Y2 (24 V DC, nối được ngõ ra PLC) có điện thì cần duỗi sau thời gian hành trình đặt được; thùng ở vị trí gạt lúc cần duỗi thì rơi xuống băng nhánh. Hai công tắc hành trình LS1 (thụt) và LS2 (duỗi) có chân ra thật.
+- Băng nhánh bên dưới chạy chung động cơ, có cảm biến S3 ở cuối và bộ đếm riêng; thùng không bị gạt thì đi tiếp băng chính.
+- Encoder: EA có điện khi băng chạy, EB có điện khi chạy thuận; nối EA vào I0-I3 của PLC thì bộ đếm HSC đếm xung theo quãng đường thật (tần số = tốc độ băng / chu vi tang × số xung mỗi vòng). Băng chạy nghịch thì bộ đếm HSC đếm lùi, không xuống dưới 0.
+- Mẫu mới "Băng tải phân loại: PLC gạt thùng theo encoder": PLC reset HSC bằng S1, đếm xung và gạt đúng chỗ khi bật công tắc chọn.
+- Giới hạn: gạt vẽ dạng cần đẩy từ trên xuống (hình nhìn nghiêng) và chỉ một nhánh; encoder đếm theo tần số, không có pha A/B thật nên EB chỉ báo chiều; chưa nối khí nén thật (cuộn gạt là tải điện 8 W, chưa có van, áp suất, tiêu thụ khí); băng nhánh chỉ chạy cùng chiều băng chính.
+
+## 0.47.0 — Băng tải đa năng
+
+- Thiết bị mới `conveyor_pro` "Băng tải đa năng" (nhóm Tải điện); băng tải cũ giữ nguyên nên dự án đã lưu vẫn mở được.
+- Thùng hàng thật: nút THẢ trên băng hoặc tự thả theo chu kỳ; thùng chạy theo tốc độ băng, chặn nhau không chồng lên nhau, rơi khỏi băng hoặc dừng ở cuối, được đếm khi đi qua cảm biến phía ra.
+- Hai cảm biến S1, S2 tích hợp (PNP hoặc NPN) có chân ra +24V, 0V, S1, S2 để nối PLC hoặc đèn.
+- Nhiều kiểu: mặt băng cao su, PVC trơn, con lăn; góc nghiêng 0–30° (dốc lớn hơn ma sát thì thùng trượt ngược, có cảnh báo).
+- Tham số thực tế: chiều dài, đường kính tang (tính ra m/s), khối lượng thùng, tải tối đa (quá tải thì băng chậm một nửa), thời gian tăng/giảm tốc, phanh, đầu cấp thùng. Qua biến tần, tần số thấp thì băng chậm.
+- Mẫu mới "Băng tải đa năng: thùng hàng, cảm biến, đếm".
+- Giới hạn: thùng là khối chữ nhật một hàng; chưa có băng 2 tầng, rẽ nhánh, gạt thùng; không tính mô-men và dòng motor theo tải; khi chọn "Dừng ở cuối" thùng xếp hàng đến tối đa 12 thùng, dừng mô phỏng để xoá; thùng chỉ tồn tại trong phiên mô phỏng.
+
+## 0.46.0 — PLC giai đoạn 6: nhớ khi mất điện, watchdog, xuất/nhập chương trình
+
+- Thuộc tính mới "Nhớ khi mất điện": khi bật, thanh ghi D, bộ đếm (giá trị đếm và ngõ ra) và M16–M31 được giữ lại khi PLC mất điện hoặc chuyển STOP rồi nạp lại khi RUN. Các biến khác vẫn về 0. Mặc định "Không" như trước.
+- Thuộc tính "Watchdog (ms)": nếu thời gian quét ước tính vượt giá trị đặt, PLC báo lỗi watchdog, dừng và ngắt ngõ ra. 0 = tắt.
+- Nút "Xuất chương trình" (tệp .txt) và "Nhập chương trình" (chỉ khi chưa chạy mô phỏng, tối đa 200 KB) ở bảng thuộc tính PLC.
+- Giới hạn: vùng nhớ giữ chỉ tồn tại trong phiên mô phỏng đang chạy (dừng mô phỏng thì xoá hết, chưa lưu vào dự án); thời gian quét là ước tính theo số lệnh, không đo thật nên watchdog chỉ mang tính minh hoạ; tệp xuất/nhập là văn bản chương trình, không phải định dạng của hãng PLC.
+
+## 0.45.0 — PLC giai đoạn 5: tương tự, đếm xung tốc độ cao, Modbus
+
+- Mô-đun `plcx_ai4` (4 ngõ vào tương tự 0–10 V, 12 bit 0–4095): đọc trong chương trình bằng `AI0`–`AI7`; bảng giám sát hiện giá trị thô và điện áp, cảnh báo quá thang đo.
+- Thiết bị `pulse_gen` (máy phát xung, tần số đặt, bấm để bật/tắt) và bộ đếm `C1 = HSC(I0, I1, đặt)` đếm tới 2.147.483.647; xung tính theo tần số × thời gian, ngõ HSC là I0–I3 nối với ngõ ra máy phát xung.
+- Mô-đun `plcx_485` (A, B, SG; vai Master/Slave, địa chỉ, baud) và lệnh `MBW(tớ, thanh ghi, giá trị)`, `D3 = MBR(tớ, thanh ghi)`, biến `MBOK`. Trao đổi giữa hai PLC khi A–A, B–B, đúng địa chỉ và baud, PLC tớ đang RUN.
+- Mẫu mới "PLC chủ-tớ Modbus RS485"; mẫu mở rộng ngõ vào/ra giữ nguyên. Bảng giám sát có trạng thái Modbus và ngõ tương tự.
+- Giới hạn: analog chỉ 0–10 V vào (không 4–20 mA, PT100, ngõ ra analog); HSC không có từng xung hay mã hóa A/B/Z; Modbus chỉ giữa hai PLC, tức thời theo chu kỳ quét (không CRC, timeout, thời gian theo baud), chỉ thanh ghi D0–D31, không có coil, chưa nối được với biến tần.
+
+## 0.44.0 – PLC giai đoạn 4: mã hàng thật, sink/source, mô-đun mở rộng
+
+- 12 mã PLC mới trong nhóm "Điều khiển, đóng cắt và bảo vệ", mỗi mã có số ngõ vào/ra riêng và mã chân MỚI (I4.., Q4..); PLC cũ vẫn 4 vào/4 ra, mã chân cũ giữ nguyên nên dự án đã lưu vẫn mở được: Mitsubishi FX3U-14MR (8/6), FX3U-24MR (14/10), FX3U-32MR (16/16); Siemens S7-1200 1212C (8/6) và 1214C (14/10), LOGO! 8 (8/4); Omron CP1E-E20 (12/8), E40 (24/16); Delta DVP-14SS2 (8/6), DVP-24ES2 (14/10); Schneider Zelio SR3B101BD (6/4), SR3B261BD (16/10). Số ngõ lấy theo thông số công bố phổ biến, hãy đối chiếu catalog trước khi dùng thiết kế thật.
+- Địa chỉ theo hãng đúng kiểu thật: Mitsubishi/Delta đánh số bát phân (X0-X7, X10-X17), Siemens I0.0-I1.7, Omron 0.00-0.11 rồi 1.00 và 100.00, LS, LOGO!/Zelio đánh số từ 1 (I1, Q1). Chương trình, bảng giám sát, ép và Ladder đều dùng được cho mọi số ngõ (I0-I31, Q0-Q31).
+- Ngõ vào theo loại: mã có ngõ vào DC chỉ nhận 12-30 V DC, LOGO! nhận xoay chiều; cấp sai loại thì không tác động và báo rõ lý do.
+- Sink/source: bảng giám sát cho biết chung IC đang nối +24 V (sink) hay 0 V (source); ngõ vào chỉ tác động khi nối cực ngược với chung (đúng như đấu dây thật).
+- Mô-đun mở rộng vào/ra (8 vào DC, 8 ra rơ le, 8 vào + 8 ra): đặt "PLC chủ" bằng ký hiệu PLC (để trống thì dùng PLC đầu tiên). Địa chỉ nối tiếp sau CPU, làm tròn lên bội số 8 (CPU 14 vào thì mô-đun đầu là I16, tức X20 ở kiểu Mitsubishi). Mô-đun chạy theo RUN/STOP và ép của PLC chủ.
+- Mẫu mới "PLC FX3U-24MR có mô-đun mở rộng".
+- Giới hạn: mỗi mã chỉ có một chung IC cho mọi ngõ vào và một chung 1L cho mọi ngõ ra; mô-đun mở rộng không có chân nguồn riêng và chưa mô phỏng hỏng ngõ ra quá dòng; không mô phỏng ngõ vào analog, bộ đếm tốc độ cao, module đặc biệt hay giới hạn số mô-đun của từng hãng; Ladder chỉ để xem khi chọn kiểu địa chỉ theo hãng.
+
+
+## 0.43.0 – PLC giai đoạn 3: sơ đồ Ladder (LAD)
+
+- Nút "Mở sơ đồ Ladder" ở thuộc tính PLC (cả khi chạy và chưa chạy). Ladder là cách nhìn thứ hai của CHÍNH chương trình văn bản (không có dữ liệu riêng): sửa bên nào bên kia đổi theo, chú thích // được giữ, dự án cũ mở bình thường.
+- Mỗi lệnh = một nấc: tiếp điểm thường mở / thường đóng nối tiếp, nhánh song song, cuộn ( ), đặt (S), xoá (R), TON/TOF/TP, cạnh lên/xuống, ô so sánh (D0 > 5). Bộ đếm, thanh ghi D, IF...THEN và dòng nhiều lệnh (;) hiện ở dạng xem, sửa bằng văn bản.
+- Khi chạy: tô màu xanh dòng điện theo tiếp điểm/nhánh/nấc, hiện thời gian chạy của timer, giá trị bộ đếm và thanh ghi (giá trị cuối chu kỳ quét).
+- Soạn: bấm tiếp điểm để đổi biến, NO/NC, xoá; thêm tiếp điểm nối tiếp, thêm nhánh song song, đổi kiểu và biến ngõ ra, thời gian timer, thêm/xoá/đổi chỗ nấc.
+- Giới hạn: biểu thức bool được khai triển thành các nhánh song song nên có thể lặp tiếp điểm (ví dụ (I0 OR Q0) AND NOT I1 thành 2 nhánh, mỗi nhánh có NOT I1); biểu thức quá phức tạp (trên 8 nhánh) chỉ xem dưới dạng văn bản; chọn model theo hãng thì Ladder chỉ để xem; chỉ soạn khi chưa chạy mô phỏng.
+
+
+## 0.42.0 – PLC giai đoạn 2: RUN/STOP, giám sát và ép (force)
+
+- Bảng "Giám sát PLC" trong thuộc tính khi đang chạy: công tắc RUN/STOP, trạng thái I0–I3, Q0–Q3 (đèn + giá trị), bộ nhớ M, bộ định thời (thời gian chạy / đặt), bộ đếm (giá trị / đặt), thanh ghi D.
+- STOP: chương trình dừng, mọi ngõ ra Q ngắt, M/T/C/D về 0; RUN: chạy lại từ đầu. Nhãn trên sơ đồ hiện "STOP".
+- Ép (force) ngõ vào I (thay tín hiệu thật) và ngõ ra Q (chỉ có tác dụng khi RUN), có đánh dấu "đang ép", nút Nhả, cảnh báo khi còn ép; nhãn PLC ghi "(đang ép)".
+- Thời gian quét hiển thị là ƯỚC TÍNH theo số lệnh, không phải đo thật.
+- Giới hạn: đổi chương trình chỉ khi dừng mô phỏng; M/T/C/D không giữ nhớ khi STOP; chưa có Ladder (giai đoạn 3).
+- Mã chân và ký hiệu giữ nguyên; dự án cũ mở bình thường.
+
+
+## 0.41.0 - PLC giai đoạn 1: bộ lệnh đầy đủ
+- **Bộ định thời:** thêm TP (xung đúng độ rộng khi có cạnh lên, không bị cắt khi ngõ kích nhả, không kích lại khi đang chạy) bên cạnh TON, TOF; tăng lên T1-T8.
+- **Bộ đếm C1-C8:** `C1 = CTU(đếm, reset, giá trị đặt)`, `CTD(đếm, nạp, giá trị đặt)`, `CTUD(lên, xuống, reset, giá trị đặt)`; đếm theo cạnh lên, ngõ ra C1 đúng khi đạt giá trị đặt (CTD khi về 0), đọc giá trị đếm bằng `C1.CV`.
+- **Cạnh và giữ trạng thái:** `M0 = R_TRIG(I0)` / `F_TRIG` phát xung đúng một chu kỳ quét; `SET Q0 = ...` đặt và giữ, `RESET Q0 = ...` (hoặc RST) xoá.
+- **Thanh ghi số D0-D31:** phép + - * / % có ngoặc và dấu âm, so sánh = <> < > <= >= dùng ngay trong biểu thức bool (ví dụ `Q0 = D0 > 5 AND I1`), đọc `C1.CV` và `T1.ET` (giây đã trôi). `IF điều kiện THEN D0 = D0 + 1` chạy có điều kiện (dùng với D, SET, RESET).
+- Tăng cờ nhớ lên M0-M31. Lỗi cú pháp báo tiếng Việt kèm số dòng và dạng đúng của lệnh.
+- Mạch mẫu mới "PLC đếm số lần nhấn (CTU)". Mô tả cú pháp trong thiết bị và mục chọn hãng/mẫu đã cập nhật.
+- Chương trình cũ chạy y như cũ (cú pháp và tên biến cũ không đổi). 14 test mới (tests/v410.test.ts), tổng 426 test.
+- **Giới hạn:** số học dùng số nguyên có dấu 16 bit (tràn thì kẹp ở -32768 / 32767, chia cho 0 cho kết quả 0 thay vì báo lỗi như PLC thật); chưa có số thực, chưa có RUN/STOP, giám sát và forcing (giai đoạn 2), chưa có ladder (giai đoạn 3); thời gian đặt của timer và giá trị đặt của bộ đếm chỉ nhận số viết sẵn (chưa lấy từ thanh ghi); địa chỉ theo hãng mới chỉ đổi tên I/Q/M, chưa đổi tên D, C, T theo từng hãng; thanh ghi và bộ đếm không giữ khi mất điện nguồn PLC.
+
+## 0.40.0 - Tối ưu cho iPhone
+- **Nút thu phóng không còn bị khuất:** trên điện thoại, nút Thu nhỏ / Phóng to / Căn vừa màn hình (và số % zoom) tách ra thành cụm nổi bên phải; thanh công cụ gọn lại để vừa một hàng, nút chọn màu dây chỉ còn ô màu.
+- **Thanh trên gọn hơn:** khi đang chạy mô phỏng, ẩn Hoàn tác / Làm lại (đang bị khoá) nên nút Tạm dừng và Dừng không còn rớt xuống hàng thứ hai; logo nhỏ lại; chừa lề an toàn hai bên khi xoay ngang.
+- **Xoay ngang:** nút chuyển trang "Sơ đồ 2D / Sơ đồ nguyên lý" không còn bị cắt, nút Tạm dừng chỉ còn biểu tượng, thanh công cụ nhỏ lại và không kéo dài hết chiều ngang.
+- **Căn mạch vừa khung:** "Căn vừa" tính cả phần bị thanh công cụ nổi che và lề nhỏ hơn trên điện thoại, nên mạch không còn bị khuất đầu hoặc đuôi. Cho phép thu nhỏ tới 10 % (trước là 20 %) để mạch cao vẫn hiện đủ. Khi nạp mạch mẫu, mạch tự căn lại sau khi bảng mô phỏng hiện.
+- **Nút "Thư viện"** luôn nằm trên bảng mô phỏng và bảng thuộc tính, không còn đè lên chữ hay bị chìm dưới bảng thuộc tính. Khi chọn thiết bị, bảng giới thiệu mạch mẫu tạm ẩn để dành chỗ cho mạch.
+- **Giới hạn:** chưa thử trên iPhone thật (chỉ giả lập kích thước và cảm ứng của iPhone 14 bằng trình duyệt); vùng an toàn của tai thỏ / thanh Home dùng đúng chuẩn nhưng giả lập không có nên chưa kiểm được bằng ảnh; xoay ngang màn hình thấp nên mạch dọc hiển thị khá nhỏ, nên xoay dọc để xem mạch cao.
+
+## 0.39.1 - Gọn giao diện
+- Bỏ dòng chữ "Đã có sẵn nguồn AC 3 pha G1 / Kéo thêm thiết bị..." giữa vùng làm việc.
+- Bỏ nhãn trang "SƠ ĐỒ 2D / SƠ ĐỒ NGUYÊN LÝ" ở góc vùng làm việc (trùng với hai thẻ chuyển trang trên thanh trên, lại bị thanh công cụ che một phần).
+- Bỏ dòng hướng dẫn "Kéo thả vào vùng làm việc..." ở chân cẩm nang linh kiện (rê chuột vào thiết bị đã có chú thích), giữ lại số phiên bản.
+- Bỏ câu "Chọn một thiết bị ở bất kỳ trang nào..." ở bảng thuộc tính khi chưa chọn gì; giữ số thiết bị/kết nối và bảng phím tắt.
+
+## 0.39.0 - Dự án mới có sẵn nguồn AC 3 pha
+- Mở ứng dụng và bấm "Dự án trống mới" đều có sẵn nguồn AC 3 pha G1 (L1, L2, L3, N, PE) đặt sẵn ở cả Sơ đồ 2D và Sơ đồ nguyên lý.
+- Dự án chỉ có mỗi nguồn mặc định coi như chưa làm gì: không tự lưu vào danh sách dự án, thay bằng mạch mẫu hoặc dự án trống khác không hỏi xác nhận.
+- Dự án đã lưu và mạch mẫu giữ nguyên, không bị thêm nguồn (mạch mẫu đã có nguồn riêng). Nguồn vẫn xoá được và hoàn tác được như thiết bị thường (không khoá cứng).
+- Sửa 2 test cũ vì giả định dự án ban đầu trống; thêm 2 test mới, tổng 412 test.
+
+## 0.38.1 - Đổi tên hai kiểu đi dây
+- Thanh công cụ: "Dây tự động" đổi thành "Đi dây tự động" (chọn chân kết nối A rồi chân B, dây tự đi), "Dây thủ công" đổi thành "Đi dây thủ công" (tự bấm từng điểm gấp khúc). Chú thích khi rê chuột và các câu hướng dẫn trong bảng thuộc tính, chẩn đoán đã đổi theo. Chức năng không đổi.
+
+## 0.38.0 - Âm thanh thiết bị khi mô phỏng
+- Âm thanh tổng hợp bằng Web Audio (không có tệp âm thanh, chạy offline, dùng được trên iPhone). Chỉ phát khi đang chạy mô phỏng; tạm dừng thì im.
+- **Tiếng ngắn khi đổi trạng thái:** contactor/rơ le/timer/phanh hút - nhả (cộp nặng, nhả nhẹ hơn); nút nhấn, công tắc, công tắc hành trình (click); áp tô mát, cầu dao, RCD đóng - cắt; bảo vệ nhảy (tách lớn); cầu chì đứt (nổ + xì); thiết bị hỏng/cháy (nổ + lép bép); van điện từ, xi lanh khí nén/thuỷ lực (tách, xì khí); cảm biến (bíp); đèn và thiết bị khác (tích nhẹ); động cơ bật/tắt (ùm nhỏ).
+- **Tiếng chạy liên tục:** động cơ (cao độ theo tốc độ, chạy đà hạ dần khi tắt), biến tần/khởi động mềm/bộ nguồn (rít theo tần số ra), biến áp (ù 100 Hz), đèn huỳnh quang, còi (bíp ngắt quãng). Tối đa 8 tiếng liên tục, nhiều thiết bị cùng loại tự giảm âm lượng.
+- Nút loa trên thanh trên: bật/tắt và chỉnh âm lượng, nhớ lại lần sau. Linh kiện thụ động, đồng hồ đo, dây không phát tiếng.
+- 7 test mới (tests/v380.test.ts), tổng 410 test.
+- **Giới hạn:** âm thanh là mô phỏng gần đúng cho dễ nghe, không phải ghi âm thiết bị thật; chưa có âm theo vị trí (trái/phải) hay xa/gần; iPhone cần chạm màn hình một lần mới có tiếng và bị tắt khi gạt công tắc im lặng; tôi chưa nghe được bằng tai, chỉ kiểm tra bằng test và đếm bộ phát âm trong trình duyệt, nên cần bạn nghe thử rồi chỉnh độ to/âm sắc nếu chưa vừa.
+
 ## 0.37.0 - Nhóm 3: điều khiển và PLC (contactor, rơ le, timer, nút nhấn, PLC)
 - **Contactor/rơ le, cuộn dây:** cấp sai điện áp cuộn dây thì hỏng thật: quá áp (>110 %) làm cuộn nóng và cháy sau một thời gian ("HỎNG – cháy cuộn dây"); thấp áp 50-85 % thì không hút được, cuộn bị nung và cháy chậm; contactor xoay chiều đã hút giữ được đến 50 % điện áp (trễ hút - nhả). Thông số "Lõi từ": "Kẹt (không hút)" làm cuộn dòng gấp 8 lần và cháy sau khoảng 30 s.
 - **Contactor, tiếp điểm:** thông số "Mã hàng" (Schneider TeSys D LC1D09-95, ABB AF09-96) tự điền dòng AC-3 và tuổi thọ điện; "Tuổi thọ điện", "Số lần đã đóng cắt" (đếm đóng thật). Hết tuổi thọ thì tiếp điểm chính hàn dính (contactor không nhả, cảnh báo "còn N lần" khi gần hết). Ngắn mạch >12 lần dòng định mức khi chưa có bảo vệ cắt cũng làm hàn tiếp điểm. Dòng tải vượt định mức 105 % có cảnh báo.

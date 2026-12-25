@@ -1,9 +1,11 @@
 import { useRef, useState } from 'react';
 import type { ViewMode } from '../model/types';
 import { useStore } from '../store/useStore';
+import { isStarterOnly } from '../model/circuit';
 import { exportCurrentPng, exportJson, exportPdf, importFile } from '../export/actions';
 import { TEMPLATES } from '../simulation/templates';
 import { Icon } from './icons';
+import { useSound } from '../audio';
 
 const TABS: { id: ViewMode; label: string }[] = [
   { id: 'view2d', label: 'SƠ ĐỒ 2D' },
@@ -22,6 +24,9 @@ export function Navbar() {
   const { startSim, stopSim, loadTemplate, pauseSim, resumeSim } = useStore.getState();
   const paused = useStore((s) => s.simPaused);
   const [menu, setMenu] = useState(false);
+  const [sndOpen, setSndOpen] = useState(false);
+  const sndOn = useSound((s) => s.on);
+  const sndVol = useSound((s) => s.vol);
   const fileRef = useRef<HTMLInputElement>(null);
   const saveState = useStore((s) => s.saveState);
   const { setDialog, persist, notify } = useStore.getState();
@@ -39,12 +44,12 @@ export function Navbar() {
   };
   const choose = (what: string) => {
     // Xác nhận ngay trong menu (không dùng hộp thoại của trình duyệt).
-    if (hasDevices) setPending(what);
+    if (!isStarterOnly(useStore.getState().project)) setPending(what);
     else apply(what);
   };
 
   return (
-    <header className="navbar">
+    <header className="navbar" data-running={running ? "1" : undefined}>
       <div className="brand">
         <img src={`${import.meta.env.BASE_URL}logo-emblem.png`} alt="BATELECTRIC" width={36} height={36} className="brand-mark" />
         <div className="brand-text">
@@ -154,12 +159,33 @@ export function Navbar() {
             </>
           )}
         </div>
-        <button className="icon-btn" onClick={undo} disabled={!canUndo || running} title="Hoàn tác (Ctrl+Z)" aria-label="Hoàn tác">
+        <button className="icon-btn ur" onClick={undo} disabled={!canUndo || running} title="Hoàn tác (Ctrl+Z)" aria-label="Hoàn tác">
           <Icon name="undo" />
         </button>
-        <button className="icon-btn" onClick={redo} disabled={!canRedo || running} title="Làm lại (Ctrl+Y)" aria-label="Làm lại">
+        <button className="icon-btn ur" onClick={redo} disabled={!canRedo || running} title="Làm lại (Ctrl+Y)" aria-label="Làm lại">
           <Icon name="redo" />
         </button>
+        <div className="menu-wrap">
+          <button className="icon-btn" data-act="sound" onClick={() => setSndOpen((v) => !v)} title="Âm thanh mô phỏng" aria-label="Âm thanh mô phỏng" aria-expanded={sndOpen}>
+            <Icon name={sndOn && sndVol > 0 ? 'sound' : 'mute'} />
+          </button>
+          {sndOpen && (
+            <>
+              <div className="menu-backdrop" onClick={() => setSndOpen(false)} />
+              <div className="menu sound-pop" role="dialog" aria-label="Âm thanh">
+                <label className="sound-row">
+                  <input type="checkbox" checked={sndOn} onChange={(e) => useSound.getState().setOn(e.target.checked)} />
+                  <span>Bật âm thanh thiết bị</span>
+                </label>
+                <label className="sound-row">
+                  <span>Âm lượng</span>
+                  <input type="range" min={0} max={1} step={0.05} value={sndVol} disabled={!sndOn} onChange={(e) => useSound.getState().setVol(Number(e.target.value))} aria-label="Âm lượng" />
+                </label>
+                <p className="sound-note">Chỉ phát khi đang chạy mô phỏng. Nếu iPhone không có tiếng, tắt chế độ im lặng (gạt cạnh máy).</p>
+              </div>
+            </>
+          )}
+        </div>
       </div>
 
       {running && (

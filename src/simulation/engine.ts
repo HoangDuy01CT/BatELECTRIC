@@ -1,3 +1,4 @@
+import { beltCfg, emptyBelt, isBelt, isSortBelt, stepBelt } from '../devices/belt';
 import { getDef } from '../devices';
 import { kindOf } from '../devices/variants';
 import { pinKey } from '../model/circuit';
@@ -12,7 +13,7 @@ import { MAGNETIC, breakerTripTime, computeFlow, thermalTripTime } from './curre
 import { MAGNETIC_BAND, ambientFactor, fuseInstantMult, fuseMeltTime, icuAmps, isLsi, isSelectiveRcd, lsiLongTime, lsiOf, rcdSelectiveTime } from './protection';
 import { lifeOf, opsTotal } from '../devices/contactorSeries';
 import type { ConverterSpec, CurveClass, FlowInput, FlowResult, LoadSpec, SourceTerm } from './current';
-import type { DeviceStatus, Phase, SimMessage, SimResult, SimState, TimerState } from './types';
+import type { DeviceStatus, Phase, PlcView, SimMessage, SimResult, SimState, TimerState } from './types';
 
 /**
  * Bộ máy mô phỏng mức logic: xác định chân nào có điện, cuộn dây nào hút, tiếp điểm nào đổi
@@ -25,7 +26,7 @@ const MAX_SETTLE = 60;
 
 /** Thiết bị đã có hành vi trong bộ mô phỏng. Thiết bị ngoài danh sách chỉ vẽ và nối dây, không dẫn điện. */
 export const SIMULATED = new Set([
-  'contactor', 'relay', 'relay_level', 'thermal', 'timer', 'protection', 'vfd', 'plc', 'rectifier', 'psu', 'transformer',
+  'contactor', 'relay', 'relay_level', 'thermal', 'timer', 'protection', 'vfd', 'plc', 'plcx', 'pulse_gen', 'rectifier', 'psu', 'transformer',
   'resistor', 'pot', 'diode', 'led', 'zener', 'pb_start', 'pb_stop', 'estop', 'selector', 'limit', 'lamp', 'lamp_green', 'lamp_red', 'lamp_yellow', 'bulb', 'fluorescent', 'buzzer', 'motor3', 'motor1', 'motor3_kdb', 'motor_2speed', 'motor_dc', 'motor_vibration',
   'source_ac3', 'source_ac1', 'source_dc', 'mcb', 'mccb', 'acb', 'rcd', 'rcbo', 'mpcb', 'fuse',
   'terminal', 'pe_terminal', 'busbar',
@@ -85,11 +86,11 @@ export function createSim(project: CircuitProject): SimState {
 }
 
 /** Hộp nút nhấn: số nút; trạng thái từng nút lưu ở `inputs["<id>:<số nút>"]`. */
-export const BOX_BUTTONS: Record<string, number> = { pb_box2: 2, pb_box3: 3 };
+export const BOX_BUTTONS: Record<string, number> = { pb_box2: 2, pb_box3: 3, conveyor_pro: 1, conveyor_sort: 1, conveyor_safe: 5 };
 const MOMENTARY = ['pb_start', 'pb_stop', 'pb_mom_g', 'pb_mom_r', 'lim_mom', 'foot_no', 'foot_nc'];
 export const isMomentary = (type: string) => MOMENTARY.includes(type) || type in BOX_BUTTONS;
 export const isToggle = (type: string) =>
-  ['selector', 'limit', 'sw1', 'sw3', 'sw_mid', 'keycard', 'socket_gfci', 'pb_lat_g', 'pb_lat_r', 'lim_latch', 'revsw', 'mcb', 'mccb', 'acb', 'rcd', 'rcbo', 'mpcb', 'isolator', 'estop', 'thermal', ...DETECTORS, 'pressure_sw'].includes(kindOf(type));
+  ['selector', 'limit', 'sw1', 'sw3', 'sw_mid', 'keycard', 'socket_gfci', 'pb_lat_g', 'pb_lat_r', 'lim_latch', 'revsw', 'mcb', 'mccb', 'acb', 'rcd', 'rcbo', 'mpcb', 'isolator', 'estop', 'thermal', ...DETECTORS, 'pressure_sw', 'pulse_gen'].includes(kindOf(type));
 
 /** Cảm biến 3 dây (BN, BK, BU) có ngõ ra rời rạc; trạng thái "có vật / có nước" do người dùng bật tắt khi chạy mô phỏng. */
 const DETECTORS = ['proximity', 'photo', 'level', 'laser'];
@@ -444,6 +445,35 @@ function internalLinks(d: DeviceInstance, sim: SimState): [string, string][] {
     case 'selector':
       links.push(inp ? ['COM', 'P1'] : ['COM', 'P0']);
       break;
+    case 'motor3_kdb': {
+      if (!isBelt(d.type)) break;
+      // Cảm biến S1, S2, S3: PNP nối +24V ra chân S khi có thùng; NPN nối 0V.
+      const b = sim.belt?.[d.id];
+      const from = beltCfg(d).pnp ? 'P' : 'N';
+      if (b?.s1) links.push([from, 'O1']);
+      if (b?.s2) links.push([from, 'O2']);
+      if (d.type === 'conveyor_safe') {
+        // Tiếp điểm thường đóng: dây kéo A, B và cảm biến lệch băng trái, phải (mở khi tác động).
+        const st = b ?? emptyBelt();
+        if (!st.zA) links.push(['ZA1', 'ZA2']);
+        if (!st.zB) links.push(['ZB1', 'ZB2']);
+        if (!st.dA) links.push(['MA1', 'MA2']);
+        if (!st.dB) links.push(['MB1', 'MB2']);
+      }
+      if (isSortBelt(d.type) && b) {
+        if (b.s3) links.push([from, 'O3']);
+        if ((b.p ?? 0) <= 0.02) links.push([from, 'LS1']);
+        if ((b.p ?? 0) >= 0.98) links.push([from, 'LS2']);
+        // Encoder: EA có điện khi băng chạy, EB có điện khi chạy thuận (chỉ báo chiều).
+        if (Math.abs(b.v) > 0.005) links.push([from, 'EA']);
+        if (b.v > 0.005) links.push([from, 'EB']);
+      }
+      break;
+    }
+    case 'pulse_gen':
+      // Khi bật, ngõ ra OUT ở mức cao (nối với P); tần số xung được dùng riêng cho bộ đếm tốc độ cao.
+      if (inp) links.push(['P', 'OUT']);
+      break;
     case 'limit':
       links.push(inp ? ['COM', 'NO'] : ['COM', 'NC']);
       break;
@@ -580,13 +610,19 @@ function internalLinks(d: DeviceInstance, sim: SimState): [string, string][] {
       else if (d.params.center === 'Cấp áp') links.push(['1', '2'], ['1', '4']);
       break;
     }
+    case 'plcx': {
+      // Trạng thái ngõ ra do PLC chủ ghi sang (bản sao đã tính cả ép).
+      const v = sim.plc[d.id];
+      for (let n = 0; n < plcIO(d).nOut; n++) if (v?.RUN && v[`Q${n}`]) links.push([`Q${n}`, '1L']);
+      break;
+    }
     case 'plc': {
       const v = sim.plc[d.id];
-      for (let n = 0; n < 4; n++) {
+      for (let n = 0; n < plcIO(d).nOut; n++) {
         const f = sim.trips?.[`${d.id}#Q${n}`];
         if (f?.startsWith('HỎNG')) {
           if (f.includes('hàn')) links.push([`Q${n}`, '1L']); // tiếp điểm rơ le đầu ra bị hàn: luôn đóng
-        } else if (v?.RUN && v[`Q${n}`]) links.push([`Q${n}`, '1L']);
+        } else if (v?.RUN && (sim.inputs[`${d.id}#fQ${n}`] ? !!sim.inputs[`${d.id}#vQ${n}`] : v[`Q${n}`])) links.push([`Q${n}`, '1L']);
       }
       break;
     }
@@ -698,6 +734,16 @@ function derivedSources(project: CircuitProject, net0: Net, sim: SimState) {
     } else if (d.type === 'rectifier') {
       const v = voltageBetween(project, net0, comp(id, 'AC1'), comp(id, 'AC2'));
       if (v && v.kind === 'AC') emit(d, 'source_dc', v.v * 0.9, ['DC+', 'DC-'], ['DC+', 'DC-']);
+    } else if (isSortBelt(d.type)) {
+      // Cảm biến khoảng cách tại S1: 0-10 V theo chiều cao thùng dưới cảm biến (cần cấp 24 V DC giữa +24V và 0V).
+      const sup = voltageBetween(project, net0, comp(id, 'P'), comp(id, 'N'));
+      if (sup && sup.kind === 'DC' && sup.v >= 18) {
+        const c = beltCfg(d);
+        const hg = sim.belt?.[id]?.hgt ?? 0;
+        derived.set(id, { volts: Math.max(0, Math.min(10, (10 * hg) / c.range)), kind: 'DC' });
+        // Bàn cân (băng an toàn): 0-10 V theo khối lượng đè lên bàn.
+        if (c.safe) derived.set(`${id}#w`, { volts: Math.max(0, Math.min(10, (10 * (sim.belt?.[id]?.wt ?? 0)) / c.wRange)), kind: 'DC' });
+      }
     } else if (d.type === 'softstart') {
       const s = softState(project, net0, d, sim);
       if (s.inV !== null && (s.run || s.stopping)) {
@@ -1343,6 +1389,39 @@ const motionList = (project: CircuitProject) => project.order.filter((id) => MOT
  * Chế độ định vị: mỗi sườn lên của lệnh cộng thêm một đoạn góc vào góc đích; tốc độ theo hình thang
  * (tăng tốc, chạy đều, giảm tốc kịp dừng đúng đích). Mất điện / báo lỗi / ENA: trục dừng ngay (chưa mô phỏng chạy đà).
  */
+/** Băng tải đa năng: tính chuyển động thùng theo chạy/dừng của motor trong từng bước nhỏ. */
+function beltStep(project: CircuitProject, sim: SimState, dt: number): SimState {
+  const ids = project.order.filter((id) => isBelt(project.devices[id].type));
+  if (ids.length === 0) return sim;
+  const net = buildNet(project, sim);
+  const dc = ids.some((id) => isSortBelt(project.devices[id].type)) ? dcOf(project, net) : null;
+  const belt = { ...(sim.belt ?? {}) };
+  let inputs = sim.inputs;
+  let changed = false;
+  for (const id of ids) {
+    const d = project.devices[id];
+    const c = beltCfg(d);
+    const m = evalMotorKdb(project, net, d);
+    const feed = !!sim.inputs[`${id}:1`];
+    const run = { run: m.run, dir: m.dir, speed: m.speed };
+    let cur = belt[id] ?? emptyBelt();
+    const n = dt > 0 ? Math.ceil(dt / 0.02) : 1;
+    const h = dt > 0 ? dt / n : 0;
+    let coil = false;
+    if (c.sort && dc) {
+      const vv = dc.between(id, 'Y1', 'Y2');
+      coil = vv !== null && Math.abs(vv) >= 0.6 * c.coilV;
+    }
+    const bt = c.safe ? [2, 3, 4, 5].reduce((a, k, i) => a | (sim.inputs[`${id}:${k}`] ? 1 << i : 0), 0) : 0;
+    for (let k = 0; k < n; k++) cur = stepBelt(c, cur, run, feed, h, coil, bt);
+    if (JSON.stringify(cur) !== JSON.stringify(belt[id])) {
+      belt[id] = cur;
+      changed = true;
+    }
+  }
+  return changed ? { ...sim, belt, inputs } : sim;
+}
+
 function motionStep(project: CircuitProject, sim: SimState, dt: number): SimState {
   if (dt <= 0.025) return motionOnce(project, sim, dt, 0);
   // Chia nhỏ để đồ thị có nhiều mẫu và hình thang không bị thô khi một nhịp mô phỏng dài.
@@ -1487,6 +1566,7 @@ function lampDrive(project: CircuitProject, net: Net, d: DeviceInstance): { st: 
 
 function timerTick(t: TimerState | undefined, mode: string, delay: number, powered: boolean, dt: number): TimerState {
   const cur = t ?? { powered: false, elapsed: 0, out: false };
+  if (mode === 'PULSE') return pulseTick(t, delay, powered, dt);
   if (mode === 'OFF-delay') {
     if (powered) return { powered: true, elapsed: 0, out: true };
     if (!cur.out) return { powered: false, elapsed: 0, out: false };
@@ -1496,6 +1576,16 @@ function timerTick(t: TimerState | undefined, mode: string, delay: number, power
   if (!powered) return { powered: false, elapsed: 0, out: false };
   const elapsed = cur.powered ? cur.elapsed + dt : 0;
   return { powered: true, elapsed, out: elapsed >= delay };
+}
+/** Bộ định thời xung TP: cạnh lên của ngõ kích tạo xung rộng đúng `delay` giây, không bị cắt khi ngõ kích nhả. */
+function pulseTick(t: TimerState | undefined, delay: number, powered: boolean, dt: number): TimerState {
+  const cur = t ?? { powered: false, elapsed: 0, out: false };
+  if (cur.out) {
+    const elapsed = cur.elapsed + dt;
+    return { powered, elapsed, out: elapsed < delay };
+  }
+  if (powered && !cur.powered && delay > 0) return { powered: true, elapsed: 0, out: true };
+  return { powered, elapsed: cur.out ? cur.elapsed : 0, out: false };
 }
 
 /** Timer đôi (timer_twin): cấu hình T1, T2 và pha hiện tại theo thời gian đã có điện cuộn. */
@@ -1638,6 +1728,53 @@ function sensorTarget(project: CircuitProject, sim: SimState, d: DeviceInstance)
 
 /* ---------------------------- PLC ---------------------------- */
 
+/** Số ngõ vào / ngõ ra thật của một PLC (đếm theo chân I0.., Q0.. của mã hàng). */
+export function plcIO(d: DeviceInstance): { nIn: number; nOut: number } {
+  const pins = getDef(d.type).pins;
+  return { nIn: pins.filter((p) => /^I\d+$/.test(p.id)).length, nOut: pins.filter((p) => /^Q\d+$/.test(p.id)).length };
+}
+
+const ceil8 = (n: number) => Math.ceil(n / 8) * 8;
+
+/** PLC chủ của một mô-đun mở rộng: theo thông số "host" (ký hiệu PLC); để trống thì lấy PLC đầu tiên trong dự án. */
+function hostOf(project: CircuitProject, x: DeviceInstance): DeviceInstance | undefined {
+  const tag = String(x.params.host ?? '').trim().toLowerCase();
+  const plcs = project.order.map((i) => project.devices[i]).filter((d) => kindOf(d.type) === 'plc');
+  return tag ? plcs.find((d) => d.tag.toLowerCase() === tag) : plcs[0];
+}
+
+export interface PlcExpansion { dev: DeviceInstance; baseIn: number; baseOut: number; nIn: number; nOut: number }
+
+/**
+ * Các mô-đun mở rộng gắn vào một PLC. Địa chỉ nối tiếp sau ngõ của CPU, mỗi khối làm tròn lên bội số 8
+ * (như cách đánh số của FX/S7: CPU 14 vào thì mô-đun đầu bắt đầu ở ngõ vào thứ 16).
+ */
+export function plcExpansions(project: CircuitProject, host: DeviceInstance): PlcExpansion[] {
+  const { nIn, nOut } = plcIO(host);
+  let bi = ceil8(nIn);
+  let bo = ceil8(nOut);
+  const list: PlcExpansion[] = [];
+  for (const id of project.order) {
+    const dev = project.devices[id];
+    if (kindOf(dev.type) !== 'plcx' || hostOf(project, dev)?.id !== host.id) continue;
+    const io = plcIO(dev);
+    list.push({ dev, baseIn: bi, baseOut: bo, ...io });
+    bi += ceil8(io.nIn);
+    bo += ceil8(io.nOut);
+  }
+  return list;
+}
+
+/** Tổng số ngõ vào / ra mà chương trình của PLC nhìn thấy (CPU + mô-đun mở rộng). */
+export function plcSpan(project: CircuitProject, host: DeviceInstance): { totalIn: number; totalOut: number } {
+  const io = plcIO(host);
+  const ex = plcExpansions(project, host);
+  return {
+    totalIn: ex.filter((e) => e.nIn).length ? Math.max(io.nIn, ...ex.filter((e) => e.nIn).map((e) => e.baseIn + e.nIn)) : io.nIn,
+    totalOut: ex.filter((e) => e.nOut).length ? Math.max(io.nOut, ...ex.filter((e) => e.nOut).map((e) => e.baseOut + e.nOut)) : io.nOut,
+  };
+}
+
 /** PLC có điện cấp không (L-N đúng loại và điện áp theo "Nguồn cấp"). */
 function plcPowered(project: CircuitProject, net: Net, d: DeviceInstance): boolean {
   const v = voltageBetween(
@@ -1651,31 +1788,186 @@ function plcPowered(project: CircuitProject, net: Net, d: DeviceInstance): boole
   return dc ? v.kind === 'DC' && near(v.v, 24) : v.kind === 'AC' && near(v.v, 220);
 }
 
-/** Ngõ vào số: có điện áp giữa Ix và IC (xoay chiều 100-265 V hoặc một chiều 12-30 V). */
-function plcInputs(project: CircuitProject, net: Net, d: DeviceInstance): { on: boolean[]; bad: string[] } {
-  const on: boolean[] = [];
-  const bad: string[] = [];
-  const ic = net.of.get(pinKey({ deviceId: d.id, pinId: 'IC' }));
-  for (let n = 0; n < 4; n++) {
-    const v = voltageBetween(project, net, net.of.get(pinKey({ deviceId: d.id, pinId: `I${n}` })), ic);
-    const ok = !!v && (v.kind === 'AC' ? v.v >= 100 && v.v <= 265 : v.v >= 12 && v.v <= 30);
-    on.push(ok);
-    if (v && !ok) bad.push(`I${n} (${Math.round(v.v)} V ${v.kind})`);
+/** Đọc các ngõ vào của một thiết bị (CPU hoặc mô-đun) vào mảng `on` từ vị trí `base`. */
+function readInputs(project: CircuitProject, net: Net, dev: DeviceInstance, nIn: number, base: number, on: boolean[], bad: string[], tag: string, st: { common?: 'sink' | 'source' }): void {
+  const ic = net.of.get(pinKey({ deviceId: dev.id, pinId: 'IC' }));
+  // Mã hàng có ngõ vào chỉ một chiều (DC) hoặc chỉ xoay chiều (AC); PLC cũ (không có thông số) nhận cả hai.
+  const want = String(dev.params.inkind ?? '');
+  for (let n = 0; n < nIn; n++) {
+    const v = voltageBetween(project, net, net.of.get(pinKey({ deviceId: dev.id, pinId: `I${n}` })), ic);
+    const kindOk = !v || !want || v.kind === want;
+    const ok = !!v && kindOk && (v.kind === 'AC' ? v.v >= 100 && v.v <= 265 : v.v >= 12 && v.v <= 30);
+    on[base + n] = ok;
+    if (ok && v!.kind === 'DC') st.common ??= v!.pb === 'DC+' ? 'sink' : 'source';
+    if (v && !ok) bad.push(`${tag}.I${n} (${Math.round(v.v)} V ${v.kind}${kindOk ? '' : `, ngõ vào của mã này chỉ nhận ${want}`})`);
   }
-  return { on, bad };
+}
+
+/** Ngõ vào số: có điện áp giữa Ix và IC (xoay chiều 100-265 V hoặc một chiều 12-30 V), gồm cả mô-đun mở rộng. */
+function plcInputs(project: CircuitProject, net: Net, d: DeviceInstance): { on: boolean[]; bad: string[]; common?: 'sink' | 'source' } {
+  const { totalIn } = plcSpan(project, d);
+  const on: boolean[] = Array.from({ length: totalIn }, () => false);
+  const bad: string[] = [];
+  const st: { common?: 'sink' | 'source' } = {};
+  readInputs(project, net, d, plcIO(d).nIn, 0, on, bad, d.tag, st);
+  for (const e of plcExpansions(project, d)) readInputs(project, net, e.dev, e.nIn, e.baseIn, on, bad, e.dev.tag, st);
+  return { on, bad, common: st.common };
 }
 
 /** Một chu kỳ quét; trả về trạng thái mới nếu có gì đổi, ngược lại null. */
+/** Tần số xung (Hz) đang cấp vào ngõ vào In của PLC: thiết bị phát xung đang bật có OUT cùng mạng với chân In. */
+function plcHz(project: CircuitProject, net: Net, sim: SimState, d: DeviceInstance, n: number): number {
+  const pin = net.of.get(pinKey({ deviceId: d.id, pinId: `I${n}` }));
+  if (pin === undefined) return 0;
+  let hz = 0;
+  for (const id of project.order) {
+    const g = project.devices[id];
+    if (g.type !== 'pulse_gen' || !sim.inputs[id]) continue;
+    if (net.of.get(pinKey({ deviceId: id, pinId: 'OUT' })) === pin) hz = Math.max(hz, num(g.params.freq, 1000));
+  }
+  // Encoder của băng tải phân loại: tần số = tốc độ băng / chu vi tang × số xung mỗi vòng; âm khi băng chạy nghịch.
+  for (const id of project.order) {
+    const g = project.devices[id];
+    if (!isSortBelt(g.type)) continue;
+    if (net.of.get(pinKey({ deviceId: id, pinId: 'EA' })) !== pin) continue;
+    const b = sim.belt?.[id];
+    if (!b || Math.abs(b.v) < 1e-4) continue;
+    const dia = Math.max(0.02, num(g.params.drum, 0.1));
+    hz = (b.v / (Math.PI * dia)) * beltCfg(g).ppr;
+  }
+  return hz;
+}
+
+export const ANALOG_FULL = 4095;
+
+/** Ngõ vào analog 0-10 V của các mô-đun AI gắn vào PLC: giá trị số 0-4095 (12 bit) và điện áp thật. */
+export function plcAnalogs(project: CircuitProject, net: Net, host: DeviceInstance): { raw: number; volts: number; over: boolean }[] {
+  const out: { raw: number; volts: number; over: boolean }[] = [];
+  const dc = dcOf(project, net);
+  for (const e of plcExpansions(project, host)) {
+    if (e.dev.type !== 'plcx_ai4') continue;
+    for (let n = 0; n < 4; n++) {
+      const v = dc.between(e.dev.id, `AI${n}`, 'AIC');
+      const volts = v === null ? 0 : v;
+      out.push({ volts, raw: Math.max(0, Math.min(ANALOG_FULL, Math.round((volts / 10) * ANALOG_FULL))), over: volts > 10.5 || volts < -0.5 });
+    }
+  }
+  return out;
+}
+
+/** Bộ đếm tốc độ cao: số đếm tăng theo tần số xung × thời gian của bước mô phỏng (không đếm từng xung). */
+function hscTick(project: CircuitProject, sim: SimState, dt: number): SimState {
+  let plc = sim.plc;
+  for (const id of project.order) {
+    const d = project.devices[id];
+    const v = plc[id];
+    if (kindOf(d.type) !== 'plc' || !v?.RUN) continue;
+    let nv = v;
+    for (const st of compile(plcProgramText(d, String(d.params.program ?? ''))).stmts) {
+      if (st.counter?.type !== 'HSC') continue;
+      const a = st.counter.args[0];
+      if (a.k !== 'var') continue;
+      const hz = Number(nv[`${a.name}#hz`]) || 0;
+      if (hz === 0 || nv[`${st.target}#r`]) continue;
+      const f = Math.max(0, (Number(nv[`${st.target}#f`]) || 0) + hz * dt);
+      const cv = Math.min(2147483647, Math.floor(f));
+      nv = { ...nv, [`${st.target}#f`]: f, [`${st.target}#cv`]: cv, [st.target]: cv >= st.counter.preset };
+    }
+    if (nv !== v) plc = { ...plc, [id]: nv };
+  }
+  return plc === sim.plc ? sim : { ...sim, plc };
+}
+
+const rs485 = (e: PlcExpansion) => e.dev.type === 'plcx_485';
+export const mbRole = (dev: DeviceInstance): 'Master' | 'Slave' => (String(dev.params.role ?? 'Master') === 'Slave' ? 'Slave' : 'Master');
+const mbBaud = (dev: DeviceInstance) => String(dev.params.baud ?? '9600');
+
+/**
+ * Modbus RTU giữa các PLC qua mô-đun RS485: PLC chủ (Master) ghi/đọc thanh ghi D0-D31 của PLC tớ (Slave) theo địa chỉ tớ.
+ * Điều kiện: A nối A, B nối B (đảo cực thì không thông), cùng tốc độ baud, địa chỉ tớ khớp, PLC tớ có điện và ở RUN.
+ * Đơn giản hoá: mỗi lần quét trao đổi xong ngay (không tính thời gian khung theo baud, không CRC, không timeout/thử lại).
+ */
+function modbusExchange(project: CircuitProject, net: Net, sim: SimState, host: DeviceInstance, prog: ReturnType<typeof compile>, vars: Record<string, boolean | number>): Record<string, Record<string, boolean | number>> {
+  const writeKeys = Object.keys(vars).filter((k) => k.startsWith('MB#w:'));
+  for (const k of Object.keys(vars)) if (k.startsWith('MB#r:') || k === 'MBOK') delete vars[k];
+  if (writeKeys.length === 0 && prog.reads.length === 0) return {};
+  const master = plcExpansions(project, host).find((e) => rs485(e) && mbRole(e.dev) === 'Master')?.dev;
+  const patches: Record<string, Record<string, boolean | number>> = {};
+  let ok = !!master;
+  const pinOf = (dev: DeviceInstance, pin: string) => net.of.get(pinKey({ deviceId: dev.id, pinId: pin }));
+  const slaveOf = (addr: number): DeviceInstance | undefined => {
+    if (!master) return undefined;
+    const a = pinOf(master, 'A');
+    const b = pinOf(master, 'B');
+    if (a === undefined || b === undefined) return undefined;
+    for (const id of project.order) {
+      const s = project.devices[id];
+      if (kindOf(s.type) !== 'plc' || s.id === host.id || !sim.plc[s.id]?.RUN) continue;
+      const m = plcExpansions(project, s).find((e) => rs485(e) && mbRole(e.dev) === 'Slave' && num(e.dev.params.addr, 1) === addr && mbBaud(e.dev) === mbBaud(master));
+      if (m && pinOf(m.dev, 'A') === a && pinOf(m.dev, 'B') === b) return s;
+    }
+    return undefined;
+  };
+  const cur = (id: string) => patches[id] ?? sim.plc[id] ?? {};
+  for (const k of writeKeys) {
+    const [, sl, rg] = k.split(':');
+    const val = Number(vars[k]) - 32769;
+    delete vars[k];
+    const s = slaveOf(Number(sl));
+    if (!s) {
+      ok = false;
+      continue;
+    }
+    const nv = { ...cur(s.id) };
+    if (val === 0) delete nv[`D${rg}`];
+    else nv[`D${rg}`] = val;
+    patches[s.id] = nv;
+  }
+  for (const r of prog.reads) {
+    const s = slaveOf(r.slave);
+    if (!s) {
+      ok = false;
+      continue;
+    }
+    const v = Number(cur(s.id)[`D${r.reg}`]) || 0;
+    if (v !== 0) vars[`MB#r:${r.slave}:${r.reg}`] = v;
+  }
+  if (ok) vars.MBOK = true;
+  return patches;
+}
+
+/** Thời gian quét ước tính (ms) theo số lệnh. */
+function plcScanMs(prog: { stmts: unknown[] }): number {
+  return Math.round((0.3 + prog.stmts.length * 0.02) * 100) / 100;
+}
+/** Watchdog: lỗi khi thời gian quét ước tính vượt giá trị đặt (0 = tắt). */
+function plcWdtFault(d: DeviceInstance, prog: { stmts: unknown[] }): boolean {
+  const w = num(d.params.wdt, 0);
+  return w > 0 && plcScanMs(prog) > w;
+}
+const RETAIN_KEY = /^(D\d+|C\d+(#.*)?|M(1[6-9]|2\d|3[01]))$/;
+
 function plcStep(project: CircuitProject, net: Net, d: DeviceInstance, sim: SimState): SimState | null {
   const id = d.id;
   const prevVars = sim.plc[id] ?? {};
   const prefix = `${id}:`;
-  if (!plcPowered(project, net, d)) {
+  const prog0 = compile(plcProgramText(d, String(d.params.program ?? '')));
+  if (!plcPowered(project, net, d) || sim.inputs[`${id}#stop`] || plcWdtFault(d, prog0)) {
+    const retain = String(d.params.retain ?? '').startsWith('Có');
+    let heatR = sim.heat;
+    if (retain && Object.keys(prevVars).length > 0) {
+      heatR = { ...sim.heat };
+      for (const k of Object.keys(heatR)) if (k.startsWith(`${id}#r:`)) delete heatR[k];
+      for (const [k, x] of Object.entries(prevVars)) if (RETAIN_KEY.test(k) && x) heatR[`${id}#r:${k}`] = Number(x);
+    }
     const hasTimers = Object.keys(sim.timers).some((k) => k.startsWith(prefix));
-    if (Object.keys(prevVars).length === 0 && !hasTimers) return null;
+    const hasMirror = plcExpansions(project, d).some((e) => sim.plc[e.dev.id]);
+    if (Object.keys(prevVars).length === 0 && !hasTimers && !hasMirror) return null;
+    if (heatR !== sim.heat) sim = { ...sim, heat: heatR };
     const timers = Object.fromEntries(Object.entries(sim.timers).filter(([k]) => !k.startsWith(prefix)));
     const plc = { ...sim.plc };
     delete plc[id];
+    for (const e of plcExpansions(project, d)) delete plc[e.dev.id];
     return { ...sim, plc, timers };
   }
   const prog = compile(plcProgramText(d, String(d.params.program ?? '')));
@@ -1701,22 +1993,110 @@ function plcStep(project: CircuitProject, net: Net, d: DeviceInstance, sim: SimS
       return heat[kf] === 1;
     });
   }
+  // Ép ngõ vào: giá trị ép thay cho tín hiệu thật (sau bộ lọc), chương trình chỉ thấy giá trị ép.
+  on = on.map((x, n) => (sim.inputs[`${id}#fI${n}`] ? !!sim.inputs[`${id}#vI${n}`] : x));
+  // Giá trị đưa vào chương trình: tần số xung từng ngõ vào (cho HSC) và ngõ vào analog AI0..
+  const vars0: Record<string, boolean | number> = {};
+  for (const [k, x] of Object.entries(prevVars)) if (!k.endsWith('#hz') && !/^AI\d$/.test(k)) vars0[k] = x;
+  if (Object.keys(prevVars).length === 0 && String(d.params.retain ?? '').startsWith('Có')) {
+    // Vừa có điện/chuyển RUN: nạp lại vùng nhớ giữ (D, bộ đếm, M16-M31).
+    for (const [k, x] of Object.entries(sim.heat)) if (k.startsWith(`${id}#r:`)) { const nm = k.slice(id.length + 3); vars0[nm] = /^D\d+$/.test(nm) || nm.endsWith('#cv') ? x : x !== 0; }
+  }
+  on.forEach((x, n) => {
+    const hz = n < plcIO(d).nIn && x ? plcHz(project, net, sim, d, n) : 0;
+    if (hz !== 0) vars0[`I${n}#hz`] = hz;
+  });
+  plcAnalogs(project, net, d).slice(0, 8).forEach((a, k) => { if (a.raw > 0) vars0[`AI${k}`] = a.raw; });
   const r = scan(
     prog,
     id,
     on,
-    prevVars,
+    vars0,
     sim.timers,
     (cur, mode, delay, powered) => timerTick(cur, mode, delay, powered, 0),
   );
   // Bộ định thời cũ không còn trong chương trình thì bỏ đi.
   const keep = new Set(prog.stmts.filter((s) => s.timer).map((s) => timerKey(id, s.target)));
   for (const k of Object.keys(r.timers)) if (k.startsWith(prefix) && !keep.has(k)) delete r.timers[k];
+  // Trao đổi Modbus với PLC tớ (nếu chương trình có MBR/MBW).
+  const patches = modbusExchange(project, net, sim, d, prog, r.vars);
+  // Bản sao ngõ ra cho từng mô-đun mở rộng (đã tính ép ngõ ra).
+  const mirrors: Record<string, Record<string, boolean | number>> = {};
+  for (const e of plcExpansions(project, d)) {
+    const m: Record<string, boolean | number> = { RUN: true };
+    for (let n = 0; n < e.nOut; n++) {
+      const idx = e.baseOut + n;
+      if (sim.inputs[`${id}#fQ${idx}`] ? !!sim.inputs[`${id}#vQ${idx}`] : r.vars[`Q${idx}`]) m[`Q${n}`] = true;
+    }
+    mirrors[e.dev.id] = m;
+  }
+  const sameMirror = Object.entries(mirrors).every(([k, m]) => JSON.stringify(m) === JSON.stringify(sim.plc[k])) && Object.entries(patches).every(([k, m]) => JSON.stringify(m) === JSON.stringify(sim.plc[k]));
   const sameVars = JSON.stringify(r.vars) === JSON.stringify(prevVars);
   const sameTimers = JSON.stringify(r.timers) === JSON.stringify(sim.timers);
   const sameHeat = heat === sim.heat || JSON.stringify(heat) === JSON.stringify(sim.heat);
-  if (sameVars && sameTimers && sameHeat) return null;
-  return { ...sim, plc: { ...sim.plc, [id]: r.vars }, timers: r.timers, heat };
+  if (sameVars && sameTimers && sameHeat && sameMirror) return null;
+  return { ...sim, plc: { ...sim.plc, [id]: r.vars, ...mirrors, ...patches }, timers: r.timers, heat };
+}
+
+/** Dữ liệu cho bảng giám sát PLC (đọc từ chương trình đã biên dịch và trạng thái mô phỏng). */
+function buildPlcView(
+  id: string,
+  prog: ReturnType<typeof compile>,
+  sim: SimState,
+  v: Record<string, boolean | number>,
+  mode: PlcView['mode'],
+  on: boolean[],
+  outOn: (n: number) => boolean,
+  fI: (n: number) => boolean,
+  fQ: (n: number) => boolean,
+  nOut: number,
+  common?: 'sink' | 'source',
+  analog: { raw: number; volts: number; over: boolean }[] = [],
+  usesMb = false,
+): PlcView {
+  const seen = new Set<string>();
+  const mems: PlcView['mems'] = [];
+  const timers: PlcView['timers'] = [];
+  const counters: PlcView['counters'] = [];
+  const regs: PlcView['regs'] = [];
+  for (const st of prog.stmts) {
+    if (seen.has(st.target)) continue;
+    seen.add(st.target);
+    if (st.timer) {
+      const t = sim.timers[timerKey(id, st.target)];
+      timers.push({ name: st.target, mode: st.timer.mode, pt: st.timer.delay, et: mode === 'RUN' ? Math.round((t?.elapsed ?? 0) * 100) / 100 : 0, q: mode === 'RUN' && (!!t?.out || !!v[st.target]) });
+    } else if (st.counter) {
+      counters.push({ name: st.target, type: st.counter.type, pv: st.counter.preset, cv: mode === 'RUN' ? Number(v[`${st.target}#cv`] ?? 0) : 0, q: mode === 'RUN' && !!v[st.target] });
+    } else if (/^D/.test(st.target)) regs.push({ name: st.target, v: mode === 'RUN' ? Number(v[st.target] ?? 0) : 0 });
+    else if (/^M/.test(st.target)) mems.push({ name: st.target, on: mode === 'RUN' && !!v[st.target] });
+  }
+  const instr = prog.stmts.length;
+  const bools: Record<string, boolean> = {};
+  const nums: Record<string, number> = {};
+  if (mode === 'RUN') {
+    for (const [k, x] of Object.entries(v)) {
+      if (typeof x === 'boolean') bools[k] = x;
+      else if (/^(D|AI)/.test(k)) nums[k] = x;
+      else if (/^C\d#cv$/.test(k)) nums[`${k.slice(0, 2)}.CV`] = x;
+    }
+    for (const st of prog.stmts) if (st.timer) {
+      const t = sim.timers[timerKey(id, st.target)];
+      bools[st.target] = !!t?.out || !!v[st.target];
+      nums[`${st.target}.ET`] = Math.round((t?.elapsed ?? 0) * 100) / 100;
+    }
+    on.forEach((x, n) => { bools[`I${n}`] = x; });
+    for (let n = 0; n < nOut; n++) bools[`Q${n}`] = outOn(n);
+  }
+  return {
+    bools, nums, analog,
+    modbus: usesMb ? { ok: mode === 'RUN' && !!v.MBOK } : undefined,
+    mode,
+    inputs: on.map((x, n) => ({ on: mode === 'RUN' && x, forced: fI(n) })),
+    outputs: Array.from({ length: nOut }, (_, n) => ({ on: mode === 'RUN' && outOn(n), forced: fQ(n) })),
+    common,
+    mems, timers, counters, regs,
+    scanMs: Math.round((0.3 + instr * 0.02) * 100) / 100,
+  };
 }
 
 /* ---------------------------- Tính trạng thái ổn định ---------------------------- */
@@ -1729,6 +2109,7 @@ function plcStep(project: CircuitProject, net: Net, d: DeviceInstance, sim: SimS
 export function settle(project: CircuitProject, sim0: SimState, dt = 0): SimState {
   let sim = sim0;
   sim = motionStep(project, sim, dt);
+  sim = beltStep(project, sim, dt);
   sim = vfdRamp(project, sim, dt);
   // Thời gian trôi qua cho bộ định thời đang chạy (dựa trên trạng thái cấp điện trước đó).
   if (dt > 0) {
@@ -1746,7 +2127,7 @@ export function settle(project: CircuitProject, sim0: SimState, dt = 0): SimStat
     }
     for (const id of project.order) {
       const d = project.devices[id];
-      if (d.type !== 'plc') continue;
+      if (kindOf(d.type) !== 'plc') continue;
       for (const st of compile(plcProgramText(d, String(d.params.program ?? ''))).stmts) {
         if (!st.timer) continue;
         const k = timerKey(id, st.target);
@@ -1755,6 +2136,7 @@ export function settle(project: CircuitProject, sim0: SimState, dt = 0): SimStat
       }
     }
     sim = { ...sim, time: sim.time + dt, timers };
+    sim = hscTick(project, sim, dt);
     for (const id of project.order) {
       const d = project.devices[id];
       const k = `${id}#dn`;
@@ -1900,7 +2282,7 @@ function settleLoop(project: CircuitProject, sim0: SimState): SimState {
           changed = true;
           break;
         }
-      } else if (d.type === 'plc') {
+      } else if (kindOf(d.type) === 'plc') {
         const next = plcStep(project, net, d, sim);
         if (next) {
           sim = next;
@@ -1939,7 +2321,8 @@ const isStarting = (sim: SimState, d: DeviceInstance) => {
 /** Tỉ lệ tốc độ động cơ 0..1: tăng theo thời gian khởi động (đấu sao chỉ bằng 1/3 mô-men nên chậm 3 lần), giảm khi mất điện (chạy đà). */
 const speedFrac = (sim: SimState, d: DeviceInstance) => sim.heat?.[`${d.id}#w`] ?? 0;
 /** Hệ số dòng theo mức tải: không tải ~35 % dòng định mức (dòng từ hoá), đầy tải = 100 %. */
-const loadFactor = (d: DeviceInstance) => 0.35 + 0.65 * clamp(num(d.params.load, 100) / 100, 0, 1.5);
+const loadFactor = (d: DeviceInstance, sim?: SimState) =>
+  0.35 + 0.65 * clamp((isBelt(d.type) && sim ? (sim.belt?.[d.id]?.load ?? 0) : num(d.params.load, 100)) / 100, 0, 1.5);
 
 /** Động cơ bị kẹt rôto (tải cơ khí kẹt cứng): không quay, dòng giữ ở mức khởi động. */
 const isJam = (d: DeviceInstance) => d.params.jam === 'Kẹt rôto';
@@ -1990,7 +2373,7 @@ function gatherLoads(project: CircuitProject, sim: SimState, net: Net): Gathered
     const watts = starting ? va * 0.4 : wRun; // khi khởi động cos φ ~ 0,4
     loads.push({
       devId: d.id, hot, ret, amps, volts,
-      reading: { amps, ampsRun: iRun, rated: iRun / loadFactor(d), watts, va, pf: va > 0 ? watts / va : 1, starting, reduced: forceStart === undefined && isReducedStart },
+      reading: { amps, ampsRun: iRun, rated: iRun / loadFactor(d, sim), watts, va, pf: va > 0 ? watts / va : 1, starting, reduced: forceStart === undefined && isReducedStart },
     });
   };
   const fixed = (d: DeviceInstance, hot: string[], ret: string[], amps: number, watts: number, va: number, volts: number, estimated = false) => {
@@ -2010,7 +2393,7 @@ function gatherLoads(project: CircuitProject, sim: SimState, net: Net): Gathered
         const P = num(d.params.power, d.type === 'motor3' ? 2.2 : 0.55) * 1000;
         const eta = clamp(num(d.params.eta, 0.85), 0.3, 1);
         const cos = clamp(num(d.params.cosphi, 0.8), 0.2, 1);
-        const iph = (P / (3 * Uw * eta * cos)) * loadFactor(d) * (m.volts / Uw);
+        const iph = (P / (3 * Uw * eta * cos)) * loadFactor(d, sim) * (m.volts / Uw);
         const iLine = iph * (m.star ? 1 : SQRT3);
         const va = 3 * m.volts * iph;
         // Qua khởi động mềm: dòng ≈ 6,5 × hệ số điện áp (rôto chưa quay), tối đa 3,5 × In (giới hạn dòng điển hình); hết tăng tốc = dòng định mức.
@@ -2029,7 +2412,7 @@ function gatherLoads(project: CircuitProject, sim: SimState, net: Net): Gathered
         const Vr = num(d.params.voltage, 380);
         const eta = clamp(num(d.params.eta, 0.85), 0.3, 1);
         const cos = clamp(num(d.params.cosphi, 0.8), 0.2, 1);
-        const iLine = (num(d.params.power, 2.2) * 1000 / (SQRT3 * Vr * eta * cos)) * loadFactor(d);
+        const iLine = (num(d.params.power, 2.2) * 1000 / (SQRT3 * Vr * eta * cos)) * loadFactor(d, sim);
         const va = SQRT3 * Vr * iLine;
         motor(d, ['U', 'V', 'W'], [], iLine, va * cos, va, Vr, num(d.params.startRatio, 6.5));
         break;
@@ -2042,7 +2425,7 @@ function gatherLoads(project: CircuitProject, sim: SimState, net: Net): Gathered
         const eta = clamp(num(d.params.eta, 0.82), 0.3, 1);
         const cos = clamp(num(d.params.cosphi, 0.8), 0.2, 1);
         const P = num(d.params.power, 1.5) * 1000 * (lo ? 0.5 : 1); // tốc độ thấp: công suất khoảng một nửa
-        const iLine = (P / (SQRT3 * Vr * eta * cos)) * loadFactor(d);
+        const iLine = (P / (SQRT3 * Vr * eta * cos)) * loadFactor(d, sim);
         const va = SQRT3 * Vr * iLine;
         motor(d, lo ? ['U1', 'V1', 'W1'] : ['U2', 'V2', 'W2'], [], iLine, va * cos, va, Vr, num(d.params.startRatio, 6.5));
         break;
@@ -2052,7 +2435,7 @@ function gatherLoads(project: CircuitProject, sim: SimState, net: Net): Gathered
         if (!m.run) break;
         const Vr = num(d.params.voltage, 220);
         const eta = clamp(num(d.params.eta, 0.8), 0.3, 1);
-        const i = (num(d.params.power, 0.75) * 1000 / (Vr * eta)) * loadFactor(d);
+        const i = (num(d.params.power, 0.75) * 1000 / (Vr * eta)) * loadFactor(d, sim);
         motor(d, ['A+'], ['A-'], i, Vr * i, Vr * i, Vr, num(d.params.startRatio, 2.5));
         break;
       }
@@ -2079,7 +2462,7 @@ function gatherLoads(project: CircuitProject, sim: SimState, net: Net): Gathered
         if (!m.run) break;
         const eta = clamp(num(d.params.eta, 0.7), 0.3, 1);
         const cos = clamp(num(d.params.cosphi, 0.8), 0.2, 1);
-        const i = (num(d.params.power, 0.75) * 1000 / (num(d.params.voltage, 220) * eta * cos)) * loadFactor(d) * (m.volts / num(d.params.voltage, 220));
+        const i = (num(d.params.power, 0.75) * 1000 / (num(d.params.voltage, 220) * eta * cos)) * loadFactor(d, sim) * (m.volts / num(d.params.voltage, 220));
         const va = m.volts * i;
         motor(d, ['L'], ['N'], i, va * cos, va, m.volts, num(d.params.startRatio, 5));
         break;
@@ -2216,6 +2599,8 @@ function analyse(project: CircuitProject, sim: SimState, net: Net): Analysis {
   if (dc.active) {
     const rep = flow.report;
     for (const id of dc.devices) {
+      // Băng tải: động cơ 3 pha (xoay chiều) và cảm biến 24 V DC cùng một thiết bị; giữ số liệu dòng động cơ.
+      if (isBelt(project.devices[id].type) && rep.loads[id]) continue;
       rep.device[id] = dc.devI[id] ?? 0;
       delete rep.loads[id];
       rep.unknown = rep.unknown.filter((x) => x !== id);
@@ -2509,10 +2894,10 @@ function protect(project: CircuitProject, sim: SimState, dt: number, an: Analysi
   // Ngõ ra PLC: quá dòng làm tiếp điểm rơ le bị hàn hoặc transistor bị cháy (hở mạch).
   for (const id of project.order) {
     const d = project.devices[id];
-    if (d.type !== 'plc') continue;
+    if (kindOf(d.type) !== 'plc') continue;
     const tr = String(d.params.outtype ?? '').startsWith('Transistor');
     const lim = tr ? 0.5 : 2;
-    for (let n = 0; n < 4; n++) {
+    for (let n = 0; n < plcIO(d).nOut; n++) {
       const key = `${id}#Q${n}`;
       if (trips[key]?.startsWith('HỎNG')) continue;
       const I = an.flow.report.pins[pinKey({ deviceId: id, pinId: `Q${n}` })] ?? 0;
@@ -2577,6 +2962,7 @@ function evaluateInner(project: CircuitProject, sim: SimState): SimResult {
   const net = buildNet(project, sim);
   const status: Record<string, DeviceStatus> = {};
   const messages: SimMessage[] = [];
+  const plcViews: Record<string, PlcView> = {};
 
   const found = findShorts(project, net);
   const shortComps = found.comps;
@@ -2714,6 +3100,34 @@ function evaluateInner(project: CircuitProject, sim: SimState): SimResult {
       case 'motor_dc': {
         const m = kindOf(d.type) === 'motor3_kdb' ? evalMotorKdb(project, net, d) : d.type === 'motor_2speed' ? evalMotor2s(project, net, d) : evalMotorDc(project, net, d);
         if (!m.run && m.reason && m.powered && sim.time > 0) messages.push({ tone: 'warn', text: `${d.tag}: ${m.reason}`, deviceId: id });
+        if (isBelt(d.type)) {
+          const c = beltCfg(d);
+          const b = sim.belt?.[id] ?? emptyBelt();
+          const mv = Math.abs(b.v);
+          const lab = m.run ? `Băng chạy ${m.dir === 1 ? 'thuận →' : 'nghịch ←'} ${mv.toFixed(2)} m/s` : mv > 0.01 ? `Đang dừng (${mv.toFixed(2)} m/s)` : 'Dừng';
+          st = {
+            active: mv > 0.005, label: lab, tone: b.over ? 'warn' : m.run ? 'ok' : 'info', dir: b.v < 0 || (b.v === 0 && m.dir === -1) ? -1 : 1,
+            speed: Math.max(0.05, mv / Math.max(0.01, c.vmax)),
+            readout: c.safe ? `Cân ${(b.wt ?? 0).toFixed(1)} kg · ${b.boxes.length} trên băng · ${b.branch?.length ?? 0} nhánh` : c.sort ? `${b.boxes.length} trên băng · ${b.branch?.length ?? 0} nhánh · đếm ${b.cnt}/${b.cntB ?? 0}` : `${b.boxes.length} thùng · đếm ${b.cnt}`,
+            flags: { s1: b.s1, s2: b.s2, s3: !!b.s3, pe: (b.p ?? 0) >= 0.5, za: !!b.zA, zb: !!b.zB, da: !!b.dA, db: !!b.dB, torn: !!b.torn },
+            bits: [!!sim.inputs[`${id}:1`]],
+            belt: { boxes: b.boxes.map((x) => ({ f: x.x / c.length, w: x.len / c.length, h: x.h })), tilt: c.tilt, branch: c.sort ? (b.branch ?? []).map((x) => ({ f: x.x / c.branchLen, w: x.len / c.branchLen, h: x.h })) : undefined },
+            usage: `${c.safe ? `Bàn cân ${(b.wt ?? 0).toFixed(2)} kg (${Math.min(10, (10 * (b.wt ?? 0)) / c.wRange).toFixed(1)} V); ` : ''}Tải motor ${Math.round(b.load)} %; ${b.boxes.length} thùng trên băng${c.sort ? `, ${b.branch?.length ?? 0} trên nhánh, đã gạt ${b.pushed ?? 0}, cần gạt ${Math.round((b.p ?? 0) * 100)}%` : ''}, đã đếm ${b.cnt}; S1 ${b.s1 ? 'có' : 'không'}, S2 ${b.s2 ? 'có' : 'không'}`,
+          };
+          if (!m.run && m.reason && m.powered && sim.time > 0) messages.push({ tone: 'warn', text: `${d.tag}: ${m.reason}`, deviceId: id });
+          if (c.safe) {
+            const pulled = [b.zA ? 'A' : '', b.zB ? 'B' : ''].filter(Boolean);
+            if (pulled.length) messages.push({ tone: 'warn', cat: 'protect', text: `${d.tag}: dây kéo ${pulled.join(', ')} đã giật, tiếp điểm thường đóng ${pulled.map((x) => 'Z' + x + '1-Z' + x + '2').join(', ')} đang mở. Muốn chạy lại phải nhấn dây kéo lần nữa để reset rồi mới khởi động.`, deviceId: id });
+            if ((b.zT ?? 0) > 1.5) messages.push({ tone: 'error', cat: 'protect', text: `${d.tag}: dây kéo đã giật ${(b.zT ?? 0).toFixed(0)} giây nhưng băng vẫn chạy. Tiếp điểm dây kéo chưa được mắc nối tiếp vào mạch dừng của contactor (hoặc mắc sai). Mắc ZA1-ZA2, ZB1-ZB2 nối tiếp với nút dừng.`, deviceId: id });
+            const dr = [b.dA ? 'trái' : '', b.dB ? 'phải' : ''].filter(Boolean);
+            if (dr.length && !b.torn) messages.push({ tone: 'warn', cat: 'protect', text: `${d.tag}: băng đang lệch ${dr.join(' và ')}, tiếp điểm lệch băng đã mở.${c.driftT > 0 ? ` Nếu băng vẫn chạy lệch quá ${c.driftT} giây thì rách mép (đã chạy ${(b.drT ?? 0).toFixed(0)} s).` : ''} Cần dừng băng bằng mạch an toàn.`, deviceId: id });
+            if (b.torn) messages.push({ tone: 'error', cat: 'device', text: `${d.tag}: băng chạy lệch quá ${c.driftT} giây nên bị rách mép và kẹt, băng không chạy được nữa. Chạy lại mô phỏng để thay băng mới; lần sau mắc tiếp điểm lệch băng vào mạch dừng.`, deviceId: id });
+          }
+          if (b.over) messages.push({ tone: 'warn', cat: 'overload', text: `${d.tag}: tải trên băng ${Math.round([...b.boxes, ...(b.branch ?? [])].reduce((a, x) => a + x.kg, 0))} kg vượt tải tối đa ${c.maxKg} kg, băng chạy chậm lại một nửa. Giảm số thùng hoặc dùng băng lớn hơn.`, deviceId: id });
+          if (b.load > 100) messages.push({ tone: 'warn', cat: 'overload', text: `${d.tag}: tải trên động cơ khoảng ${Math.round(b.load)} % công suất định mức (khối lượng thùng, dốc ${c.tilt}°, ma sát mặt băng). Dòng motor tăng, rơ-le nhiệt có thể nhảy${b.load > 160 ? '; băng chậm lại vì quá tải' : ''}. Giảm tải hoặc chọn motor công suất lớn hơn.`, deviceId: id });
+          if (b.slide) messages.push({ tone: 'warn', cat: 'device', text: `${d.tag}: góc nghiêng ${c.tilt}° lớn hơn mức ma sát của mặt băng (${Math.round((Math.atan(c.mu) * 180) / Math.PI)}°), thùng trượt ngược. Giảm góc nghiêng hoặc đổi sang mặt băng cao su.`, deviceId: id });
+          break;
+        }
         st = { active: m.run, label: m.run ? (d.type === 'conveyor' ? `Băng tải chạy ${m.dir === 1 ? 'thuận →' : 'nghịch ←'}${m.label.includes('Hz') ? ' ' + m.label.replace(/^.*?(\d+(\.\d+)? Hz)$/, '$1') : ''}` : m.label) : 'Dừng', tone: m.run ? 'ok' : 'info', dir: m.dir, speed: m.speed };
         break;
       }
@@ -2775,6 +3189,9 @@ function evaluateInner(project: CircuitProject, sim: SimState): SimResult {
         break;
       case 'selector':
         st = { active: inp, label: inp ? 'Vị trí I' : 'Vị trí 0', tone: 'info' };
+        break;
+      case 'pulse_gen':
+        st = { active: inp, label: inp ? `Phát xung ${num(d.params.freq, 1000)} Hz` : 'Tắt', tone: inp ? 'ok' : 'info' };
         break;
       case 'sw1':
         st = { active: inp, label: inp ? 'Đóng' : 'Cắt', tone: inp ? 'ok' : 'info' };
@@ -3117,11 +3534,22 @@ function evaluateInner(project: CircuitProject, sim: SimState): SimResult {
       case 'plc': {
         const powered = plcPowered(project, net, d);
         const prog = compile(plcProgramText(d, String(d.params.program ?? '')));
-        const { on: rawOn, bad } = plcInputs(project, net, d);
-        const on = num(d.params.filter, 0) > 0 && powered ? rawOn.map((x, n) => sim.heat?.[`${id}#f${n}`] === undefined ? x : sim.heat[`${id}#f${n}`] === 1) : rawOn;
+        const { on: rawOn, bad, common } = plcInputs(project, net, d);
+        const { nOut: ownOut } = plcIO(d);
+        const nOut = plcSpan(project, d).totalOut;
+        const outIdx = Array.from({ length: nOut }, (_, n) => n);
+        const wdtFault = powered && plcWdtFault(d, prog);
+        const stopped = powered && (!!sim.inputs[`${id}#stop`] || wdtFault);
+        if (wdtFault) messages.push({ tone: 'error', cat: 'device', deviceId: id, text: `${d.tag}: LỖI WATCHDOG, thời gian quét ước tính ${plcScanMs(prog)} ms vượt giá trị đặt ${num(d.params.wdt, 0)} ms. PLC dừng, ngõ ra ngắt. Rút ngắn chương trình hoặc tăng thời gian watchdog.` });
+        const fI = (n: number) => !!sim.inputs[`${id}#fI${n}`];
+        const fQ = (n: number) => !!sim.inputs[`${id}#fQ${n}`];
+        const on0 = num(d.params.filter, 0) > 0 && powered ? rawOn.map((x, n) => sim.heat?.[`${id}#f${n}`] === undefined ? x : sim.heat[`${id}#f${n}`] === 1) : rawOn;
+        const on = on0.map((x, n) => (powered && !stopped && fI(n) ? !!sim.inputs[`${id}#vI${n}`] : x));
         const v = sim.plc[id] ?? {};
+        const outOn = (n: number) => !!v.RUN && (fQ(n) ? !!sim.inputs[`${id}#vQ${n}`] : !!v[`Q${n}`]);
+        plcViews[id] = buildPlcView(id, prog, sim, v, powered ? (stopped ? 'STOP' : 'RUN') : 'OFF', on, outOn, fI, fQ, nOut, powered ? common : undefined, powered ? plcAnalogs(project, net, d) : [], prog.reads.length > 0 || prog.stmts.some((x) => x.kind === 'mbw'));
         const lim = String(d.params.outtype ?? '').startsWith('Transistor') ? 0.5 : 2;
-        for (let n = 0; n < 4; n++) {
+        for (let n = 0; n < ownOut; n++) {
           const f = sim.trips?.[`${id}#Q${n}`];
           const I = an0Pin(project, sim, net, id, `Q${n}`);
           if (f) messages.push({ tone: 'error', cat: 'device', deviceId: id, text: `${d.tag}: ${f}. Thay PLC mới (nút "Thay thiết bị mới") sau khi sửa tải.` });
@@ -3132,17 +3560,54 @@ function evaluateInner(project: CircuitProject, sim: SimState): SimResult {
           if (prog.stmts.length === 0 && prog.errors.length === 0)
             messages.push({ tone: 'info', text: `${d.tag}: chưa có chương trình, các ngõ ra Q đều ngắt. Chọn PLC rồi nhập chương trình ở ô "Chương trình".`, deviceId: id });
           if (bad.length)
-            messages.push({ tone: 'warn', text: `${d.tag}: ngõ vào ${bad.join(', ')} có điện áp ngoài khoảng đọc được (xoay chiều 100-265 V hoặc một chiều 12-30 V) nên coi là không tác động.`, deviceId: id });
+            messages.push({ tone: 'warn', text: `${d.tag}: ngõ vào ${bad.join(', ')} có điện áp ngoài khoảng/loại đọc được (xoay chiều 100-265 V hoặc một chiều 12-30 V) nên coi là không tác động.`, deviceId: id });
         } else if (['L', 'N'].some((p) => termInfo(project, net, net.of.get(pinKey({ deviceId: id, pinId: p }))).length > 0)) {
           messages.push({ tone: 'warn', text: `${d.tag}: nguồn cấp không khớp "${d.params.supply}": PLC không chạy.`, deviceId: id });
         }
         const bits = (a: boolean[]) => a.map((x) => (x ? '1' : '0')).join('');
         st = {
           active: powered,
-          label: powered ? `RUN  I:${bits(on)}  Q:${bits([0, 1, 2, 3].map((n) => !!v[`Q${n}`]))}` : 'Không điện',
-          tone: powered ? (prog.errors.length ? 'error' : 'ok') : 'info',
-          bits: powered ? [...on.slice(0, 4), ...[0, 1, 2, 3].map((n) => !!v[`Q${n}`])] : undefined,
+          label: !powered ? 'Không điện' : stopped ? 'STOP  (chương trình dừng, mọi ngõ ra Q ngắt)' : `RUN  I:${bits(on)}  Q:${bits(outIdx.map(outOn))}${[...on.keys(), ...outIdx].some((n) => fI(n) || fQ(n)) ? '  (đang ép)' : ''}`,
+          tone: powered ? (prog.errors.length ? 'error' : stopped ? 'warn' : 'ok') : 'info',
+          bits: powered ? [...on, ...outIdx.map(outOn)] : undefined,
         };
+        break;
+      }
+      case 'plcx': {
+        const host = hostOf(project, d);
+        const io = plcIO(d);
+        const ex = host ? plcExpansions(project, host).find((e) => e.dev.id === id) : undefined;
+        const run = !!(host && sim.plc[host.id]?.RUN);
+        if (!host) {
+          messages.push({ tone: 'warn', deviceId: id, text: `${d.tag}: chưa có PLC chủ. Đặt thông số "PLC chủ" bằng ký hiệu của một PLC trong dự án.` });
+          st = { active: false, label: 'Chưa gắn PLC chủ', tone: 'warn' };
+        } else {
+          const range = (base: number, n: number, p: string) => (n ? `${p}${base}-${p}${base + n - 1}` : '');
+          const where = [range(ex?.baseIn ?? 0, io.nIn, 'I'), range(ex?.baseOut ?? 0, io.nOut, 'Q')].filter(Boolean).join('  ');
+          const outs = Array.from({ length: io.nOut }, (_, n) => !!sim.plc[id]?.[`Q${n}`]);
+          if (d.type === 'plcx_485') {
+            const role = mbRole(d);
+            const mb = sim.plc[host.id]?.MBOK;
+            st = {
+              active: run,
+              label: `${run ? 'RUN' : 'Chờ PLC chủ'}  RS485 ${role === 'Master' ? 'chủ' : `tớ #${num(d.params.addr, 1)}`} ${mbBaud(d)} baud${role === 'Master' && run ? (mb ? '  · Modbus OK' : '  · chưa có trao đổi') : ''}`,
+              tone: run ? 'ok' : 'info',
+            };
+            break;
+          }
+          if (d.type === 'plcx_ai4') {
+            const mods = plcExpansions(project, host).filter((e) => e.dev.type === 'plcx_ai4');
+            const k = mods.findIndex((e) => e.dev.id === id) * 4;
+            const all = plcAnalogs(project, net, host);
+            const mine = all.slice(k, k + 4);
+            mine.forEach((a, n) => {
+              if (a.over) messages.push({ tone: 'warn', deviceId: id, text: `${d.tag}: AI${n} nhận ${a.volts.toFixed(1)} V, ngoài thang 0-10 V; giá trị số bị chặn ở 0 hoặc 4095.` });
+            });
+            st = { active: run, label: `${run ? 'RUN' : 'Chờ PLC chủ'}  AI${k}-AI${k + 3}: ${mine.map((a) => a.volts.toFixed(1)).join(' / ')} V`, tone: run ? 'ok' : 'info' };
+            break;
+          }
+          st = { active: run, label: `${run ? 'RUN' : 'Chờ PLC chủ'}  ${host.tag}: ${where}`, tone: run ? 'ok' : 'info', bits: run ? outs : undefined };
+        }
         break;
       }
       default:
@@ -3377,7 +3842,12 @@ function evaluateInner(project: CircuitProject, sim: SimState): SimResult {
   }
   const powerAt = (deviceId: string, pinId: string) => termInfo(project, net, net.of.get(pinKey({ deviceId, pinId }))).length > 0;
   const diag = diagnose({ project, sim, status, messages, wires, powerAt, earthFaults, shorted, hasSource });
-  return { status: diag.status, wires, messages: diag.messages, shorted, currents: rep };
+  // Băng tải vừa có động cơ 3 pha vừa có phần 24 V DC: giữ dòng, công suất của động cơ (phần DC không được ghi đè).
+  for (const id of project.order) {
+    const l = isBelt(project.devices[id].type) ? rep.loads[id] : undefined;
+    if (l && diag.status[id]) diag.status[id] = { ...diag.status[id], amps: l.amps, watts: l.watts, va: l.va, pf: l.pf };
+  }
+  return { status: diag.status, wires, messages: diag.messages, shorted, currents: rep, plc: Object.keys(plcViews).length ? plcViews : undefined };
 }
 
 function hasAnyPower(project: CircuitProject, net: Net, d: DeviceInstance): boolean {
@@ -3432,6 +3902,12 @@ function heatUp(project: CircuitProject, sim: SimState, dt: number): SimState {
 
 /** Còn cần cập nhật theo thời gian không (bộ định thời đang đếm hoặc rơ-le nhiệt đang nóng lên). */
 export function needsTick(project: CircuitProject, sim: SimState): boolean {
+  if (project.order.some((id) => {
+    const d = project.devices[id];
+    if (!isBelt(d.type)) return false;
+    const b = sim.belt?.[id];
+    return beltCfg(d).autofeed > 0 || (!!b && (Math.abs(b.v) > 1e-4 || b.tv !== 0 || b.slide || (b.p ?? 0) > 0 && (b.p ?? 0) < 1 || (b.branch?.length ?? 0) > 0 && Math.abs(b.v) > 0));
+  })) return true;
   if (currentNeedsTick(project, sim)) return true;
   if (vfdNeedsTick(project, sim)) return true;
   if (motionNeedsTick(project, sim)) return true;
@@ -3447,14 +3923,17 @@ export function needsTick(project: CircuitProject, sim: SimState): boolean {
   if (project.order.some((id) => project.devices[id].type === 'softstart' && ((sim.timers[id]?.powered && !sim.timers[id].out) || sim.heat?.[`${id}#dn`] !== undefined))) return true;
   const plcTimer = project.order.some((id) => {
     const d = project.devices[id];
-    if (d.type !== 'plc') return false;
+    if (kindOf(d.type) !== 'plc') return false;
     return compile(plcProgramText(d, String(d.params.program ?? ''))).stmts.some((st) => {
       const t = st.timer && sim.timers[timerKey(id, st.target)];
       if (!t || !st.timer) return false;
+      if (st.timer.mode === 'PULSE') return t.out;
       return st.timer.mode === 'OFF-delay' ? !t.powered && t.out : t.powered && !t.out;
     });
   });
   if (plcTimer) return true;
+  // Bộ đếm tốc độ cao đang nhận xung: số đếm tăng theo thời gian.
+  if (project.order.some((id) => Object.entries(sim.plc[id] ?? {}).some(([k, x]) => k.endsWith('#hz') && !!x))) return true;
   if (Object.keys(sim.heat ?? {}).some((k) => /#t\d$/.test(k))) return true; // ngõ vào PLC đang chờ lọc
   if (project.order.some((id) => autoResetOn(project.devices[id]) && sim.inputs[id] && sim.trips?.[id])) return true;
   const th = project.order.filter((id) => autoTrip(project.devices[id]));

@@ -6,7 +6,8 @@ import {
   changeDeviceType,
   removeConnection,
   type ConnectResult,
-  createProject,
+  createStarterProject,
+  isStarterOnly,
   duplicateDevice,
   movePlacement,
   removeDevice,
@@ -147,7 +148,7 @@ export interface AppState {
   redo: () => void;
 }
 
-const initialProject = createProject();
+const initialProject = createStarterProject();
 
 const fitFor = (project: CircuitProject, view: ViewMode, canvas: Size): Camera => {
   const list = project.order.map((id) =>
@@ -201,7 +202,7 @@ export const useStore = create<AppState>()((set, get) => {
 
     persist: () => {
       const { project } = get();
-      if (project.order.length === 0 && !listProjects().some((m) => m.id === project.id)) return true;
+      if (isStarterOnly(project) && !listProjects().some((m) => m.id === project.id)) return true;
       const res = saveProject(project);
       set(res.ok ? { saveState: 'saved', savedAt: Date.now() } : { saveState: 'error' });
       return res.ok;
@@ -583,12 +584,13 @@ export const useStore = create<AppState>()((set, get) => {
 
     newProject: () => {
       forgetLast();
+      const starter = createStarterProject();
       set({
         saveState: 'idle',
         sim: null,
         simResult: null,
         templateId: null,
-        project: createProject(),
+        project: starter,
         selectedId: null,
         selectedWireId: null,
         wiring: null,

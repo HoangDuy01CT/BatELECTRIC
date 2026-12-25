@@ -19,6 +19,7 @@ export function CanvasToolbar() {
   const [pickerOpen, setPickerOpen] = useState(false);
 
   return (
+    <>
     <div className="toolbar" role="toolbar" aria-label="Công cụ thao tác">
       <button className="icon-btn" onClick={rotateSelected} disabled={!hasSel || running} title="Xoay 90° (R)" aria-label="Xoay thiết bị">
         <Icon name="rotate" />
@@ -35,28 +36,42 @@ export function CanvasToolbar() {
           className={`seg-btn${wireMode === 'auto' ? ' on' : ''}`}
           onClick={() => setWireMode('auto')}
           disabled={running}
-          title="Đi dây tự động: kéo từ chân này sang chân kia, dây tự tìm đường tránh thiết bị"
+          title="Đi dây tự động: chọn chân kết nối A rồi chân kết nối B (hoặc kéo từ A sang B), dây tự tìm đường đi tránh thiết bị"
         >
-          Dây tự động
+          Đi dây tự động
         </button>
         <button
           className={`seg-btn${wireMode === 'manual' ? ' on' : ''}`}
           onClick={() => setWireMode('manual')}
           disabled={running}
-          title="Đi dây thủ công: bấm chân đầu, bấm từng điểm gấp khúc, rồi bấm chân cuối"
+          title="Đi dây thủ công: bấm chân đầu, tự bấm từng điểm gấp khúc để chọn đường đi, rồi bấm chân cuối"
         >
-          Dây thủ công
+          Đi dây thủ công
         </button>
       </div>
       <button className="wire-color wire-color-btn" onClick={() => setPickerOpen(true)} disabled={running} title="Chọn màu dây cho dây mới" aria-label="Màu dây mới">
         <WireSample color={wireColor} size={0.55} />
-        <span>{wireColor ? (WIRE_COLORS.find((c) => c.value === wireColor)?.name ?? 'Tuỳ chỉnh') : 'Màu tự động'}</span>
+        <span className="wc-label">{wireColor ? (WIRE_COLORS.find((c) => c.value === wireColor)?.name ?? 'Tuỳ chỉnh') : 'Màu tự động'}</span>
       </button>
       {pickerOpen && <WirePicker value={wireColor} autoLabel="Màu tự động theo tên chân" onPick={setWireColor} onClose={() => setPickerOpen(false)} />}
       {wiringNow && wireMode === 'manual' && (
         <button className="btn small" onClick={cancelWire}>Huỷ dây</button>
       )}
-      <span className="sep" />
+      <span className="sep zoom-inline" />
+      <div className="zoom-group zoom-inline">
+      <button className="icon-btn" onClick={() => zoomBy(1 / 1.25)} title="Thu nhỏ" aria-label="Thu nhỏ">
+        <Icon name="zoomOut" />
+      </button>
+      <span className="zoom-pct" aria-live="polite">{Math.round(zoom * 100)}%</span>
+      <button className="icon-btn" onClick={() => zoomBy(1.25)} title="Phóng to" aria-label="Phóng to">
+        <Icon name="zoomIn" />
+      </button>
+      <button className="icon-btn" onClick={fitView} title="Căn vừa tất cả thiết bị" aria-label="Căn vừa màn hình">
+        <Icon name="fit" />
+      </button>
+      </div>
+    </div>
+    <div className="zoom-float" role="group" aria-label="Thu phóng">
       <button className="icon-btn" onClick={() => zoomBy(1 / 1.25)} title="Thu nhỏ" aria-label="Thu nhỏ">
         <Icon name="zoomOut" />
       </button>
@@ -68,5 +83,6 @@ export function CanvasToolbar() {
         <Icon name="fit" />
       </button>
     </div>
+    </>
   );
 }

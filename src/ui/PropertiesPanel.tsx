@@ -8,11 +8,15 @@ import type { ParamDef, Side } from '../model/types';
 import { useStore } from '../store/useStore';
 import { CommitInput } from './CommitInput';
 import { VfdKeypad } from './VfdKeypad';
+import { PlcMonitor } from './PlcMonitor';
+import { LadderButton } from './Ladder';
 import { isInvt } from '../devices/invt';
+import { kindOf } from '../devices/variants';
 import { MODEL_PARAM, paramHidden, paramLabelOf, pinLabelOf, presetOf } from '../devices/models';
 import { WIRE_COLORS } from '../wiring/paths';
 import { WirePicker, WireSample } from './WirePicker';
 import { Icon } from './icons';
+import { CONVEYOR_GUIDE } from '../devices/conveyorGuide';
 
 const SIDE_NAME: Record<Side, string> = { top: 'Trên', bottom: 'Dưới', left: 'Trái', right: 'Phải' };
 
@@ -59,6 +63,37 @@ function ParamField({ id, def, value }: { id: string; def: ParamDef; value: stri
     );
   }
   return <CommitInput value={value} ariaLabel={def.label} multiline={def.kind === 'multiline'} onCommit={(v) => setParam(id, def.key, v)} />;
+}
+
+function PlcFileButtons({ id, tag, program, locked }: { id: string; tag: string; program: string; locked: boolean }) {
+  const setParam = useStore((st) => st.setParam);
+  const [msg, setMsg] = useState('');
+  const exportIt = () => {
+    try {
+      const blob = new Blob([`// BATELECTRIC chương trình PLC ${tag}\n${program}\n`], { type: 'text/plain;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `Chuong trinh ${tag}.txt`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      setMsg('Đã xuất chương trình ra tệp .txt.');
+    } catch { setMsg('Không xuất được tệp trên trình duyệt này.'); }
+  };
+  const importIt = (f: File | undefined) => {
+    if (!f) return;
+    if (f.size > 200000) { setMsg('Tệp quá lớn (tối đa 200 KB).'); return; }
+    f.text().then((t) => { setParam(id, 'program', t.replace(/\r\n/g, '\n').replace(/^\uFEFF/, '').trim()); setMsg(`Đã nhập ${t.split('\n').length} dòng từ "${f.name}". Lỗi cú pháp (nếu có) hiện ở ô chương trình.`); }).catch(() => setMsg('Không đọc được tệp.'));
+  };
+  return (
+    <div className="row" style={{ flexWrap: 'wrap', gap: 6, margin: '6px 0' }}>
+      <button type="button" className="btn" onClick={exportIt}>Xuất chương trình</button>
+      <label className={`btn${locked ? ' disabled' : ''}`} style={{ cursor: locked ? 'not-allowed' : 'pointer' }}>
+        Nhập chương trình
+        <input type="file" accept=".txt,text/plain" hidden disabled={locked} onChange={(e) => { importIt(e.target.files?.[0]); e.target.value = ''; }} />
+      </label>
+      {msg && <p className="muted note" style={{ width: '100%' }}>{msg}</p>}
+    </div>
+  );
 }
 
 export function PropertiesPanel() {
@@ -172,7 +207,7 @@ export function PropertiesPanel() {
           <p className="desc">
             {wire.route?.[view]?.length
               ? `Đang đi thủ công qua ${wire.route[view]!.length} điểm gấp khúc. Kéo các chấm tròn trên dây để chỉnh.`
-              : 'Đang đi tự động (tránh thiết bị). Chọn "Dây thủ công" ở thanh công cụ rồi nối dây mới để tự chọn đường đi.'}
+              : 'Đang đi tự động (tránh thiết bị). Chọn "Đi dây thủ công" ở thanh công cụ rồi nối dây mới để tự chọn đường đi.'}
           </p>
           {wire.route?.[view]?.length ? (
             <button className="btn" onClick={() => clearWireRoute(wire.id)}>Về đi dây tự động</button>
@@ -192,7 +227,6 @@ export function PropertiesPanel() {
               <span>Kết nối</span>
             </div>
           </div>
-          <p className="empty-note">Chọn một thiết bị ở bất kỳ trang nào để xem và chỉnh thuộc tính.</p>
           <h3>Phím tắt</h3>
           <dl className="shortcuts">
             {SHORTCUTS.map(([k, v]) => (
@@ -265,6 +299,9 @@ export function PropertiesPanel() {
               </div>
             </>
           )}
+          {kindOf(device.type) === 'plc' && <LadderButton id={device.id} />}
+          {kindOf(device.type) === 'plc' && <PlcFileButtons id={device.id} tag={device.tag} program={String(device.params.program ?? '')} locked={running} />}
+          {kindOf(device.type) === 'plc' && running && <PlcMonitor id={device.id} />}
           {device.type === 'vfd' && isInvt(device) && (
             <>
               <h3>Bàn phím vận hành</h3>
@@ -368,6 +405,22 @@ export function PropertiesPanel() {
 
           <h3>Nguyên lý hoạt động</h3>
           <p className="desc">{def.description}</p>
+
+          {CONVEYOR_GUIDE[device.type] && (
+            <details className="guide" open>
+              <summary>Hướng dẫn sử dụng</summary>
+              {CONVEYOR_GUIDE[device.type].map((sec) => (
+                <div key={sec.h}>
+                  <h4>{sec.h}</h4>
+                  <ul>
+                    {sec.items.map((t) => (
+                      <li key={t}>{t}</li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </details>
+          )}
         </fieldset>
         </div>
       )}

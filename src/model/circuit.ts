@@ -45,6 +45,16 @@ export function createProject(name = 'Dự án mới'): CircuitProject {
   };
 }
 
+/** Dự án mới luôn có sẵn nguồn AC 3 pha (G1) ở góc trên bên trái. */
+export function createStarterProject(name = 'Dự án mới'): CircuitProject {
+  return addDevice(createProject(name), 'source_ac3', 'view2d', { at: { x: 200, y: 140 } }).project;
+}
+
+/** Dự án chỉ có nguồn mặc định, chưa có gì khác: coi như chưa làm gì (không cần lưu, không cần hỏi xác nhận khi thay). */
+export function isStarterOnly(p: CircuitProject): boolean {
+  return p.order.length === 0 || (p.order.length === 1 && p.devices[p.order[0]]?.type === 'source_ac3' && p.connections.length === 0);
+}
+
 /** Ký hiệu thiết bị kế tiếp theo tiền tố: QF1, QF2, KM1... */
 export function nextTag(prefix: string, devices: Record<string, DeviceInstance>): string {
   const re = new RegExp(`^${prefix}(\\d+)$`);

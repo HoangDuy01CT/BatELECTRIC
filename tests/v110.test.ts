@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { getDef } from '../src/devices';
+import { DEVICES, getDef } from '../src/devices';
+import { kindOf } from '../src/devices/variants';
 import { GENERIC_PLC, PLC_ADDR, PLC_MODELS, VFD_MODELS, pinLabelOf, plcProgramText } from '../src/devices/models';
 import { addConnection, setParam } from '../src/model/circuit';
 import { createSim, evaluate, needsTick, setInput, settle, step } from '../src/simulation/engine';
@@ -172,12 +173,13 @@ describe('0.11: chọn hãng / mẫu', () => {
     expect(r.msgs()).toContain('REV (STR)');
   });
 
-  it('mọi mẫu chỉ nhắc tới chân và thông số có thật của thiết bị; có đủ 8 mẫu biến tần, 7 mẫu PLC', () => {
+  it('mọi mẫu chỉ nhắc tới chân và thông số có thật của thiết bị; có đủ 8 mẫu biến tần, 9 mẫu PLC', () => {
     expect(VFD_MODELS).toHaveLength(8);
-    expect(PLC_MODELS).toHaveLength(7);
+    expect(PLC_MODELS).toHaveLength(9);
     for (const [type, list] of [['vfd', VFD_MODELS], ['plc', PLC_MODELS]] as const) {
       const def = getDef(type);
-      const pins = new Set(def.pins.map((x) => x.id));
+      // PLC theo mã hàng (biến thể) có thêm chân I4.., Q4..: gộp chân của mọi biến thể cùng loại
+      const pins = new Set(DEVICES.filter((x) => kindOf(x.type) === type).flatMap((x) => x.pins.map((q) => q.id)));
       const keys = new Set(def.params.map((x) => x.key));
       expect(def.params.find((x) => x.key === 'model')!.options).toEqual(list.map((m) => m.name));
       for (const m of list) {

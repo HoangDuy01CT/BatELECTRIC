@@ -7,14 +7,14 @@ import { localToWorld } from '../src/model/geometry';
 import { useStore } from '../src/store/useStore';
 
 describe('thư viện thiết bị', () => {
-  it('đủ 11 nhóm, 114 thiết bị và mỗi thiết bị khai báo đầy đủ', () => {
+  it('đủ 11 nhóm, 198 thiết bị và mỗi thiết bị khai báo đầy đủ', () => {
     expect(CATEGORIES).toHaveLength(12);
-    expect(DEVICES).toHaveLength(177);
+    expect(DEVICES).toHaveLength(198);
     for (const c of CATEGORIES) expect(DEVICES.some((d) => d.category === c.id), c.id).toBe(true);
     // số thiết bị theo từng nhóm khớp danh mục yêu cầu
     const count = (id: string) => DEVICES.filter((d) => d.category === id).length;
     expect(Object.fromEntries(CATEGORIES.map((c) => [c.id, count(c.id)]))).toEqual({
-      protect: 53, operator: 25, load: 15, drive: 9, sensor: 9, power: 8, electronic: 16, meter: 14, pneumatic: 15, wiring: 4, automation: 6, hydraulic: 3,
+      protect: 71, operator: 25, load: 18, drive: 9, sensor: 9, power: 8, electronic: 16, meter: 14, pneumatic: 15, wiring: 4, automation: 6, hydraulic: 3,
     });
     for (const d of DEVICES) {
       expect(CATEGORIES.some((c) => c.id === d.category), d.type).toBe(true);
@@ -161,13 +161,14 @@ describe('store: chọn dùng chung, hoàn tác, làm lại', () => {
   it('hoàn tác và làm lại thêm/xoá thiết bị', () => {
     const s = useStore.getState();
     const id = s.addDevice('lamp', { x: 300, y: 300 });
-    expect(Object.keys(useStore.getState().project.devices)).toHaveLength(1);
+    // dự án khởi đầu đã có sẵn nguồn AC 3 pha G1
+    expect(Object.keys(useStore.getState().project.devices)).toHaveLength(2);
     useStore.getState().deleteSelected();
-    expect(Object.keys(useStore.getState().project.devices)).toHaveLength(0);
+    expect(Object.keys(useStore.getState().project.devices)).toHaveLength(1);
     useStore.getState().undo();
     expect(useStore.getState().project.devices[id]).toBeDefined();
     useStore.getState().undo();
-    expect(Object.keys(useStore.getState().project.devices)).toHaveLength(0);
+    expect(Object.keys(useStore.getState().project.devices)).toHaveLength(1);
     useStore.getState().redo();
     expect(useStore.getState().project.devices[id]).toBeDefined();
   });

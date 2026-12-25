@@ -235,6 +235,126 @@ const conveyorRev = (): CircuitProject =>
     ],
   );
 
+/* ------------------------------ Băng tải đa năng ------------------------------ */
+const conveyorPro = (): CircuitProject =>
+  make(
+    'Băng tải đa năng: thùng hàng, cảm biến, đếm',
+    [
+      { key: 'G', type: 'source_ac3', tag: 'G1', at: [0.5, 0] },
+      { key: 'V', type: 'source_dc', tag: 'V1', params: { voltage: 24 }, at: [4.5, 0] },
+      { key: 'QF', type: 'mcb', tag: 'QF1', at: [0.5, 1] },
+      { key: 'KM1', type: 'contactor', tag: 'KM1', at: [0.5, 2] },
+      { key: 'FR', type: 'thermal', tag: 'FR1', at: [0.5, 3] },
+      { key: 'M', type: 'conveyor_pro', tag: 'M1', params: { autofeed: 5, endAct: 'Rơi khỏi băng' }, at: [0.2, 4.2] },
+      { key: 'SB1', type: 'pb_stop', tag: 'SB1', at: [2.6, 0.9] },
+      { key: 'SB2', type: 'pb_start', tag: 'SB2', at: [3.5, 1.9] },
+      { key: 'HL1', type: 'lamp', tag: 'HL1', params: { voltage: 24 }, at: [4.6, 3.2] },
+      { key: 'HL2', type: 'lamp', tag: 'HL2', params: { voltage: 24 }, at: [5.6, 3.2] },
+    ],
+    [
+      ...trio('G', 'QF', L3, UP),
+      ...trio('QF', 'KM1', DOWN, UP),
+      ...trio('KM1', 'FR', DOWN, UP),
+      ['FR.2', 'M.U'],
+      ['FR.4', 'M.V'],
+      ['FR.6', 'M.W'],
+      ['G.PE', 'M.PE'],
+      ['G.L1', 'FR.95'],
+      ['FR.96', 'SB1.11'],
+      ['SB1.12', 'SB2.13'],
+      ['SB1.12', 'KM1.13'],
+      ['SB2.14', 'KM1.14'],
+      ['SB2.14', 'KM1.A1'],
+      ['KM1.A2', 'G.N'],
+      // Cảm biến 24 V: S1 (đầu băng) sáng HL1, S2 (cuối băng) sáng HL2.
+      ['V.+', 'M.P'],
+      ['V.-', 'M.N'],
+      ['M.O1', 'HL1.X1'],
+      ['HL1.X2', 'V.-'],
+      ['M.O2', 'HL2.X1'],
+      ['HL2.X2', 'V.-'],
+    ],
+  );
+
+/* ------------------------------ Băng tải phân loại ------------------------------ */
+const sortRig = (height: boolean): CircuitProject =>
+  make(
+    height ? 'Băng tải phân loại thùng cao/thấp bằng cảm biến khoảng cách' : 'Băng tải phân loại: PLC gạt thùng theo encoder',
+    [
+      { key: 'G', type: 'source_ac3', tag: 'G1', at: [0.5, 0] },
+      { key: 'V', type: 'source_dc', tag: 'V1', params: { voltage: 24 }, at: [5.5, 0] },
+      { key: 'QF', type: 'mcb', tag: 'QF1', at: [0.5, 1] },
+      { key: 'KM1', type: 'contactor', tag: 'KM1', at: [0.5, 2] },
+      { key: 'FR', type: 'thermal', tag: 'FR1', at: [0.5, 3] },
+      { key: 'M', type: 'conveyor_sort', tag: 'M1', params: height ? { autofeed: 6, endAct: 'Rơi khỏi băng', boxMix: 'Xen kẽ nhỏ-vừa-to' } : { autofeed: 6, endAct: 'Rơi khỏi băng' }, at: [0.2, 4.2] },
+      { key: 'SB1', type: 'pb_stop', tag: 'SB1', at: [2.6, 0.9] },
+      { key: 'SB2', type: 'pb_start', tag: 'SB2', at: [3.5, 1.9] },
+      { key: 'SA1', type: 'selector', tag: 'SA1', at: [4.5, 1.2] },
+      { key: 'P', type: 'plc_fx3u14', tag: 'PLC1', params: { program: height
+        ? '// I0 = S1, I1 = cho phép gạt, I2 = xung encoder, AI0 = chiều cao thùng dưới S1 (0-10 V, 10 V = 0,5 m)\n// Thùng cao hơn 0,3 m (AI0 > 2450) thì nhớ vào M0 rồi gạt xuống nhánh\nC1 = HSC(I2, I0, 99999)\nSET M0 = I0 AND I1 AND AI0 > 2450\nRESET M0 = C1.CV >= 1300\nQ0 = M0 AND C1.CV >= 780 AND C1.CV < 1300'
+        : '// I0 = S1 (đầu băng), I1 = chọn gạt, I2 = xung encoder EA\n// Q0 = cuộn gạt Y1\nC1 = HSC(I2, I0, 99999)\nQ0 = I1 AND C1.CV >= 780 AND C1.CV < 1300' }, at: [3, 3.2] },
+      ...(height ? [{ key: 'XA', type: 'plcx_ai4', tag: 'EXP1', at: [4.5, 3.2] as [number, number] }] : []),
+    ],
+    [
+      ...trio('G', 'QF', L3, UP),
+      ...trio('QF', 'KM1', DOWN, UP),
+      ...trio('KM1', 'FR', DOWN, UP),
+      ['FR.2', 'M.U'], ['FR.4', 'M.V'], ['FR.6', 'M.W'], ['G.PE', 'M.PE'],
+      ['G.L1', 'FR.95'], ['FR.96', 'SB1.11'], ['SB1.12', 'SB2.13'], ['SB1.12', 'KM1.13'],
+      ['SB2.14', 'KM1.14'], ['SB2.14', 'KM1.A1'], ['KM1.A2', 'G.N'],
+      // PLC cấp điện 220 V; ngõ vào nhận 24 V PNP (chung nối 0 V).
+      ['G.L1', 'P.L'], ['G.N', 'P.N'], ['V.-', 'P.IC'],
+      ['V.+', 'M.P'], ['V.-', 'M.N'],
+      ['M.O1', 'P.I0'], ['M.EA', 'P.I2'],
+      ['V.+', 'SA1.COM'], ['SA1.P1', 'P.I1'],
+      // Ngõ ra Q0 cấp 24 V DC cho cuộn gạt Y1-Y2.
+      ['V.+', 'P.1L'], ['P.Q0', 'M.Y1'], ['M.Y2', 'V.-'],
+      ...(height ? [['M.AO', 'XA.AI0'], ['V.-', 'XA.AIC']] : []),
+    ] as [string, string][],
+  );
+/* ------------------------------ Băng tải an toàn / cân ------------------------------ */
+const safeRig = (weigh: boolean): CircuitProject =>
+  make(
+    weigh ? 'Băng tải cân: PLC loại thùng thiếu hàng' : 'Băng tải an toàn: dây kéo dừng khẩn cấp và chống lệch băng',
+    [
+      { key: 'G', type: 'source_ac3', tag: 'G1', at: [0.5, 0] },
+      ...(weigh ? [{ key: 'V', type: 'source_dc', tag: 'V1', params: { voltage: 24 }, at: [5.5, 0] as [number, number] }] : []),
+      { key: 'QF', type: 'mcb', tag: 'QF1', at: [0.5, 1] },
+      { key: 'KM1', type: 'contactor', tag: 'KM1', at: [0.5, 2] },
+      { key: 'FR', type: 'thermal', tag: 'FR1', at: [0.5, 3] },
+      { key: 'M', type: 'conveyor_safe', tag: 'M1', params: weigh ? { autofeed: 6, endAct: 'Rơi khỏi băng', lightEvery: 4 } : { autofeed: 6, endAct: 'Rơi khỏi băng', burn: 'Không (chỉ cảnh báo)' }, at: [0.2, 4.2] },
+      { key: 'SB1', type: 'pb_stop', tag: 'SB1', at: [2.6, 0.9] },
+      { key: 'SB2', type: 'pb_start', tag: 'SB2', at: [3.5, 1.9] },
+      ...(weigh ? [
+        { key: 'SA1', type: 'selector', tag: 'SA1', at: [4.5, 1.2] as [number, number] },
+        { key: 'P', type: 'plc_fx3u14', tag: 'PLC1', params: { program: '// I0 = S1, I1 = cho phép loại, I2 = xung encoder, AI0 = cân (0-10 V, 10 V = 10 kg)\n// Thùng nhẹ hơn 4 kg (AI0 < 1640) lúc nằm trên bàn cân thì nhớ vào M0 rồi gạt xuống nhánh\nC1 = HSC(I2, I0, 99999)\nSET M0 = I1 AND C1.CV >= 220 AND C1.CV <= 350 AND AI0 > 100 AND AI0 < 1640\nRESET M0 = C1.CV >= 1300\nQ0 = M0 AND C1.CV >= 780 AND C1.CV < 1300' }, at: [3, 3.2] as [number, number] },
+        { key: 'XA', type: 'plcx_ai4', tag: 'EXP1', at: [4.5, 3.2] as [number, number] },
+      ] : []),
+    ],
+    [
+      ...trio('G', 'QF', L3, UP),
+      ...trio('QF', 'KM1', DOWN, UP),
+      ...trio('KM1', 'FR', DOWN, UP),
+      ['FR.2', 'M.U'], ['FR.4', 'M.V'], ['FR.6', 'M.W'], ['G.PE', 'M.PE'],
+      // Mạch dừng: hai dây kéo và hai cảm biến lệch băng (thường đóng) mắc nối tiếp trước nút STOP.
+      ['G.L1', 'FR.95'], ['FR.96', 'M.ZA1'], ['M.ZA2', 'M.ZB1'], ['M.ZB2', 'M.MA1'], ['M.MA2', 'M.MB1'], ['M.MB2', 'SB1.11'],
+      ['SB1.12', 'SB2.13'], ['SB1.12', 'KM1.13'],
+      ['SB2.14', 'KM1.14'], ['SB2.14', 'KM1.A1'], ['KM1.A2', 'G.N'],
+      ...(weigh ? [
+        ['V.+', 'M.P'], ['V.-', 'M.N'],
+        ['G.L1', 'P.L'], ['G.N', 'P.N'], ['V.-', 'P.IC'],
+        ['M.O1', 'P.I0'], ['M.EA', 'P.I2'],
+        ['V.+', 'SA1.COM'], ['SA1.P1', 'P.I1'],
+        ['V.+', 'P.1L'], ['P.Q0', 'M.Y1'], ['M.Y2', 'V.-'],
+        ['M.AW', 'XA.AI0'], ['V.-', 'XA.AIC'],
+      ] : []),
+    ] as [string, string][],
+  );
+const conveyorSafe = () => safeRig(false);
+const conveyorWeigh = () => safeRig(true);
+const conveyorSort = () => sortRig(false);
+const conveyorHeight = () => sortRig(true);
+
 /* ------------------------------ 5. Khởi động sao – tam giác ------------------------------ */
 const starDelta = (): CircuitProject =>
   make(
@@ -632,6 +752,110 @@ const plcBlink = (): CircuitProject =>
       ['G.N', 'PLC.IC'],
       ['G.L', 'SA1.COM'],
       ['SA1.P1', 'PLC.I0'],
+      ['G.L', 'PLC.1L'],
+      ['PLC.Q0', 'HL1.X1'],
+      ['HL1.X2', 'G.N'],
+      ['PLC.Q1', 'HL2.X1'],
+      ['HL2.X2', 'G.N'],
+    ],
+  );
+
+/* ------------------------------ 14b. PLC đếm sản phẩm ------------------------------ */
+/* ------------------------------ PLC FX3U-24MR có mô-đun mở rộng ------------------------------ */
+const plcExpand = (): CircuitProject =>
+  make(
+    'PLC FX3U-24MR có mô-đun mở rộng vào/ra',
+    [
+      { key: 'G', type: 'source_ac1', tag: 'G1', at: [0, 0.2] },
+      { key: 'V', type: 'source_dc', tag: 'V1', params: { voltage: 24 }, at: [0, 1.6] },
+      {
+        key: 'PLC',
+        type: 'plc_fx3u24',
+        tag: 'PLC1',
+        params: {
+          program:
+            '// X20, X21 là ngõ vào 1 và 2 của mô-đun mở rộng; Y20 là ngõ ra 1 của mô-đun ra\nY20 = (X20 OR Y20) AND X21\nY0 = Y20',
+        },
+        at: [2.4, 0.2],
+      },
+      { key: 'XI', type: 'plcx_i8', tag: 'EXP1', params: { host: 'PLC1' }, at: [1.2, 1.4] },
+      { key: 'XO', type: 'plcx_o8', tag: 'EXP2', params: { host: 'PLC1' }, at: [4.2, 1.4] },
+      { key: 'SB1', type: 'pb_start', tag: 'SB1', at: [0.2, 3.1] },
+      { key: 'SB2', type: 'pb_stop', tag: 'SB2', at: [1.2, 3.1] },
+      { key: 'HL1', type: 'lamp', tag: 'HL1', params: { voltage: 220 }, at: [5.6, 1.2] },
+      { key: 'HL2', type: 'lamp', tag: 'HL2', params: { voltage: 220 }, at: [5.6, 0.1] },
+    ],
+    [
+      ['G.L', 'PLC.L'],
+      ['G.N', 'PLC.N'],
+      // Ngõ vào của mô-đun mở rộng dùng nguồn 24 V DC, chung IC nối 0 V.
+      ['V.-', 'XI.IC'],
+      ['V.+', 'SB1.13'],
+      ['SB1.14', 'XI.I0'],
+      ['V.+', 'SB2.11'],
+      ['SB2.12', 'XI.I1'],
+      // Ngõ ra Q16 (Y20) của mô-đun ra sáng HL1; ngõ ra Q0 (Y0) của CPU sáng HL2.
+      ['G.L', 'XO.1L'],
+      ['XO.Q0', 'HL1.X1'],
+      ['HL1.X2', 'G.N'],
+      ['G.L', 'PLC.1L'],
+      ['PLC.Q0', 'HL2.X1'],
+      ['HL2.X2', 'G.N'],
+    ],
+  );
+
+const plcModbus = (): CircuitProject =>
+  make(
+    'PLC chủ-tớ Modbus RS485',
+    [
+      { key: 'G', type: 'source_ac1', tag: 'G1', at: [0, 0.2] },
+      { key: 'P1', type: 'plc', tag: 'PLC1', params: { program: '// PLC chủ: ghi I0 vào D0 của tớ, đọc D1 của tớ về Q0\nMBW(2, 0, I0)\nD2 = MBR(2, 1)\nQ0 = D2 > 0' }, at: [2.2, 0.2] },
+      { key: 'P2', type: 'plc', tag: 'PLC2', params: { program: '// PLC tớ (địa chỉ 2): D0 do chủ ghi\nQ0 = D0 > 0\nD1 = I0' }, at: [2.2, 3.4] },
+      { key: 'M1', type: 'plcx_485', tag: 'COM1', params: { host: 'PLC1', role: 'Master' }, at: [4.6, 1.6] },
+      { key: 'M2', type: 'plcx_485', tag: 'COM2', params: { host: 'PLC2', role: 'Slave', addr: 2 }, at: [4.6, 3.4] },
+      { key: 'SB1', type: 'pb_start', tag: 'SB1', at: [0.2, 1.8] },
+      { key: 'SB2', type: 'pb_start', tag: 'SB2', at: [0.2, 3.6] },
+      { key: 'HL1', type: 'lamp', tag: 'HL1', params: { voltage: 220 }, at: [6.2, 0.2] },
+      { key: 'HL2', type: 'lamp', tag: 'HL2', params: { voltage: 220 }, at: [6.2, 3.4] },
+    ],
+    [
+      ['G.L', 'P1.L'], ['G.N', 'P1.N'], ['G.L', 'P2.L'], ['G.N', 'P2.N'],
+      ['G.N', 'P1.IC'], ['G.N', 'P2.IC'],
+      ['G.L', 'SB1.13'], ['SB1.14', 'P1.I0'], ['G.L', 'SB2.13'], ['SB2.14', 'P2.I0'],
+      ['G.L', 'P1.1L'], ['P1.Q0', 'HL1.X1'], ['HL1.X2', 'G.N'],
+      ['G.L', 'P2.1L'], ['P2.Q0', 'HL2.X1'], ['HL2.X2', 'G.N'],
+      ['M1.A', 'M2.A'], ['M1.B', 'M2.B'],
+    ],
+  );
+
+const plcCount = (): CircuitProject =>
+  make(
+    'PLC đếm số lần nhấn bằng bộ đếm CTU',
+    [
+      { key: 'G', type: 'source_ac1', tag: 'G1', at: [0, 0.6] },
+      { key: 'SB1', type: 'pb_start', tag: 'SB1', at: [1.2, 0] },
+      { key: 'SB2', type: 'pb_start', tag: 'SB2', at: [1.2, 1.4] },
+      {
+        key: 'PLC',
+        type: 'plc',
+        tag: 'PLC1',
+        params: {
+          program:
+            '// SB1 (I0) đếm sản phẩm, SB2 (I1) xoá bộ đếm. Đủ 3 lần thì HL1 sáng.\nC1 = CTU(I0, I1, 3)\nQ0 = C1\n// HL2 sáng khi đã đếm được ít nhất 1 sản phẩm\nQ1 = C1.CV >= 1',
+        },
+        at: [2.6, 0.8],
+      },
+      { key: 'HL1', type: 'lamp', tag: 'HL1', params: { voltage: 220 }, at: [4.5, 0.3] },
+      { key: 'HL2', type: 'lamp', tag: 'HL2', params: { voltage: 220 }, at: [4.5, 1.5] },
+    ],
+    [
+      ['G.L', 'PLC.L'],
+      ['G.N', 'PLC.N'],
+      ['G.N', 'PLC.IC'],
+      ['G.L', 'SB1.13'],
+      ['SB1.14', 'PLC.I0'],
+      ['G.L', 'SB2.13'],
+      ['SB2.14', 'PLC.I1'],
       ['G.L', 'PLC.1L'],
       ['PLC.Q0', 'HL1.X1'],
       ['HL1.X2', 'G.N'],
@@ -1196,6 +1420,101 @@ export const TEMPLATES: Template[] = [
       'Đổi số giây trong chương trình để đổi chu kỳ.',
     ],
     build: plcBlink,
+  },
+  {
+    id: 'conveyorheight',
+    name: 'Băng tải phân loại thùng cao/thấp bằng cảm biến khoảng cách',
+    summary: 'Thùng ba cỡ chạy xen kẽ. Cảm biến khoảng cách AO (0-10 V) vào mô-đun AI cho PLC biết chiều cao thùng; thùng cao hơn 0,3 m được gạt xuống băng nhánh.',
+    howTo: [
+      'Nhấn START (SB2), bật SA1 (cho phép gạt); thùng nhỏ, vừa, to xuất hiện xen kẽ mỗi 6 giây.',
+      'Chọn PLC1 và mở bảng giám sát: AI0 hiện điện áp cảm biến, 10 V ứng với 0,5 m. Thùng to (0,375 m) cho 7,5 V, thùng vừa 5 V, thùng nhỏ 3 V.',
+      'Chỉ thùng to bị gạt sang băng nhánh (S3 sáng); thùng vừa và nhỏ đi thẳng tới cuối băng chính.',
+      'Đổi ngưỡng AI0 > 2450 trong chương trình để phân loại theo mức khác.',
+    ],
+    build: conveyorHeight,
+  },
+  {
+    id: 'conveyorsort',
+    name: 'Băng tải phân loại: PLC gạt thùng theo encoder',
+    summary: 'Băng có bộ gạt xi lanh, băng nhánh và encoder. PLC đếm xung encoder kể từ khi thùng rời S1 để gạt đúng lúc xuống băng nhánh.',
+    howTo: [
+      'Nhấn START (SB2) cho băng chạy; thùng tự thả mỗi 6 giây (hoặc bấm THẢ).',
+      'Bật công tắc chọn SA1 (I1): PLC gạt thùng xuống băng nhánh khi đếm đủ xung; tắt SA1 thì thùng đi thẳng tới cuối băng chính.',
+      'Mở bảng giám sát PLC để xem bộ đếm HSC C1: nó về 0 khi S1 có thùng rồi đếm theo quãng đường băng chạy.',
+      'Đổi tốc độ băng (qua tang, tỉ số truyền) thì số xung theo quãng đường không đổi, nên gạt vẫn đúng chỗ; nếu chỉ dùng thời gian thì sẽ lệch.',
+    ],
+    build: conveyorSort,
+  },
+  {
+    id: 'conveyorsafe',
+    name: 'Băng tải an toàn: dây kéo dừng khẩn cấp và chống lệch băng',
+    summary: 'Hai dây kéo hai đầu băng và hai cảm biến lệch băng (thường đóng) mắc nối tiếp vào mạch dừng của contactor KM1.',
+    howTo: [
+      'Nhấn START (SB2): băng chạy, thùng tự thả mỗi 6 giây.',
+      'Bấm vào tay nắm DÂY KÉO A (hoặc B) trên băng: tiếp điểm mở, KM1 nhả, băng dừng. Nhấn START không chạy lại được cho tới khi bấm dây kéo lần nữa để reset.',
+      'Bấm LỆCH TRÁI hoặc LỆCH PHẢI để giả lập băng chạy lệch: cảm biến lệch băng mở mạch và băng dừng.',
+      'Thử tháo một dây ra khỏi chuỗi nối tiếp rồi giật dây kéo: băng vẫn chạy, bảng báo "dây kéo đã giật nhưng băng vẫn chạy". Nếu băng chạy lệch quá 10 giây thì rách mép và kẹt.',
+    ],
+    build: conveyorSafe,
+  },
+  {
+    id: 'conveyorweigh',
+    name: 'Băng tải cân: PLC loại thùng thiếu hàng',
+    summary: 'Bàn cân dưới băng cho 0-10 V theo khối lượng thùng vào mô-đun AI của PLC; cứ 4 thùng có 1 thùng thiếu hàng (nhẹ 60 %) bị gạt xuống băng nhánh.',
+    howTo: [
+      'Nhấn START (SB2), bật công tắc SA1 (I1) để PLC được phép loại thùng.',
+      'Quan sát điện áp AW và giá trị AI0: thùng 5 kg cho khoảng 5 V, thùng thiếu hàng 3 kg cho khoảng 3 V, tăng dần khi thùng trượt lên bàn cân.',
+      'PLC đọc AI0 khi thùng nằm giữa bàn cân (đếm xung từ lúc rời S1), thùng nhẹ hơn 4 kg thì nhớ lại và gạt đúng lúc xuống nhánh; thùng đủ cân đi thẳng.',
+      'Đổi tham số "Cứ mỗi N thùng có 1 thùng thiếu hàng", khối lượng thùng hoặc tầm cân; thêm dây kéo/lệch băng đã có sẵn trong mạch dừng.',
+    ],
+    build: conveyorWeigh,
+  },
+  {
+    id: 'conveyorpro',
+    name: 'Băng tải đa năng: thùng hàng, cảm biến, đếm',
+    summary: 'Băng tải có thùng hàng thật chạy theo băng, hai cảm biến S1/S2 sáng đèn khi thùng đi qua, tự thả thùng mỗi 5 giây, thùng rơi ở cuối và được đếm.',
+    howTo: [
+      'Nhấn START (SB2) để contactor KM1 cấp điện cho motor; băng chạy và thùng được thả ở đầu trái.',
+      'Thùng đi qua S1 làm HL1 sáng, tới S2 làm HL2 sáng, rồi rơi khỏi băng. Số thùng và số đếm hiện dưới tên thiết bị.',
+      'Nhấn nút THẢ trên băng để thả thêm thùng; nhấn STOP (SB1) thì băng giảm tốc rồi dừng, thùng đứng yên.',
+      'Chọn M1 để đổi chiều dài, mặt băng, góc nghiêng (dốc lớn hơn ma sát thì thùng trượt ngược), khối lượng thùng, tải tối đa, phanh, cuối băng "Dừng ở cuối".',
+    ],
+    build: conveyorPro,
+  },
+  {
+    id: 'plcexpand',
+    name: 'PLC FX3U-24MR có mô-đun mở rộng',
+    summary: 'CPU FX3U-24MR (14 vào / 10 ra) cộng mô-đun mở rộng 8 vào và 8 ra: địa chỉ X20, X21 và Y20 nối tiếp sau CPU, đấu ngõ vào DC 24 V.',
+    howTo: [
+      'Nhấn SB1 (nối X20 của mô-đun vào): Y20 tự giữ, HL1 trên mô-đun ra và HL2 trên CPU cùng sáng.',
+      'Nhấn SB2 (thường đóng, X21): mở X21 làm Y20 nhả, hai đèn tắt.',
+      'Chọn PLC1, bật bảng giám sát khi chạy: ngõ I16-I23 là mô-đun vào, Q16-Q23 là mô-đun ra. Thử ép ngõ ra Q16 để HL1 sáng không cần chương trình.',
+      'Xem kiểu đấu chung: IC nối 0 V là kiểu source (ngõ vào nối +24 V mới tác động).',
+    ],
+    build: plcExpand,
+  },
+  {
+    id: 'plcmodbus',
+    name: 'PLC chủ-tớ Modbus RS485',
+    summary: 'Hai PLC nối qua mô-đun RS485 (A-A, B-B): PLC chủ ghi và đọc thanh ghi D của PLC tớ địa chỉ 2.',
+    howTo: [
+      'Nhấn SB1 (vào I0 của PLC chủ): chủ ghi 1 vào D0 của tớ nên HL2 trên PLC tớ sáng.',
+      'Nhấn SB2 (vào I0 của PLC tớ): tớ đặt D1 = 1, chủ đọc về nên HL1 trên PLC chủ sáng.',
+      'Đổi địa chỉ tớ, baud hoặc đấu chéo dây A/B: liên lạc mất, MBOK = 0 và đèn không sáng. Mô phỏng chỉ có thanh ghi D0-D31, trao đổi tức thời mỗi chu kỳ quét.',
+    ],
+    build: plcModbus,
+  },
+  {
+    id: 'plccount',
+    name: 'PLC đếm số lần nhấn (CTU)',
+    summary: 'PLC dùng bộ đếm C1 = CTU(I0, I1, 3): nhấn SB1 ba lần thì HL1 sáng, nhấn SB2 để xoá bộ đếm.',
+    howTo: [
+      'Nhấn SB1 một lần: HL2 sáng vì đã đếm được ít nhất 1 (C1.CV >= 1).',
+      'Nhấn SB1 thêm hai lần nữa (đủ 3): HL1 sáng vì C1 đạt giá trị đặt.',
+      'Nhấn SB2 (nút reset, thường hở): bộ đếm về 0, cả hai đèn tắt.',
+      'Chọn PLC1 và đổi số 3 trong chương trình để đổi giá trị đặt; thử CTD, CTUD hoặc R_TRIG theo mô tả cú pháp.',
+    ],
+    build: plcCount,
   },
   {
     id: 'pneumatic',
