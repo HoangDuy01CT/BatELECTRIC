@@ -1,5 +1,10 @@
 # Nhật ký thay đổi
 
+## 0.52.33 — iPhone: khoá thu/phóng cả trang
+- Ảnh chụp cho thấy cả trang bị thu nhỏ/phóng to so với màn hình iPhone (chạy từ biểu tượng ngoài màn hình chính): thanh trên lọt xuống dưới Dynamic Island nên bị làm mờ, đáy hở dải trống. iOS bỏ qua user-scalable=no.
+- Nay chặn cử chỉ thu/phóng cả trang (gesturestart/change/end, touch-action pan-x pan-y); sơ đồ vẫn thu/phóng được bằng hai ngón vì có vùng riêng. Nếu trang đã lỡ bị thu/phóng (scale khác 1) thì tự đặt lại thẻ viewport để về tỉ lệ 1.
+- Kiểm tra trên khung iPhone 15 Pro giả lập: không có phần tử nào tràn ngang, tỉ lệ 1. Chưa thử trên iPhone thật; không giả lập được lỗi thu/phóng của iOS.
+
 ## 0.52.32 — iPhone: hết mờ vùng Dynamic Island
 - iOS có thể trượt cả trang lên khiến thanh trên lọt vào vùng Dynamic Island và bị làm mờ, đồng thời hở dải trống ở đáy. Nay khung ứng dụng cố định (fixed) kín màn hình, trang luôn bị kéo về vị trí gốc khi bị trượt, và có dải tối cố định phủ vùng thanh trạng thái.
 - Kiểm tra trên khung iPhone 13 giả lập: ép cuộn trang 80 px thì trang tự về 0, bố cục đủ chiều cao. Chưa thử trên iPhone thật.

@@ -55,6 +55,25 @@ export function installViewportGuard(onBlockedBack?: () => void): () => void {
   window.addEventListener('orientationchange', pin);
   window.addEventListener('pageshow', pin);
   off.push(() => { window.removeEventListener('scroll', pin); window.removeEventListener('orientationchange', pin); window.removeEventListener('pageshow', pin); });
+  // Khoá thu/phóng cả trang của iOS (nhúm hai ngón, chạm đúp): iOS bỏ qua user-scalable=no nên trang có thể bị thu nhỏ/phóng to
+  // so với màn hình, đẩy thanh trên xuống dưới Dynamic Island và hở dải trống ở đáy. Thu/phóng sơ đồ vẫn dùng sự kiện con trỏ riêng.
+  const noGesture = (e: Event) => e.preventDefault();
+  for (const t of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(t, noGesture, { passive: false } as AddEventListenerOptions);
+  off.push(() => { for (const t of ['gesturestart', 'gesturechange', 'gestureend']) document.removeEventListener(t, noGesture); });
+  // Nếu trang đã lỡ bị thu/phóng (scale khác 1) thì đặt lại thẻ viewport để iOS trả về tỉ lệ 1.
+  let fixing = false;
+  const resetScale = () => {
+    if (!vv || fixing || Math.abs(vv.scale - 1) < 0.02) return;
+    const meta = document.querySelector('meta[name="viewport"]');
+    if (!meta) return;
+    fixing = true;
+    const orig = meta.getAttribute('content') ?? '';
+    meta.setAttribute('content', 'width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover');
+    window.setTimeout(() => { meta.setAttribute('content', orig); fixing = false; pin(); }, 250);
+  };
+  if (vv) { vv.addEventListener('resize', resetScale); off.push(() => vv.removeEventListener('resize', resetScale)); }
+  window.addEventListener('pageshow', resetScale);
+  window.setTimeout(resetScale, 400);
   const onFocus = (e: FocusEvent) => {
     if (!isTextField(e.target as Element)) return;
     // Bàn phím hiện sau khi lấy tiêu điểm một chút: đợi rồi cuộn ô vào vùng nhìn thấy.

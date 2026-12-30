@@ -444,3 +444,6 @@ Hộp xác nhận đặt đầu menu, luôn nhìn thấy.
 
 ## 0.52.32 — Sửa mờ vùng Dynamic Island
 Khung app fixed, khoá cuộn trang, dải tối phủ vùng an toàn phía trên.
+
+## 0.52.33 — Khoá thu/phóng trang trên iPhone
+Chặn nhúm hai ngón/chạm đúp thu phóng cả trang, tự đặt lại tỉ lệ 1.

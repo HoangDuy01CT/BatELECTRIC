@@ -1,7 +1,7 @@
 /* BATELECTRIC service worker. Bản này được vite.config.ts sinh ra khi build: mã phiên bản và danh sách tệp được điền tự động. */
-const VERSION = '0.52.32+202612301127';
+const VERSION = '0.52.33+202612301135';
 const CACHE = 'batelectric-' + VERSION;
-const FILES = ["./","./apple-touch-icon.png","./assets/index-42Szh8RC.css","./assets/index-CrjZ1mwV.js","./favicon-32.png","./icon-192.png","./icon-512.png","./icon-maskable-512.png","./index.html","./logo-emblem.png","./manifest.webmanifest"];
+const FILES = ["./","./apple-touch-icon.png","./assets/index-CxQWmrBu.css","./assets/index-xIXMP6Zj.js","./favicon-32.png","./icon-192.png","./icon-512.png","./icon-maskable-512.png","./index.html","./logo-emblem.png","./manifest.webmanifest"];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(

@@ -909,3 +909,6 @@ select.btn.small { padding-right: 6px; }
 /* ===== 0.52.32 — iPhone: khoá trang tại chỗ, dải tối phủ vùng Dynamic Island/thanh trạng thái ===== */
 .app { position: fixed; inset: 0; height: auto; }
 body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: var(--sat, 0px); background: #0f1013; z-index: 300; pointer-events: none; }
+
+/* 0.52.33 — chặn thu/phóng cả trang bằng cảm ứng (sơ đồ có vùng riêng touch-action: none nên vẫn thu/phóng được) */
+html, body, .app { touch-action: pan-x pan-y; overscroll-behavior: none; -webkit-text-size-adjust: 100%; }
