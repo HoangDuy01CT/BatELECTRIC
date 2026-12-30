@@ -171,6 +171,9 @@ export function solveDc(inp: DcInput): DcSolution {
     // Nguồn
     if (d.type === 'source_dc') {
       mk('source', '+', '-', 1 / Math.max(1e-3, num(d.params.rin, 0.05)), { e: num(d.params.voltage, 24), meta: { imax: num(d.params.imax, 10) } });
+    } else if (d.type === 'converter') {
+      const o = inp.derived.get(id);
+      if (o && o.kind === 'DC') mk('source', 'OUT+', 'OUT-', 1 / 100, { e: o.volts, meta: { imax: 0.02 } });
     } else if (d.type === 'psu' || d.type === 'rectifier') {
       const o = inp.derived.get(id);
       if (o && o.kind === 'DC') {

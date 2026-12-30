@@ -22,7 +22,7 @@ export const knob = (cx: number, cy: number, r: number, color = G.black): Shape[
   line(cx, cy, cx + r * 0.55, cy - r * 0.75, { stroke: '#f4f5f7', sw: 2.6 }),
   circle(cx, cy, r * 0.25, { fill: '#e9ecf0', stroke: 'none' }),
 ];
-export const led = (cx: number, cy: number, on: string, r = 3): Shape => circle(cx, cy, r, { fill: '#2b2e34', stroke: '#111', sw: 1, on: { fill: on } });
+export const led = (cx: number, cy: number, on: string, r = 3): Shape => ({ ...circle(cx, cy, r, { fill: '#2b2e34', stroke: '#111', sw: 1, on: { fill: on } }), fade: 250 }) as Shape;
 const lever = (cx: number, cy: number): Shape[] => [
   rect(cx - 10, cy - 20, 20, 40, { r: 3, fill: '#c9ced7', stroke: EDGE, sw: 1 }),
   rect(cx - 8, cy + 2, 16, 16, { r: 2, fill: G.handle, stroke: '#1d2aa8', sw: 1, show: 'off' }),
@@ -132,7 +132,7 @@ function spd(d: DeviceDef): Shape[] {
     ...shell(w, h, '#d5d9df'),
     rect(0, 0, w, 24, { r: 6, fill: '#aab1bc', stroke: 'none' }),
     rect(0, h - 24, w, 24, { r: 6, fill: '#aab1bc', stroke: 'none' }),
-    ...top.flatMap((p) => [rect(p.pos2d.x - 11, 32, 22, 30, { r: 3, fill: '#2fb45c', stroke: '#14391f', sw: 1, on: { fill: '#e5382e' } })]),
+    ...top.flatMap((p) => [({ ...rect(p.pos2d.x - 11, 32, 22, 30, { r: 3, fill: '#2fb45c', stroke: '#14391f', sw: 1, on: { fill: '#e5382e' } }) , fade: 400 }) as Shape]),
     rect(14, 70, w - 28, 18, { r: 3, fill: '#f6f7f9', stroke: '#a3abb7', sw: 1 }),
     text(w / 2, 83, 'SPD  Type 2  40 kA', { size: 8, weight: 700, fill: DK }),
     rect(w / 2 - 12, h - 30, 24, 6, { r: 2, fill: '#2e7d46', stroke: 'none' }),

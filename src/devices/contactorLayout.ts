@@ -1,4 +1,4 @@
-import type { DeviceDef, PinDef, Shape, Side } from '../model/types';
+import type { DeviceDef, Move, PinDef, Shape, Side } from '../model/types';
 import { circle, line, path, rect, text } from './shapes';
 import { G } from './gradients';
 
@@ -18,7 +18,7 @@ interface Layout {
   h: number;
   pins: Record<string, P>;
   sub: string;
-  style: 'std' | 'blk' | 'mod';
+  style: 'std' | 'blk' | 'mod' | 'mc';
   /** Khung chứa cụm tiếp điểm phụ giữa thân (nếu có). */
   center?: { x: number; y: number; w: number; h: number };
 }
@@ -116,6 +116,25 @@ function blk(): Layout {
   return { w, h, pins, sub: '3P + 4 TIẾP ĐIỂM PHỤ', style: 'blk' };
 }
 
+/** Contactor dáng thật: cuộn A1 A2 cạnh nhau phía trên, hai khối phụ hai bên (cặp đầu trên + cặp đầu dưới). */
+function mc(): Layout {
+  const w = 216, h = 250;
+  const pins: Record<string, P> = {
+    A1: { x: 84, y: 18, side: 'top', label: 'A1' },
+    A2: { x: 132, y: 18, side: 'top', label: 'A2' },
+    '1': { x: 56, y: 64, side: 'top', label: '1/L1' },
+    '3': { x: 108, y: 64, side: 'top', label: '3/L2' },
+    '5': { x: 160, y: 64, side: 'top', label: '5/L3' },
+    '2': { x: 56, y: h - 18, side: 'bottom', label: '2/T1' },
+    '4': { x: 108, y: h - 18, side: 'bottom', label: '4/T2' },
+    '6': { x: 160, y: h - 18, side: 'bottom', label: '6/T3' },
+  };
+  const ys = [88, 114, 172, 198];
+  ['13', '21', '22', '14'].forEach((id, i) => (pins[id] = { x: 0, y: ys[i], side: 'left', label: auxLabel(id) }));
+  ['43', '31', '32', '44'].forEach((id, i) => (pins[id] = { x: w, y: ys[i], side: 'right', label: auxLabel(id) }));
+  return { w, h, pins, sub: '3P + 4 TIẾP ĐIỂM PHỤ (2 KHỐI BÊN)', style: 'mc' };
+}
+
 function mod(): Layout {
   const w = 96, h = 170;
   return {
@@ -136,6 +155,7 @@ const STD = new Set(['contactor', 'contactor_a', 'contactor_b', 'contactor_4p', 
 export function contactorLayout(type: string): Layout | null {
   if (STD.has(type)) return std(type, type === 'contactor_4p');
   if (type === 'contactor_blk') return blk();
+  if (type === 'contactor_mc') return mc();
   if (type === 'contactor_mod') return mod();
   return null;
 }
@@ -144,16 +164,44 @@ void lab;
 const DK = '#1f242c';
 const tag = (x: number, y: number, s: string, size = 6.5, fill = DK): Shape => text(x, y, s, { size, weight: 700, fill });
 
-/** Vòng cực màu như thật: cam cho cực chính/cuộn dây, xanh lá cho NO, vàng cho NC. */
+/** Đầu bắt dây thật: vòng báo chức năng (cam: cực chính/cuộn dây, xanh lá: NO, vàng: NC), đầu vít chữ thập thép có bóng. */
 function ring(p: P, id: string): Shape[] {
   const nc = /NC$/.test(p.label) || (/^[2-9]?[1-4]$/.test(id) && id.length === 2 && (id[1] === '1' || id[1] === '2'));
   const no = /NO$/.test(p.label) || (id.length === 2 && (id[1] === '3' || id[1] === '4'));
   const c = no ? '#3fae5a' : nc ? '#e0c43a' : '#e07a2e';
+  const { x, y } = p;
   return [
-    circle(p.x, p.y, 11, { fill: '#f4f5f7', stroke: '#9aa3ad', sw: 1 }),
-    circle(p.x, p.y, 8.5, { fill: c, stroke: '#4a3010', sw: 1 }),
-    circle(p.x, p.y, 4.4, { fill: '#8d95a1', stroke: '#3b414a', sw: 0.8 }),
-    line(p.x - 3, p.y - 0.4, p.x + 3, p.y + 0.4, { stroke: '#23272d', sw: 1.4 }),
+    circle(x, y, 11.2, { fill: 'rgba(0,0,0,0.28)', stroke: 'none' }),
+    circle(x, y, 10.6, { fill: 'none', stroke: c, sw: 2.2 }),
+    circle(x, y, 8.6, { fill: 'url(#bx-cs-screw)', stroke: '#4b525e', sw: 1 }),
+    circle(x, y, 6.2, { fill: 'none', stroke: 'rgba(0,0,0,0.22)', sw: 0.8 }),
+    path(`M${x - 4.4} ${y - 0.8} H${x + 4.4} M${x - 0.8} ${y - 4.4} V${y + 4.4}`, { fill: 'none', stroke: '#2a2f37', sw: 1.7 }),
+    path(`M${x - 6.2} ${y - 3} A6.8 6.8 0 0 1 ${x + 2} ${y - 6.4}`, { fill: 'none', stroke: 'rgba(255,255,255,0.8)', sw: 1.2 }),
+  ];
+}
+
+/** Hộp đầu cực: hốc lõm, lồng kẹp dây kim loại và miệng luồn dây (hướng ra ngoài thân). */
+function cage(p: P, w: number): Shape[] {
+  const { x, y, side } = p;
+  if (side === 'left' || side === 'right') {
+    const dir = side === 'left' ? 1 : -1;
+    const x0 = side === 'left' ? x - 6 : x - 22 + 6;
+    return [
+      rect(x0, y - 13, 28, 26, { r: 4, fill: 'rgba(12,15,20,0.55)', stroke: 'rgba(0,0,0,0.55)', sw: 1 }),
+      rect(x0 + 2, y - 11, 24, 22, { r: 3, fill: 'url(#bx-cs-cage)', stroke: '#5b6573', sw: 0.8 }),
+      rect(side === 'left' ? x - 9 : x - 1, y - 6, 10, 12, { r: 2, fill: 'url(#bx-cs-dark)', stroke: '#000', sw: 0.8 }),
+      rect(x + dir * 14 - 3, y - 9, 6, 18, { r: 2, fill: 'url(#bx-cs-brass)', stroke: '#6b4d12', sw: 0.6 }),
+    ].slice(0, 4);
+  }
+  const up = side === 'top';
+  const my = up ? y - 24 : y + 15;
+  void w;
+  return [
+    rect(x - 18, y - 18, 36, 36, { r: 6, fill: 'rgba(10,13,18,0.5)', stroke: 'rgba(0,0,0,0.55)', sw: 1.1 }),
+    rect(x - 14.5, y - 14.5, 29, 29, { r: 4, fill: 'url(#bx-cs-cage)', stroke: '#566070', sw: 0.9 }),
+    rect(x - 9, my, 18, 9, { r: 2.5, fill: 'url(#bx-cs-dark)', stroke: '#000', sw: 0.9 }),
+    rect(x - 7, up ? my + 5 : my + 1, 14, 3, { r: 1, fill: 'url(#bx-cs-brass)', stroke: 'none' }),
+    rect(x - 14.5, up ? y + 8 : y - 14.5, 29, 6.5, { r: 3, fill: 'rgba(0,0,0,0.12)', stroke: 'none' }),
   ];
 }
 
@@ -232,8 +280,108 @@ function silhouette(k: Skin, w: number, h: number, TB: number, BB: number): Shap
   ];
 }
 
+
+/**
+ * Lưỡi tiếp điểm động: vẽ ở tư thế ĐÓNG (từ chốt P tới điểm tiếp xúc Q); quay quanh P khi hở.
+ * closedWhen = 'on' (NO: hút thì đóng) hoặc 'off' (NC: hút thì hở).
+ */
+function bladeAt(P: [number, number], Q: [number, number], closedWhen: 'on' | 'off', cold: string, hot: string, sw = 3, open = 24): Shape[] {
+  const swing = Q[0] === P[0] ? -open : (Q[1] > P[1] ? 1 : -1) * open;
+  const m: Move = closedWhen === 'on' ? { off: { rot: swing }, on: {}, cx: P[0], cy: P[1], ms: 130, ease: 'spring' } : { off: {}, on: { rot: swing }, cx: P[0], cy: P[1], ms: 130, ease: 'spring' };
+  const col = closedWhen === 'on' ? { stroke: cold, on: { stroke: hot } } : { stroke: hot, on: { stroke: cold } };
+  return [
+    circle(Q[0], Q[1], 2.2, { fill: '#e9ecef', stroke: '#7e8693', sw: 0.6 }),
+    { ...line(P[0], P[1], Q[0], Q[1], { sw, ...col }), move: m } as Shape,
+    circle(P[0], P[1], 2.4, { fill: '#e9ecef', stroke: '#7e8693', sw: 0.6 }),
+  ];
+}
+
+/** Cửa sổ tiếp điểm phụ: mỗi cặp chân NO (n3-n4) hoặc NC (n1-n2) có một lưỡi dao đóng/hở theo trạng thái cuộn dây. */
+function auxBlades(d: DeviceDef, lay: Layout, hot: string): Shape[] {
+  const out: Shape[] = [];
+  const ids = d.pins.map((p) => p.id).filter((id) => /^[1-9][1-4]$/.test(id) && lay.pins[id]);
+  const pairs: { a: P; b: P; no: boolean }[] = [];
+  for (const id of ids) {
+    if (id[1] !== '1' && id[1] !== '3') continue;
+    const mate = id[0] + String(Number(id[1]) + 1);
+    if (lay.pins[mate] && ids.includes(mate)) pairs.push({ a: lay.pins[id], b: lay.pins[mate], no: id[1] === '3' });
+  }
+  for (const side of ['left', 'right'] as const) {
+    const col = pairs.filter((q) => q.a.side === side && q.b.side === side && q.a.x === q.b.x).sort((p, q) => Math.abs(q.b.y - q.a.y) - Math.abs(p.b.y - p.a.y));
+    col.forEach((q, i) => {
+      const x = side === 'right' ? lay.w - 6 - i * 8 : 6 + i * 8;
+      const y1 = Math.min(q.a.y, q.b.y) + 2, y2 = Math.max(q.a.y, q.b.y) - 2;
+      out.push(rect(x - 3.5, y1 - 3, 7, y2 - y1 + 6, { r: 3, fill: '#1c2026', stroke: '#3c424b', sw: 0.8 }), ...bladeAt([x, y1], [x, y2], q.no ? 'on' : 'off', '#aeb4bd', hot, 2.6, 22));
+    });
+  }
+  // contactor vỏ đen: cặp chân phụ nằm ngang hai bên (13-14 cùng hàng); mỗi bên một nửa lưỡi, đóng thẳng hàng, hở thì cùng nhấc lên
+  for (const q of pairs.filter((q) => q.a.side === 'left' && q.b.side === 'right' && q.a.y === q.b.y)) {
+    const y = q.a.y, hw = lay.w;
+    for (const [px, tx] of [[15, 34], [hw - 15, hw - 34]]) {
+      out.push(rect(Math.min(px, tx) - 4, y - 5, 27, 10, { r: 4, fill: '#1c2026', stroke: '#3c424b', sw: 0.8 }), ...bladeAt([px, y], [tx, y], q.no ? 'on' : 'off', '#aeb4bd', hot, 2.6, 24));
+    }
+  }
+  const grid = pairs.filter((q) => q.a.side === 'top' && q.b.side === 'bottom' && q.a.x === q.b.x);
+  for (const q of grid) {
+    out.push(...bladeAt([q.a.x, q.a.y + 3], [q.a.x, q.b.y - 3], q.no ? 'on' : 'off', '#aeb4bd', hot, 3, 28));
+  }
+  return out;
+}
+
 /** Hình của contactor: mỗi loại một kiểu dáng/màu, cửa sổ thấy tiếp điểm hở/nối, đèn ON đổi theo trạng thái. */
+function mcArt(d: DeviceDef, lay: Layout): Shape[] {
+  const { w, h } = lay;
+  const out: Shape[] = [
+    rect(3, 6, w - 3, h - 3, { r: 8, fill: 'rgba(0,0,0,0.22)', stroke: 'none' }),
+    // hai khối phụ gắn hai bên, mỗi khối có cặp đầu trên và cặp đầu dưới
+    rect(0, 72, 40, 140, { r: 5, fill: '#aeb4bd', stroke: '#4a5260', sw: 1.4 }),
+    rect(w - 40, 72, 40, 140, { r: 5, fill: '#aeb4bd', stroke: '#4a5260', sw: 1.4 }),
+    // thân chính
+    rect(30, 0, w - 60, h, { r: 7, fill: '#e3e5e8', stroke: '#8d95a1', sw: 1.6 }),
+    // khối cuộn dây nhô cao phía trên
+    rect(58, 0, w - 116, 38, { r: 6, fill: '#2b2f36', stroke: '#0a0b0d', sw: 1.4 }),
+    rect(1, 1, w - 2, h - 2, { r: 7, fill: G.gloss, stroke: 'none' }),
+  ];
+  for (const id of ['A1', 'A2', '1', '3', '5', '2', '4', '6']) {
+    const q = lay.pins[id];
+    out.push(rect(q.x - 16, q.y - 15, 32, 30, { r: 6, fill: 'rgba(25,30,40,0.30)', stroke: 'rgba(25,30,40,0.5)', sw: 1 }));
+  }
+  // chữ nổi giữa cặp trên và cặp dưới của từng khối phụ
+  const lt = ['13NO', '21NC', '22NC', '14NO'], rt = ['43NO', '31NC', '32NC', '44NO'];
+  out.push(
+    text(20, 148, lt[0] + ' ' + lt[1], { size: 5.2, weight: 800, fill: '#1f242c' }),
+    text(20, 160, lt[2] + ' ' + lt[3], { size: 5.2, weight: 800, fill: '#1f242c' }),
+    text(w - 20, 148, rt[0] + ' ' + rt[1], { size: 5.2, weight: 800, fill: '#1f242c' }),
+    text(w - 20, 160, rt[2] + ' ' + rt[3], { size: 5.2, weight: 800, fill: '#1f242c' }),
+  );
+  // cửa sổ ba tiếp điểm chính
+  const xs = [56, 108, 160];
+  out.push(rect(36, 90, w - 72, 46, { r: 4, fill: '#2e343d', stroke: '#1b1f25', sw: 1.2 }));
+  for (const x of xs) {
+    out.push(
+      line(x, 94, x, 106, { stroke: '#c9ced6', sw: 3 }),
+      line(x, 120, x, 132, { stroke: '#c9ced6', sw: 3 }),
+      ...bladeAt([x, 106], [x, 120], 'on', '#7e8998', '#ffb02e', 4, 26),
+    );
+  }
+  out.push(
+    rect(36, 90, w - 72, 46, { r: 4, fill: 'none', stroke: '#3fae5a', sw: 2.4, show: 'on' }),
+    rect(48, 150, w - 96, 40, { r: 3, fill: '#f1f3f5', stroke: '#8d95a1', sw: 0.8 }),
+    tag(w / 2, 162, 'CONTACTOR', 9, DK),
+    tag(w / 2, 172, '3P + 4 TIẾP ĐIỂM PHỤ', 5.4, '#4a5260'),
+    text(w / 2, 182, '220 V AC', { size: 5.4, weight: 700, fill: '#4a5260', bind: { src: 'param', key: 'coilVoltage' } }),
+    { ...circle(w - 50, 52, 3.4, { fill: '#9aa3ad', stroke: '#6b7380', sw: 0.8, on: { fill: '#4ade80' } }), fade: 300 } as Shape,
+  );
+  out.push(...auxBlades(d, lay, '#ffb02e'));
+  for (const p of d.pins) {
+    const q = lay.pins[p.id];
+    if (q) out.push(...ring(q, p.id));
+  }
+  return out;
+}
+
 export function contactorArt(d: DeviceDef, lay: Layout): Shape[] {
+  if (lay.style === 'mc') return mcArt(d, lay);
   const { w, h } = lay;
   const k = SKINS[d.type] ?? DEFAULT_SKIN;
   const mod = lay.style === 'mod';
@@ -241,17 +389,21 @@ export function contactorArt(d: DeviceDef, lay: Layout): Shape[] {
   const TB = mod ? 64 : 82;
   const BB = mod ? 64 : blkS ? 34 : 82;
   const out: Shape[] = silhouette(k, w, h, TB, BB);
-  // chiều sâu: lớp bóng phủ toàn thân, gờ sáng phía trên và gờ tối phía dưới
+  // chiều sâu: lớp bóng khối phủ toàn thân (sáng ở gờ trên, tối dần xuống và ra hai bên), gờ sáng/tối
   out.push(
-    rect(1, 1, w - 2, h - 2, { r: 7, fill: G.gloss, stroke: 'none' }),
-    line(9, 2.2, w - 9, 2.2, { stroke: 'rgba(255,255,255,0.7)', sw: 1.2 }),
-    line(9, h - 2.2, w - 9, h - 2.2, { stroke: 'rgba(0,0,0,0.35)', sw: 1.2 }),
+    rect(1, 1, w - 2, h - 2, { r: 7, fill: 'url(#bx-cs-v)', stroke: 'none' }),
+    rect(1, 1, w - 2, h - 2, { r: 7, fill: 'url(#bx-cs-h)', stroke: 'none' }),
+    line(10, 2.4, w - 10, 2.4, { stroke: 'rgba(255,255,255,0.75)', sw: 1.2 }),
+    line(10, h - 2.4, w - 10, h - 2.4, { stroke: 'rgba(0,0,0,0.4)', sw: 1.2 }),
   );
-  // hốc đầu cực: mỗi chân chính và cuộn dây nằm trong một hốc lõm
+  // hộp đầu cực: mỗi chân chính và cuộn dây có hốc, lồng kẹp dây và miệng luồn dây
   for (const [id, q] of Object.entries(lay.pins)) {
-    if (d.pins.some((x) => x.id === id) && (/^[1-8]$/.test(id) || id === 'A1' || id === 'A2' || id === 'A2T')) {
-      out.push(rect(q.x - 15, q.y - 15, 30, 30, { r: 6, fill: 'rgba(25,30,40,0.30)', stroke: 'rgba(25,30,40,0.5)', sw: 1 }));
-    }
+    if (d.pins.some((x) => x.id === id) && (/^[1-8]$/.test(id) || id === 'A1' || id === 'A2' || id === 'A2T')) out.push(...cage(q, w));
+  }
+  // rãnh nắp đầu cực trên và dưới (khe thoát nhiệt/khí hồ quang)
+  if (!mod) {
+    for (let i = 0; i < 5; i++) out.push(rect(w / 2 - 22 + i * 10, TB - 9, 5, 3.2, { r: 1.5, fill: 'rgba(0,0,0,0.38)', stroke: 'none' }));
+    if (!blkS) for (let i = 0; i < 5; i++) out.push(rect(w / 2 - 22 + i * 10, h - BB + 6, 5, 3.2, { r: 1.5, fill: 'rgba(0,0,0,0.38)', stroke: 'none' }));
   }
   if (k.stripe && !blkS) out.push(rect(blkS ? 0 : 10, TB - 5, w - 20, 4, { r: 2, fill: k.stripe, stroke: 'none' }));
   if (k.screws) for (const [x, y] of [[9, 9], [w - 9, 9], [9, h - 9], [w - 9, h - 9]]) out.push(circle(x, y, 3.4, { fill: '#e9ecf0', stroke: '#7e8693', sw: 0.8 }), line(x - 2, y, x + 2, y, { stroke: '#7e8693', sw: 0.9 }));
@@ -295,11 +447,9 @@ export function contactorArt(d: DeviceDef, lay: Layout): Shape[] {
       out.push(
         line(x, 88, x, 100, { stroke: k.fixed, sw: 3 }),
         line(x, 118, x, 130, { stroke: k.fixed, sw: 3 }),
-        line(x, 102, x + 6, 116, { stroke: k.moving, sw: 2.6, show: 'off' }),
-        line(x, 100, x, 118, { stroke: k.hot, sw: 4, show: 'on' }),
+        ...bladeAt([x, 100], [x, 118], 'on', k.moving, k.hot, 4, 26),
         circle(x, 88, 2.4, { fill: '#e9ecef', stroke: '#7e8693', sw: 0.6 }),
         circle(x, 130, 2.4, { fill: '#e9ecef', stroke: '#7e8693', sw: 0.6 }),
-        circle(x + 6, 116, 2.2, { fill: '#e9ecef', stroke: '#7e8693', sw: 0.6, show: 'off' }),
       );
     }
     out.push(
@@ -313,7 +463,8 @@ export function contactorArt(d: DeviceDef, lay: Layout): Shape[] {
       text(w / 2 - 3, 162, '220 V AC', { size: 5.2, weight: 700, fill: '#4a5260', bind: { src: 'param', key: 'coilVoltage' } }),
     );
   }
-  out.push(circle(mod ? w - 12 : 14, mod ? 70 : 152, 3.2, { fill: '#9aa3ad', stroke: '#6b7380', sw: 0.8, on: { fill: '#4ade80' } }));
+  out.push({ ...circle(mod ? w - 12 : 14, mod ? 70 : 152, 3.2, { fill: '#9aa3ad', stroke: '#6b7380', sw: 0.8, on: { fill: '#4ade80' } }), fade: 300 } as Shape);
+  if (!mod) out.push(...auxBlades(d, lay, k.hot));
   for (const p of d.pins) {
     const q = lay.pins[p.id];
     if (q) out.push(...ring(q, p.id));

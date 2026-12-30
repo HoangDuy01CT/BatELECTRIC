@@ -864,36 +864,6 @@ const plcCount = (): CircuitProject =>
     ],
   );
 
-/* ------------------------------ 15. Xi lanh khí nén ------------------------------ */
-const pneumatic = (): CircuitProject =>
-  make(
-    'Xi lanh khí nén điều khiển van 5/2',
-    [
-      { key: 'G', type: 'source_ac3', tag: 'G1', at: [0, 0] },
-      { key: 'QF', type: 'mcb', tag: 'QF1', at: [0, 1] },
-      { key: 'MC', type: 'compressor', tag: 'MC1', at: [0, 2.2] },
-      { key: 'AF', type: 'airfilter', tag: 'AF1', at: [1.6, 2.2] },
-      { key: 'AR', type: 'regulator', tag: 'AR1', at: [2.8, 2.2] },
-      { key: 'YV', type: 'valve52', tag: 'YV1', at: [2.8, 3.4] },
-      { key: 'MA', type: 'cyl_double', tag: 'MA1', at: [4.3, 3.4] },
-      { key: 'PS', type: 'psu', tag: 'PS1', params: { output: 24 }, at: [1.6, 0.2] },
-      { key: 'SB1', type: 'pb_start', tag: 'SB1', at: [3.0, 1.0] },
-      { key: 'BM', type: 'cylsensor', tag: 'BM1', params: { cylinder: 'MA1', position: 'Duỗi hết hành trình' }, at: [4.4, 1.0] },
-      { key: 'HL1', type: 'lamp', tag: 'HL1', params: { voltage: 24 }, at: [4.4, 2.1] },
-    ],
-    [
-      ['G.L1', 'QF.1'], ['G.L2', 'QF.3'], ['G.L3', 'QF.5'],
-      ['QF.2', 'MC.U'], ['QF.4', 'MC.V'], ['QF.6', 'MC.W'],
-      // Đường khí: máy nén → lọc → điều áp → van 5/2 → xi lanh (cổng 4 → A đẩy ra, cổng 2 → B kéo về).
-      ['MC.OUT', 'AF.IN'], ['AF.OUT', 'AR.IN'], ['AR.OUT', 'YV.1'],
-      ['YV.4', 'MA.A'], ['YV.2', 'MA.B'],
-      // Điện điều khiển 24 V DC từ bộ nguồn.
-      ['G.L1', 'PS.L'], ['G.N', 'PS.N'],
-      ['PS.+', 'SB1.13'], ['SB1.14', 'YV.A1'], ['YV.A2', 'PS.-'],
-      ['PS.+', 'BM.BN'], ['BM.BK', 'HL1.X1'], ['HL1.X2', 'PS.-'],
-    ],
-  );
-
 /* ------------------------------ 16. Cảm biến và công tắc áp suất ------------------------------ */
 const sensors = (): CircuitProject =>
   make(
@@ -1515,18 +1485,6 @@ export const TEMPLATES: Template[] = [
       'Chọn PLC1 và đổi số 3 trong chương trình để đổi giá trị đặt; thử CTD, CTUD hoặc R_TRIG theo mô tả cú pháp.',
     ],
     build: plcCount,
-  },
-  {
-    id: 'pneumatic',
-    name: 'Xi lanh khí nén van 5/2',
-    summary: 'Máy nén cấp khí qua lọc và điều áp cho van 5/2; nút SB1 cấp điện cuộn van, xi lanh duỗi ra; cảm biến từ báo hết hành trình.',
-    howTo: [
-      'Chạy mô phỏng: máy nén có điện nên đường khí có áp, xi lanh ở vị trí thu về.',
-      'Nhấn giữ SB1: cuộn YV1 hút, van đổi hướng, xi lanh MA1 duỗi ra, cảm biến BM1 phát hiện và đèn HL1 sáng.',
-      'Nhả SB1: lò xo đưa van về, xi lanh thu về, đèn tắt.',
-      'Dừng mô phỏng, đổi "Điện áp cuộn" của YV1 thành 220 V AC rồi chạy lại: cuộn không hút vì sai điện áp.',
-    ],
-    build: pneumatic,
   },
   {
     id: 'sensors',

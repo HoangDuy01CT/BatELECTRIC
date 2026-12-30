@@ -4,6 +4,7 @@ import { Canvas } from '../common/Canvas';
 import { useMemo } from 'react';
 import { WireHits, WireLayer } from '../../wiring/WireLayer';
 import { Device2D } from './Device2D';
+import { PinLabels } from '../common/PinLabels';
 
 /** Trang Sơ đồ 2D: đọc dữ liệu trung tâm và bố cục `view2d`. */
 export function Diagram2D() {
@@ -42,6 +43,7 @@ export function Diagram2D() {
         );
       })}
       <WireLayer view="view2d" />
+      <PinLabels project={project} view="view2d" style={{ pinRadius: 5.5, pinFont: 9 }} />
     </Canvas>
   );
 }

@@ -207,9 +207,8 @@ function thermal(d: DeviceDef): Shape[] {
     line(52, 58, 60, 49, { stroke: '#fff', sw: 2.6 }),
     text(52, 84, '1.0–1.6 A', { size: 7, weight: 700, fill: '#1f242c' }),
     rect(76, 36, 24, 13, { r: 2, fill: '#2a2d33', stroke: '#0e1013', sw: 1 }), text(88, 45.5, 'STOP', { size: 6, weight: 700, fill: '#e9ecef' }),
-    ...mode('on', rect(76, 53, 24, 13, { r: 2, fill: '#2b6be0', stroke: '#0f2f73', sw: 1 }), text(88, 62.5, 'RESET', { size: 6, weight: 700, fill: '#fff' })),
-    ...mode('off', rect(76, 53, 24, 13, { r: 2, fill: '#2b6be0', stroke: '#0f2f73', sw: 1 }), text(88, 62.5, 'RESET', { size: 6, weight: 700, fill: '#fff' })),
-    put(rect(74, 51, 28, 17, { r: 3, fill: ORANGE, stroke: '#8a3d00', sw: 1.4 }), 'trip'), put(text(88, 62.5, 'RESET', { size: 6, weight: 700, fill: '#fff' }), 'trip'),
+    { ...rect(76, 53, 24, 13, { r: 2, fill: '#2b6be0', stroke: '#0f2f73', sw: 1, on: { fill: '#ff7a1a' } }), move: { off: {}, on: {}, flags: { trip: { dy: -3 } }, cx: 88, cy: 60, ms: 160, ease: 'spring' }, fade: 150 } as Shape,
+    { ...text(88, 62.5, 'RESET', { size: 6, weight: 700, fill: '#fff' }), move: { off: {}, on: {}, flags: { trip: { dy: -3 } }, cx: 88, cy: 60, ms: 160, ease: 'spring' } } as Shape,
     ...mode('on', circle(88, 80, 3.2, { fill: '#2b2e34', stroke: '#111', sw: 1 })), ...mode('off', circle(88, 80, 3.2, { fill: '#2b2e34', stroke: '#111', sw: 1 })),
     put(circle(88, 80, 3.2, { fill: '#ff3b30', stroke: '#7a1712', sw: 1 }), 'trip'),
     text(w / 2, h - 28, 'THERMAL RELAY', { size: 6.5, weight: 700, fill: '#e9ecef' }),
@@ -224,7 +223,7 @@ const BREAKER_BASE: Record<string, (d: DeviceDef) => Shape[]> = {
   mpcb, thermal,
 };
 /** Dấu "HỎNG" đỏ nghiêng hiện khi tiếp điểm bị hàn vì cắt ngắn mạch vượt khả năng cắt (cờ `fail` do mô phỏng đặt). */
-const failStamp = (d: DeviceDef): Shape[] => {
+export const failStamp = (d: DeviceDef): Shape[] => {
   const { w, h } = d.size2d;
   const cx = w / 2, cy = h / 2;
   const bw = Math.min(w - 6, 74);

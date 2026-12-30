@@ -135,7 +135,7 @@ export function wiringRows(project: CircuitProject): WireRow[] {
     no: i + 1,
     id: c.id,
     from: end(c.from),
-    to: end(c.to),
+    to: end(c.to) + (c.tap ? ' (rẽ nhánh)' : ''),
     net: nets.byConnection.get(c.id)?.name ?? '',
     color: colorName(c.color ?? wireColor('view2d', c.from.pinId, c.to.pinId, c.id)) + (c.colorB && c.colorB !== c.color ? ` / ${colorName(c.colorB)}` : ''),
     section: c.section ? `${c.section}` : '',

@@ -4,6 +4,7 @@ import { Canvas } from '../common/Canvas';
 import { useMemo } from 'react';
 import { WireHits, WireLayer } from '../../wiring/WireLayer';
 import { DeviceSymbol } from './DeviceSymbol';
+import { PinLabels } from '../common/PinLabels';
 
 /** Trang Sơ đồ nguyên lý: cùng dữ liệu trung tâm, bố cục `schematic` riêng. */
 export function DiagramSchematic() {
@@ -41,6 +42,7 @@ export function DiagramSchematic() {
         );
       })}
       <WireLayer view="schematic" />
+      <PinLabels project={project} view="schematic" style={{ pinRadius: 4, pinFont: 10 }} />
     </Canvas>
   );
 }

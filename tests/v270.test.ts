@@ -10,7 +10,7 @@ describe('v0.27 khí cụ bảo vệ', () => {
       const d = DEVICES.find((x) => x.type === t)!;
       expect(d, t).toBeTruthy();
       expect(hasState(d, (s) => s.show === 'on'), t + ' on').toBe(true);
-      expect(hasState(d, (s) => s.show === 'off' && s.noflag === 'trip') || t === 'thermal', t + ' off').toBe(true);
+      expect(hasState(d, (s) => (s.show === 'off' && s.noflag === 'trip') || s.move) || t === 'thermal', t + ' off').toBe(true);
       expect(hasState(d, (s) => s.flag === 'trip'), t + ' trip').toBe(true);
       expect(hasState(d, (s) => s.t === 'text' && s.text === 'RESET'), t + ' reset').toBe(true);
     }

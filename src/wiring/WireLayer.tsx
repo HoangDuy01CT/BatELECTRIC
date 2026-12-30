@@ -7,6 +7,8 @@ import { layoutWires } from './layout';
 import { buildNets, shortIfJoined } from './nets';
 import { wireColor } from './colors';
 import { pathD, routeWire } from './route';
+import { getDef } from '../devices';
+import { matePins } from './mates';
 
 export { wireColor };
 
@@ -39,7 +41,7 @@ function useWires(view: ViewMode) {
     return layoutWires(project, view).flatMap((lw) => {
       const c = byId.get(lw.id)!;
       return [{
-        id: c.id, mid: midOf(lw.pts), net: buildNets(project).byConnection.get(c.id)?.name ?? '', cable: c.section ? `${c.section} mm²${c.length ? ` · ${c.length} m` : ''}` : '', d: pathD(lw.pts, radius, lw.hops), a: lw.a, b: lw.b, manual: lw.manual,
+        id: c.id, pts: lw.pts, tap: lw.tap, mid: midOf(lw.pts), net: buildNets(project).byConnection.get(c.id)?.name ?? '', cable: c.section ? `${c.section} mm²${c.length ? ` · ${c.length} m` : ''}` : '', d: pathD(lw.pts, radius, lw.hops), a: lw.a, b: lw.b, manual: lw.manual,
         via: c.route?.[view] ?? [],
         dB: c.colorB && c.colorB !== c.color ? pathD(secondHalf(lw.pts), radius) : null,
         colorB: c.colorB, custom: !!c.color || !!c.colorB,
@@ -85,7 +87,11 @@ export const WireLayer = memo(function WireLayer({ view }: { view: ViewMode }) {
   const junctions = useMemo(() => {
     const n = new Map<string, { pt: { x: number; y: number }; n: number }>();
     for (const w of wires) {
-      for (const pt of [w.a, w.b]) {
+      if (w.tap) {
+        const k = `${w.b.x},${w.b.y}`;
+        n.set(k, { pt: w.b, n: 2 + (n.get(k)?.n ?? 0) });
+      }
+      for (const pt of w.tap ? [w.a] : [w.a, w.b]) {
         const k = `${pt.x},${pt.y}`;
         const e = n.get(k);
         if (e) e.n++;
@@ -97,11 +103,22 @@ export const WireLayer = memo(function WireLayer({ view }: { view: ViewMode }) {
 
   let temp: string | null = null;
   let bad = false;
+  // Gợi ý chân đối: làm nổi bật chân cùng tiếp điểm/cuộn dây ở đầu kia của chân đang kéo dây
+  const mateHints: { x: number; y: number; id: string }[] = [];
+  if (wiring && !wiring.tapFrom) {
+    const dev = project.devices[wiring.from.deviceId];
+    if (dev) {
+      for (const m of matePins(getDef(dev.type).pins.map((p) => p.id), wiring.from.pinId)) {
+        const w = pinWorld(project, view, { deviceId: dev.id, pinId: m });
+        if (w) mateHints.push({ x: w.pt.x, y: w.pt.y, id: m });
+      }
+    }
+  }
   if (wiring) {
-    const a = pinWorld(project, view, wiring.from);
+    const a = wiring.tapFrom ? { pt: wiring.tapFrom.pt, side: undefined } : pinWorld(project, view, wiring.from);
     if (a) {
       const hover = wiring.hover ? pinWorld(project, view, wiring.hover) : null;
-      const end = hover ?? { pt: wiring.cursor };
+      const end = hover ?? { pt: wiring.tapTo?.pt ?? wiring.cursor };
       if (wiring.hover) bad = shortIfJoined(project, wiring.from, wiring.hover) !== null;
       temp = wiring.points.length > 0 || wiring.manual
         ? pathD(manualRoute(a, end, wiring.points), radius)
@@ -125,7 +142,20 @@ export const WireLayer = memo(function WireLayer({ view }: { view: ViewMode }) {
             <text className="wire-tag" x={w.mid.x} y={w.mid.y - 5} textAnchor="middle" fontSize={10}>{labels === 'net' ? w.net : w.cable}</text>
           )}
           <circle className="ferrule" cx={w.a.x} cy={w.a.y} r={4.2} />
-          <circle className="ferrule" cx={w.b.x} cy={w.b.y} r={4.2} />
+          {!w.tap && <circle className="ferrule" cx={w.b.x} cy={w.b.y} r={4.2} />}
+          {w.id === selectedWireId && !extraWires.length && w.pts.slice(1, -1).map((p, i, arr) => {
+            // tay nắm đoạn: giữa các đoạn không chạm chân, kéo để dời đoạn đó
+            const q = arr[i + 1];
+            const idx = i + 1;
+            if (!q || idx < 1 || idx + 1 > w.pts.length - 2) return null;
+            const horiz = p.y === q.y;
+            if (!horiz && p.x !== q.x) return null;
+            if (Math.abs(p.x - q.x) + Math.abs(p.y - q.y) < 16) return null;
+            return (
+              <rect key={`s${i}`} className={`seg-handle ${horiz ? 'h' : 'v'}`} data-seg={`${w.id}:${idx}`}
+                x={(p.x + q.x) / 2 - (horiz ? 9 : 4)} y={(p.y + q.y) / 2 - (horiz ? 4 : 9)} width={horiz ? 18 : 8} height={horiz ? 8 : 18} rx={4} />
+            );
+          })}
           {w.id === selectedWireId && w.via.map((p, i) => (
             <circle key={i} className="waypoint" data-waypoint={`${w.id}:${i}`} cx={p.x} cy={p.y} r={6} />
           ))}
@@ -133,6 +163,8 @@ export const WireLayer = memo(function WireLayer({ view }: { view: ViewMode }) {
       ))}
       {junctions.map((p, i) => <circle key={`j${i}`} className="junction" cx={p.x} cy={p.y} r={5.6} />)}
       {wiring && wiring.points.map((p, i) => <circle key={`t${i}`} className="waypoint temp" cx={p.x} cy={p.y} r={4} />)}
+      {mateHints.map((m) => <circle key={`mate${m.id}`} className="mate-hint" cx={m.x} cy={m.y} r={13} />)}
+      {wiring?.tapTo && <circle className="junction tap-target" cx={wiring.tapTo.pt.x} cy={wiring.tapTo.pt.y} r={7} />}
       {temp && <path className={`wire temp${bad ? ' bad' : ''}`} d={temp} />}
     </g>
   );

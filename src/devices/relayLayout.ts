@@ -66,23 +66,22 @@ function contactSet(x: number, y0: number): Shape[] {
   return [
     rect(x - 13, y0 + 40, 8, 8, { r: 1.5, fill: '#4f5b6d', stroke: 'none' }),
     rect(x + 5, y0 + 40, 8, 8, { r: 1.5, fill: '#4f5b6d', stroke: 'none' }),
-    line(x, y0, x - 9, y0 + 41, { stroke: '#7e8998', sw: 2.6, show: 'off' }),
-    line(x, y0, x + 9, y0 + 41, { stroke: '#e08a1e', sw: 3.2, show: 'on' }),
+    circle(x - 9, y0 + 41, 2.2, { fill: '#e9ecef', stroke: '#7e8693', sw: 0.6 }),
+    circle(x + 9, y0 + 41, 2.2, { fill: '#e9ecef', stroke: '#7e8693', sw: 0.6 }),
+    { ...line(x, y0, x - 9, y0 + 41, { stroke: '#7e8998', sw: 3, on: { stroke: '#e08a1e' } }), move: { off: {}, on: { rot: -25 }, cx: x, cy: y0, ms: 120, ease: 'spring' }, fade: 150 } as Shape,
     circle(x, y0, 3, { fill: '#e9ecef', stroke: '#7e8693', sw: 0.8 }),
-    circle(x - 9, y0 + 41, 2.2, { fill: '#e9ecef', stroke: '#7e8693', sw: 0.6, show: 'off' }),
-    circle(x + 9, y0 + 41, 2.2, { fill: '#e9ecef', stroke: '#7e8693', sw: 0.6, show: 'on' }),
   ];
 }
 /** Cuộn dây quấn đồng: tối khi nhả, sáng viền cam khi hút. */
 const coilBlock = (x: number, y: number, w: number, h: number): Shape[] => [
   rect(x, y, w, h, { r: 4, fill: '#b9772f', stroke: '#6b3f12', sw: 1 }),
   ...Array.from({ length: Math.floor(h / 7) }, (_, i) => line(x + 3, y + 5 + i * 7, x + w - 3, y + 5 + i * 7, { stroke: '#e2a560', sw: 1.1 })),
-  rect(x, y, w, h, { r: 4, fill: 'none', stroke: '#ffb02e', sw: 2.2, show: 'on' }),
+  { ...rect(x, y, w, h, { r: 4, fill: 'none', stroke: 'rgba(255,176,46,0)', sw: 2.2, on: { stroke: '#ffb02e' } }), fade: 250 } as Shape,
 ];
 /** Gắn điều kiện theo cờ trạng thái mô phỏng: chỉ vẽ khi cờ `on` bật và cờ `off` tắt. */
 const flagged = (s: Shape, on?: string, off?: string): Shape => ({ ...s, ...(on ? { flag: on } : {}), ...(off ? { noflag: off } : {}) }) as Shape;
 const dotLed = (x: number, y: number, on: string, off = '#3a3f47', r = 3.6): Shape[] => [
-  circle(x, y, r, { fill: off, stroke: '#6b7380', sw: 0.8, on: { fill: on } }),
+  { ...circle(x, y, r, { fill: off, stroke: '#6b7380', sw: 0.8, on: { fill: on } }), fade: 250 } as Shape,
 ];
 
 /* ============================= Rơ le đế 8 / 11 chân ============================= */
@@ -150,12 +149,11 @@ function relayLed(): Layout {
         // cửa sổ LED
         rect(36, 66, 40, 26, { r: 4, fill: '#2b2f36', stroke: '#14161a', sw: 1 }),
         circle(56, 79, 7, { fill: '#26452f', stroke: '#14161a', sw: 0.8, on: { fill: '#4ade80' } }),
-        circle(56, 79, 11, { fill: 'none', stroke: '#4ade80', sw: 1.6, show: 'on' }),
+        { ...circle(56, 79, 11, { fill: 'none', stroke: 'rgba(74,222,128,0)', sw: 1.6, on: { stroke: '#4ade80' } }), fade: 300 } as Shape,
         rect(36, 66, 40, 26, { r: 4, fill: G.gloss, stroke: 'none' }),
         // cần test: nằm trên khi nhả, gạt xuống khi hút
         rect(38, 100, 36, 28, { r: 3, fill: '#aab1bb', stroke: '#6b7380', sw: 1 }),
-        rect(42, 104, 28, 8, { r: 2, fill: '#f2c230', stroke: '#8a6a08', sw: 0.9, show: 'off' }),
-        rect(42, 116, 28, 8, { r: 2, fill: '#f2c230', stroke: '#8a6a08', sw: 0.9, show: 'on' }),
+        { ...rect(42, 104, 28, 8, { r: 2, fill: '#f2c230', stroke: '#8a6a08', sw: 0.9 }), move: { off: {}, on: { dy: 12 }, cx: 56, cy: 108, ms: 140, ease: 'spring' } } as Shape,
         tag(56, 137, 'TEST', 5.5, '#4a5260'),
         // nhãn
         rect(14, 142, w - 28, 12, { r: 2, fill: '#ffffff', stroke: '#9aa3ad', sw: 0.7 }),
@@ -277,6 +275,12 @@ function relayLevel(): Layout {
         tag(128, 73, 'E2', 5.5, '#4a5260'),
         tag(144, 73, 'E3', 5.5, '#4a5260'),
         tag(128, 147, 'bấm: đổi mức nước', 5, '#6b7380', 700),
+        // lưỡi tiếp điểm đổi: chân chung 11 -> NC 12 khi nhả, kéo sang NO 14 khi rơ le tác động
+        rect(30, 160, 120, 12, { r: 5, fill: '#5e4b14', stroke: '#8a6a18', sw: 0.8 }),
+        circle(bx[1], 166, 2.4, { fill: '#e9ecef', stroke: '#7e8693', sw: 0.6 }),
+        circle(bx[2], 166, 2.4, { fill: '#e9ecef', stroke: '#7e8693', sw: 0.6 }),
+        { ...line(bx[0], 166, bx[1] - 3, 166, { stroke: '#d8dce2', sw: 3, on: { stroke: '#e08a1e' } }), move: { off: {}, on: { sx: (bx[2] - bx[0] - 3) / (bx[1] - bx[0] - 3) }, cx: bx[0], cy: 166, ms: 130, ease: 'spring' }, fade: 150 } as Shape,
+        circle(bx[0], 166, 2.8, { fill: '#e9ecef', stroke: '#7e8693', sw: 0.8 }),
         // Mức nước hiện tại.
         flagged(tag(40, 98, 'NƯỚC CẠN', 7.5, '#7a1f1f'), undefined, 'lv1'),
         flagged(tag(40, 98, 'NƯỚC GIỮA', 7.5, '#8a5a00'), 'lv1', 'lv2'),
@@ -337,6 +341,8 @@ function timerDial(accent: string, bodyC: string): Layout['art'] {
       );
     });
     SCALES.forEach(([, lab], i) => out.push(circle(133, 92 + i * 15, 2, { fill: '#8d95a1', stroke: 'none' }), text(142, 94.5 + i * 15, lab, { size: 5.5, weight: 700, fill: DK, anchor: 'start' })));
+    // kim đếm đỏ chạy theo thời gian đã trôi (góc do mô phỏng cấp), quay êm
+    out.push({ ...line(cx, cy + 3, cx, cy - 31, { stroke: '#e5382e', sw: 1.4 }), rot: { cx, cy, key: '@angle', max: 1, a0: 0, a1: 0 } } as Shape, circle(cx, cy, 2.6, { fill: '#e5382e', stroke: '#7a1712', sw: 0.6 }));
     out.push(tag(140, 82, 'THANG', 5.5, '#4a5260'));
     out.push(...timerLeds(112, 138, 66, false), text(112, 75, 'PWR', { size: 5, weight: 700, fill: '#4a5260' }), text(138, 75, 'OUT', { size: 5, weight: 700, fill: '#4a5260' }));
     out.push(
@@ -375,6 +381,13 @@ function timerTwin(): Layout['art'] {
       return o;
     };
     out.push(...knob(45, 't1', 'T1'), ...knob(125, 't2', 'T2'));
+    // đồng hồ pha nhỏ ở giữa: kim đỏ chạy hết pha hiện tại (T1 hoặc T2) theo thời gian mô phỏng
+    out.push(
+      circle(85, 100, 13, { fill: '#f4f5f7', stroke: '#6b7380', sw: 1 }),
+      { ...line(85, 102, 85, 90, { stroke: '#e5382e', sw: 1.5 }), rot: { cx: 85, cy: 100, key: '@angle', max: 1, a0: 0, a1: 0 } } as Shape,
+      circle(85, 100, 2, { fill: '#e5382e', stroke: 'none' }),
+      text(85, 124, 'PHA', { size: 4.5, weight: 700, fill: '#4a5260' }),
+    );
     out.push(
       ...timerLeds(60, 110, 70, false),
       text(60, 80, 'PWR', { size: 5, weight: 700, fill: '#4a5260' }),
@@ -400,6 +413,7 @@ function timerDigital(accent: string, bodyC: string): Layout['art'] {
       flagged(text(w / 2 - 6, 99, '0.0', { size: 28, weight: 800, fill: '#ff5a3a', bind: { src: 'readout' } }), 'cnt'),
       text(w - 30, 99, 's', { size: 10, weight: 700, fill: '#ff5a3a' }),
       rect(20, 66, w - 40, 44, { r: 3, fill: G.gloss, stroke: 'none' }),
+      ...Array.from({ length: 10 }, (_, i) => flagged({ ...rect(22 + i * ((w - 44) / 10), 104, (w - 44) / 10 - 2, 3, { r: 1, fill: '#ff5a3a' }), fade: 200 } as Shape, 'cnt')),
     );
     out.push(
       rect(22, 116, 34, 12, { r: 2.5, fill: '#6b7380', stroke: '#14161a', sw: 0.9 }), tag(39, 124.8, 'SET', 6, LT),

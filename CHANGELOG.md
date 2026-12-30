@@ -1,5 +1,191 @@
 # Nhật ký thay đổi
 
+## 0.52.31 — Chuyển mạch mẫu khi đang có dự án
+- Bấm một mạch mẫu khác lúc đang có dự án thì hộp xác nhận "Thay thế / Huỷ" nằm cuối menu, ngoài tầm nhìn nên trông như không chuyển được. Nay hộp xác nhận nằm ở đầu menu, dính trên cùng khi cuộn, nêu rõ tên mạch sẽ nạp.
+- Kiểm tra trên khung iPhone 13 khi đang chạy mô phỏng: chọn mạch khác, bấm Thay thế, mạch mới được nạp.
+
+## 0.52.30 — Sửa tiếng động cơ vẫn kêu sau khi dừng
+- Động cơ 3 pha dừng vẫn báo tốc độ danh định nên âm thanh động cơ không tắt. Nay chỉ phát tiếng khi động cơ đang chạy (active); khi dừng, tiếng giảm dần rồi tắt.
+
+## 0.52.29 — Sửa menu Dự án trên điện thoại
+- Menu thả xuống bị tràn ra mép phải màn hình iPhone nên chữ mô tả bị cắt: nay menu bám hai mép màn hình, chữ tự xuống dòng, mục cao tối thiểu 48 px dễ chạm.
+- Kiểm tra trên khung iPhone 13: menu nằm gọn trong màn hình, bấm "Mở dự án đã lưu" mở được hộp thoại.
+
+## 0.52.28 — Màn hình HMI to hơn
+- HMI phóng to từ 160×120 lên 320×240 (gấp đôi): màn hình rộng, đồng hồ, biểu đồ cột, nút START/STOP, đèn nguồn lớn, dễ nhìn và dễ đấu dây.
+- Giữ nguyên mã chân (24V, 0V, A+, B-, GND, LAN), chỉ dời vị trí chân theo kích thước mới.
+- Giới hạn: nút START/STOP trên màn hình mới là hình vẽ, chưa bấm được và chưa gửi tín hiệu.
+
+## 0.52.27 — Vẽ lại contactor chân thực
+- Đầu cực mới: hốc lõm, lồng kẹp dây kim loại, miệng luồn dây, vít chữ thập thép có bóng; vòng báo chức năng (cam: cực chính/cuộn dây, xanh lá: NO, vàng: NC).
+- Thân có bóng khối (sáng gờ trên, tối dần xuống và ra hai bên), khe tản nhiệt trên/dưới nắp đầu cực.
+- Giữ nguyên mã chân, vị trí chân, lưỡi tiếp điểm động và đèn trạng thái.
+
+## 0.52.26 — Bộ PID và bộ chuyển đổi tín hiệu chạy thật
+- Bộ PID: đọc PV từ cảm biến nhiệt (PT100 hoặc cặp K) nối vào PV+ PV-, so với SV, tính PID song song (Kp, Ti = Ki, Td = Kd, chống tích phân bão hoà, lọc vi phân). Ngõ ra SSR/Relay đóng cắt OUT+ OUT- theo tỉ lệ thời gian trong mỗi chu kỳ; ngõ ra 4-20 mA hiện dòng. Quá nhiệt (PV > SV + độ lệch báo động) thì đóng AL1-ALC. Màn PV hiện giá trị thật, đèn OUT/AL1 sáng theo trạng thái.
+- Nhiệt độ lò: mô hình một bậc dT/dt = (T môi trường + gain × công suất − T) / tau; nhiệt độ môi trường chính là "Nhiệt độ hiện tại" của cảm biến, thêm 4 thông số trên PID: báo động quá nhiệt, chu kỳ đóng cắt, độ tăng nhiệt tối đa, hằng số thời gian. Cảm biến nhiệt hiện nhiệt độ đang tính và nguội dần khi mất điện.
+- Bộ chuyển đổi tín hiệu: đọc PT100/K (đầu dò nhiệt nối IN+ IN-, dải đo từ/đến đặt trong thông số) hoặc 0-10 V DC, đổi ra 4-20 mA (hiện dòng, ví dụ 100 °C trên dải 0-200 °C = 12.00 mA) hoặc 0-10 V thật (nối được vào mô-đun AI của PLC). Báo sai loại đầu dò, mất tín hiệu, sai nguồn 24 V.
+- Giới hạn: giả định ngõ ra OUT điều khiển bộ gia nhiệt, không tính công suất tải thật (điện trở nối vào OUT vẫn hiện "chưa có điện" vì OUT là tiếp điểm khô, cần nối thêm nguồn nếu muốn đo dòng); ngõ vào PV 4-20 mA, ngõ vào 4-20 mA của bộ chuyển đổi, ngõ ra 4-20 mA nối tới thiết bị khác và RS485 chưa mô phỏng; chế độ làm lạnh/thủ công, tự dò PID (auto-tune) chưa có.
+
+## 0.52.25 — Nhóm Đấu nối và Tự động hóa vẽ như đồ thật
+- Đấu nối: cầu đấu trên ray DIN thép (thân xám, vít, lõi đồng, ghi dòng/áp/tiết diện), cầu đấu PE vàng-xanh có ký hiệu tiếp địa, thanh cái 3P+N bốn thanh đồng có vít và nhãn màu L1 nâu / L2 đen / L3 xám / N xanh, ổ cắm công nghiệp CEE 5 chấu (đỏ 400 V, xanh dương dưới 300 V) có đèn "có điện" / "ngắt" theo liên động.
+- Tự động hóa: module PLC DI/DO và AI/AO có đầu nối cắm xanh lá hai bên, đèn từng ngõ, thông số ngõ ra / bus / nguồn / loại tín hiệu / độ phân giải; màn hình HMI có màn cảm ứng mẫu (đồng hồ, biểu đồ cột, nút START/STOP) chỉ sáng khi có điện; bộ PID 1/16 DIN hai màn PV đỏ / SV xanh (SV theo thông số sp), 4 phím, đèn OUT/AL1; bộ chuyển đổi tín hiệu vàng ghi vào→ra; gateway RS485⇄Ethernet có cổng RJ45, đèn PWR/RX/TX/LINK, baud/parity/chế độ.
+- Mô phỏng: 6 thiết bị tự động hóa báo trạng thái cấp nguồn (24 V DC 18–30 V; PID 85–265 V AC): đúng nguồn thì đèn PWR và màn hình sáng, sai điện áp thì cảnh báo.
+- Giới hạn: chưa mô phỏng xử lý tín hiệu: đèn từng ngõ I/Q của module PLC, số đọc AI, PV của PID ("----"), truyền thông Modbus/RS485 và HMI chưa hoạt động; màn hình HMI chỉ là hình minh họa. Mã chân giữ nguyên.
+
+## 0.52.24 — Vẽ lại linh kiện điện tử và bán dẫn như thật (làm lại 0.52.23)
+- Bỏ khung thẻ; vẽ chính linh kiện to, có chân hàn nối thẳng tới chân đấu dây: điện trở thân sứ có chân và vòng màu theo giá trị, biến trở có núm xoay vạch chia, tụ điện phân hình trụ có cực +/−, tụ gốm đĩa, tụ màng hộp vàng, tụ vận hành lon nhôm cọc dẹt, cuộn cảm quấn dây đồng trên lõi ferrite, diode 1N4007 có vòng bạc cực K, Zener vỏ thủy tinh.
+- LED chóp 5 mm có khung dây bên trong, đổi màu theo thông số; khi có dòng chóp sáng lên, tỏa quầng và tia sáng. Điện trở ấm lên khi có dòng.
+- Transistor vỏ kim loại TO-3 (2N3055 / MJ2955), MOSFET, IGBT và IC ổn áp vỏ TO-220 có tab kim loại, IC 555, op-amp, optocoupler, cổng logic, flip-flop dạng IC DIP có khuyết và chấm chân 1; mã chip và thông số ghi theo lựa chọn.
+- Giới hạn: tụ, transistor, MOSFET, IGBT, op-amp, IC chưa mô phỏng hoạt động nên chưa có hiệu ứng sáng/nóng; chân IC vẽ theo vị trí chân đấu dây hiện có nên số chân vẽ chỉ gần đúng DIP thật. Mã chân giữ nguyên.
+
+## 0.52.23 — Nhóm Điện tử và bán dẫn hiện đúng thông số
+- Điện trở: bốn vòng màu tính từ giá trị và sai số (4,7 kΩ ±1% = vàng-tím-đỏ-nâu; 0,47 Ω ±10% = vàng-tím-bạc-bạc), ghi giá trị tự đổi Ω/kΩ/MΩ. Biến trở: vạch núm xoay theo vị trí con trượt, ghi giá trị.
+- Tụ điện: đổi hình theo loại (điện phân, gốm, màng, tụ vận hành), ghi điện dung và điện áp đúng thông số. Zener ghi đúng Vz. LED đổi màu thân và quầng sáng theo thông số màu, sáng lên khi có dòng.
+- Cổng logic, flip-flop, transistor NPN/PNP, MOSFET kênh N/P, op-amp, IC ổn áp, IC 555 ghi đúng mã chip tương ứng với loại đã chọn (ví dụ NAND = 74HC00, PNP = MJ2955, kênh P = IRF9540).
+- Giới hạn: mô phỏng DC chỉ có điện trở, biến trở, diode, Zener, LED. Tụ, cuộn cảm, transistor, MOSFET, IGBT, op-amp, IC logic, 555, opto chưa mô phỏng hoạt động nên chỉ đổi hình theo thông số. Mã chân giữ nguyên.
+
+## 0.52.22 — Nhóm Đo lường giống thật hơn, số đọc đúng thông số
+- Vôn kế, ampe kế, oát kế, tần số kế, cos φ: mặt đồng hồ kim có thang chia, kim quay theo giá trị đo (0…thang đo, quá thang kim vượt vạch), ô số xanh hiện đúng số mô phỏng, ghi cấp chính xác (cl) và thang đo/loại AC-DC theo thông số. Chưa có tín hiệu thì kim về 0 và số hiện "---".
+- Công tơ điện kWh (dãy số cơ, hằng số xung imp/kWh, U/I định mức), đồng hồ vạn năng (núm xoay, 3 jack VΩ/COM/A), dao động ký (lưới, tia, thời gian/vạch), Ôm kế, Mê-gôm kế (thang MΩ, điện áp thử), biến dòng (lõi xuyên, tỉ số, cấp), biến áp đo lường, nhiệt kế PT100, áp kế (thang bar).
+- Giới hạn: 9 thiết bị (kWh, vạn năng, dao động ký, Ôm kế, Mê-gôm kế, biến dòng, biến áp đo lường, nhiệt kế, áp kế) chưa có mô phỏng số đọc nên hiện "---" và ghi "chưa mô phỏng số đọc"; mã chân giữ nguyên.
+
+## 0.52.21 — Nhóm Nguồn điện giống thật hơn
+- Máy biến áp: lõi thép ghép lá, hai cuộn đồng sáng viền khi có điện, màn hiện điện áp ra thứ cấp. Bộ nguồn AC/DC: số điện áp ra, núm V ADJ, đèn DC OK. Cầu chỉnh lưu: sơ đồ diode, lá tản nhiệt, số điện áp một chiều ra.
+- Bộ điều khiển nhiệt độ: hai màn PV/SV (SV theo thông số), 4 phím, đèn OUT/AL. Van điện từ: cuộn đồng, lõi hút xuống khi có điện, dòng chảy sáng khi van mở.
+- Nguồn AC 3 pha, AC 1 pha và DC giữ nguyên.
+- Giới hạn: bộ điều khiển nhiệt độ chưa có mô phỏng riêng nên màn PV luôn hiện 25.0; mã chân giữ nguyên.
+
+## 0.52.20 — Nhóm Cảm biến giống thật hơn
+- Tiệm cận (trụ ren M18 có đai ốc), quang (thấu kính, tia phản xạ), mức nước (bể nước dâng, phao nổi theo), laser (chùm tia đỏ sáng lên khi bị chặn), công tắc áp (cần micro-switch gạt khi đủ áp), đầu dò nhiệt (hiện nhiệt độ theo thông số), encoder (đĩa mã khe), load cell (thân chữ S).
+- Vật cần phát hiện (tấm thép, hộp) tiến vào khi bật "có vật" lúc mô phỏng. Đèn nguồn/ngõ ra của 4 cảm biến 3 dây sáng theo trạng thái thật (mô phỏng báo thêm cờ pwr/out).
+- Giới hạn: encoder, load cell và đầu dò nhiệt chưa có mô phỏng riêng nên hình tĩnh (đĩa encoder chưa quay theo động cơ); mã chân giữ nguyên.
+
+## 0.52.19 — Nhóm Truyền động giống thật hơn
+- Servo và động cơ bước: nhìn mặt trước có mặt bích, bu lông, trục có vạch/then quay đúng theo góc mô phỏng.
+- Driver bước và driver servo: tản nhiệt/khe thoát nhiệt, công tắc DIP vi bước, màn 7 đoạn hiện tốc độ, đèn PWR/RUN/ALM sáng theo trạng thái thật (mô phỏng nay báo thêm cờ pwr/run/alm).
+- Khởi động mềm: thang 5 vạch tiến độ tăng tốc, đèn RUN/BYP/ERR. DOL và sao-tam giác: cửa sổ lưỡi tiếp điểm (KM1/KM2/KM3) đóng/hở. Phanh điện từ: má phanh nhả ra khi có điện, cuộn đồng sáng viền.
+- Giới hạn: biến tần (vfd) chưa vẽ lại vì có bàn phím và nhiều mẫu hãng; chưa xem chuyển động khi đang chạy trên ảnh, chỉ ảnh tĩnh; DOL/sao-tam giác/phanh chưa có cờ riêng nên lưỡi đóng theo trạng thái "có điện" chung; mã chân giữ nguyên.
+
+## 0.52.18 — Gợi ý chân đối khi kéo dây
+- Khi kéo dây từ một chân, chân đối cùng cuộn dây/tiếp điểm nhấp nháy vòng xanh nét đứt: A1 gợi ý A2, 1→2, 3→4, 13→14, 11→12 và 14, 15→16 và 18, L→N, I→IC, Q→1L, S11→S12, L1→T1.
+- Chỉ là gợi ý: không tự nối, không chặn đấu nối khác. Không áp dụng khi rẽ nhánh từ giữa dây.
+- Giới hạn: gợi ý theo tên chân nên với thiết bị đặt tên chân khác (ví dụ U/V/W động cơ) không có gợi ý.
+
+## 0.52.17 — PLC chung, mô-đun mở rộng và máy phát xung
+- PLC chung ("plc") vẽ lại cùng kiểu với 12 mã PLC: đèn từng ngõ I/Q, PWR/RUN/ERR, công tắc RUN/STOP, cổng RJ45.
+- 5 mô-đun mở rộng (DI 8, DO 8, IO 16, AI 4, RS485): thân có đầu cực hai bên, đèn RUN, đèn từng ngõ ra sáng theo PLC chủ, đèn TX/RX nhấp nháy ở mô-đun RS485.
+- Máy phát xung: sóng vuông trên cửa sổ, sáng và nhấp nháy khi đang phát, tần số theo thông số.
+- Sửa: đèn ngõ I/Q trên thân PLC vẫn đúng khi PLC có gắn mô-đun mở rộng (trước đây ngõ ra bị lệch chỉ số).
+- Giới hạn: đèn ngõ VÀO của mô-đun mở rộng chưa sáng (mô phỏng chưa trả trạng thái ngõ vào riêng của mô-đun); mô-đun AI chỉ hiện giá trị ở dòng trạng thái, chưa có kim; mã chân giữ nguyên.
+
+## 0.52.16 — Hoàn thiện rơ le và contactor còn thiếu
+- Rơ le điện áp, rơ le dòng/bảo vệ động cơ: lưỡi tiếp điểm đổi 11-12-14 kéo từ NC sang NO khi tác động. Rơ le an toàn: hai cặp NO 13-14 và 23-24 đóng lại khi sẵn sàng. Rơ le mức nước: lưỡi đổi 11-12-14 ở dải chân dưới.
+- Contactor vỏ đen: bốn cặp tiếp điểm phụ nằm ngang có lưỡi đóng/hở theo cuộn dây.
+- Timer đôi: đồng hồ pha nhỏ ở giữa, kim đỏ chạy hết pha T1/T2 hiện tại. Timer OFF-delay: kim quay ngược khi đang giữ. Chống sét: ô báo đổi màu mờ dần.
+- Giới hạn: contactor module 2P không có chân phụ nên không có lưỡi phụ; rơ le bảo vệ pha (protection) chưa có lưỡi; mã chân giữ nguyên.
+
+## 0.52.15 — PLC theo kiểu dáng từng hãng
+- 12 mã PLC (FX3U 14/24/32, S7-1200 1212C/1214C, LOGO! 8, CP1E 20/40, DVP 14/24, Zelio 10/26): thân đúng kiểu dáng/màu từng hãng (không logo), khối đầu cực hai bên, khe tản nhiệt, cổng RJ45 hoặc màn LCD + 4 phím.
+- Mỗi ngõ vào/ra có đèn riêng sáng theo đúng trạng thái mô phỏng (I trái, Q phải); đèn PWR/RUN/ERR theo trạng thái thật; công tắc RUN/STOP gạt trượt.
+- Giới hạn: PLC base chung ("plc"), 5 mô-đun mở rộng, pulse_gen chưa vẽ lại; đèn ngõ của PLC có mô-đun mở rộng chỉ đúng cho ngõ trên thân; bố cục chân giữ dọc hai bên (chưa chuyển sang đầu cực trên/dưới như PLC thật) để dự án cũ không lệch dây.
+
+## 0.52.14 — Rơ le thời gian chuyển động (đợt 4)
+- Timer núm xoay (timer, ON/OFF-delay, multi): thêm kim đếm đỏ chạy từ đầu thang tới cuối thang theo thời gian đã trôi thật của mô phỏng.
+- Timer số: thanh 10 vạch tiến độ sáng dần khi đang đếm, bên cạnh số đếm ngược.
+- Đèn PWR/OUT sáng dần. Giới hạn: timer đôi (twin) chưa có kim đếm; kim OFF-delay chạy theo thời gian đã trôi, chưa quay ngược.
+
+## 0.52.13 — Rơ le chuyển động (đợt 3)
+- Rơ le trung gian (1CO, 2CO, đế 8/11 chân): lưỡi tiếp điểm đổi quay quanh chân chung từ NC sang NO khi cuộn hút; cuộn dây sáng viền dần.
+- Rơ le LED: cần TEST gạt xuống khi hút, vòng LED sáng dần. Rơ le nhiệt: nút RESET nhô lên khi nhảy. Rơ le xung: nút trượt OFF/ON. SSR và LED rơ le bảo vệ sáng dần.
+- Giới hạn: relay_level, relay_volt/curr/safety chỉ có LED mờ dần, chưa có lưỡi tiếp điểm động; mã chân giữ nguyên.
+
+## 0.52.12 — Contactor có chuyển động (đợt 2 nhóm Điều khiển, đóng cắt và bảo vệ)
+- 3 lưỡi tiếp điểm chính trong cửa sổ đóng khi cuộn dây hút và bật ra khi nhả bằng lò xo (thay cho đổi hình đột ngột).
+- Tiếp điểm phụ NO/NC (cột bên, khối giữa thân, hai khối bên) có lưỡi dao riêng: NO đóng khi hút, NC hở khi hút.
+- Đèn báo hút sáng dần. Áp dụng cho 9 kiểu contactor 3P/4P có cửa sổ tiếp điểm; mã chân và bố cục chân giữ nguyên.
+- Giới hạn: contactor vỏ đen (contactor_blk) và contactor module 2P chưa có lưỡi tiếp điểm phụ động; chưa đổi kích thước theo tỉ lệ thật.
+
+## 0.52.11 — Áp-tô-mát, cầu chì, RCD, dao cách ly giống thật hơn (đợt 1 nhóm Điều khiển, đóng cắt và bảo vệ)
+- Vẽ lại hình 2D 21 thiết bị: MCB 1P/2P/3P/4P (trắng và nút gạt đen), MCCB, ACB, MPCB, RCD/RCCB (5 loại), RCBO, cầu chì 1-4 cực, dao cách ly 3P/4P, tủ điện chính (giữ nguyên mã chân, vị trí chân và logic nhảy).
+- Tay gạt chạy lên (đóng) / xuống (cắt) / dừng giữa (nhảy) bằng lò xo; tay xoay của dao cách ly, MPCB và tủ điện chính xoay mượt.
+- Cửa sổ chỉ thị đỏ-xanh-cam đổi màu mượt; nhãn dòng định mức và đường cong (C32A...) lấy theo thông số thật.
+- Cửa sổ tiếp điểm bên trong: lưỡi dao đóng khi thiết bị đóng, hở khi cắt hoặc nhảy.
+- Cầu chì: ống sứ có nắp kim loại, cờ đỏ nhô lên và dây chảy đứt khi cháy.
+- ACB: nút ON/OFF lún xuống, cửa sổ OPEN/CLOSED/TRIPPED chuyển mượt.
+- Giới hạn: contactor, rơ le, timer, PLC làm ở các đợt sau; ký hiệu nguyên lý chưa có chuyển động; nút TEST của RCD mới chỉ là hình.
+
+## 0.52.10 — Tải điện giống thật hơn
+- Vẽ lại hình 2D của đèn báo (4 loại), bóng đèn sợi đốt, đèn huỳnh quang, còi và 8 loại động cơ (giữ nguyên mã chân và ký hiệu nguyên lý).
+- Động cơ: thân có gân tản nhiệt dọc, hộp đấu dây có nắp và vít, bảng tên hiện công suất thật theo thông số, chân đế, trục có then, quạt 7 cánh sau lưới chắn.
+- Quạt và quả lệch tâm quay có quán tính: tăng tốc dần khi có điện, chạy đà rồi mới dừng khi mất điện.
+- Đèn báo, bóng đèn sáng dần và tắt dần; đèn ống chớp lúc khởi động; còi rung và phát sóng âm lan ra.
+- Động cơ có phanh: má phanh nhả ra khi chạy. Động cơ hỏng (cháy) sẫm đen có quầng đỏ.
+- Mới trong lõi: thuộc tính `fade`, `flicker`, `ripple` của hình; quay (`spin`) dùng chung cơ chế quán tính.
+- Giới hạn: 4 loại băng tải chỉ được thêm quán tính cho con lăn, chưa vẽ lại; ký hiệu nguyên lý chưa có chuyển động.
+
+## 0.52.9 — Nút nhấn và công tắc có chuyển động thật
+- Vẽ lại hình 2D của toàn bộ 25 thiết bị nhóm "Công tắc và nút nhấn" (giữ nguyên mã chân và ký hiệu nguyên lý).
+- Nút nhấn lún xuống rồi nảy lại (lò xo), có vòng sáng khi đang nhấn.
+- Núm xoay, cam, đảo chiều, công tắc gạt xoay/nghiêng mượt.
+- Cửa sổ tiếp điểm bên trong: lưỡi tiếp điểm đóng/mở, vàng khi thông.
+- Đèn báo, khoá nấm dừng khẩn cấp, thẻ khoá, bàn đạp, kim đồng hồ hẹn giờ chạy theo mô phỏng.
+- Mới: thuộc tính `move` cho hình (src/model/types.ts), tween trong ShapeView.
+- Giới hạn: ổ cắm thường chỉ có đèn; ký hiệu nguyên lý chưa có chuyển động.
+
+## 0.52.8
+
+- Đổi tên hai chế độ đi dây cho đỡ nhầm với SimuBus: "Tự động" thành **Kéo dây** (kéo từ chân sang chân, dây tự tìm đường), "Thủ công" thành **Vẽ đường** (tự bấm từng điểm gấp khúc). Cả hai đều do bạn chọn chân nối. Web chưa có chức năng tự đấu cả mạch.
+
+## 0.52.7
+
+- Nhãn chân (13NO, A1, 1/L1...) giờ vẽ trên cùng, sau lớp dây, nên dây đi ngang qua không còn che số hiệu tiếp điểm. Chữ có viền nền để vẫn đọc được. Áp dụng cho Sơ đồ 2D, Sơ đồ nguyên lý và ảnh xuất.
+
+## 0.52.6
+
+- Xoá nhóm **Khí nén** và **Thuỷ lực** khỏi thư viện: 18 thiết bị (máy nén, lọc, điều áp, tra dầu, van 3/2, 5/2, 5/3, tiết lưu, một chiều, xả nhanh, 3 loại xi lanh khí nén, giảm thanh, đồng hồ áp khí nén, bơm, van và xi lanh thuỷ lực) cùng cảm biến từ xi lanh và mẫu mạch "Xi lanh khí nén van 5/2".
+- Giữ lại Van điện từ (cuộn dây). Dự án cũ có thiết bị đã xoá vẫn mở được, thiết bị đó và dây nối vào nó bị bỏ qua.
+
+## 0.52.5
+
+- Thêm thiết bị **Contactor 3P + 4 tiếp điểm phụ (2 khối bên)** theo ảnh contactor thật: A1, A2 cạnh nhau phía trên, 1-3-5 trên, 2-4-6 dưới, hai khối phụ hai bên, mỗi khối có cặp đầu trên và cặp đầu dưới. Khối trái từ trên xuống 13NO, 21NC, 22NC, 14NO; khối phải 43NO, 31NC, 32NC, 44NO.
+- Mô phỏng như contactor thường (NO đóng, NC mở khi cuộn hút). Thứ tự khối trái suy ra từ ảnh, cần đối chiếu chữ in trên thiết bị thật.
+- Thiết bị cũ giữ nguyên mã chân, dự án đã lưu vẫn mở được.
+
+## 0.52.4 — Gom bó dây gọn hơn
+
+- Các đoạn dây tự động song song, cùng hành lang và chồng lấn nhau nay được xếp thành các làn đều nhau (cách 7 px) quanh vị trí chung, thay vì mỗi dây tự dịch riêng lẻ. Thứ tự làn lấy theo hướng rẽ của hai đầu đoạn (rẽ lên thì nằm làn trên, rẽ xuống thì nằm làn dưới) để các dây trong bó ít cắt nhau. Dây chung chân dùng chung một làn.
+- Dây nào sau khi xếp làn bị đảo chiều, có đoạn quá ngắn hoặc cắt thiết bị thì giữ nguyên đường cũ. Dây thủ công và dây rẽ nhánh không bị dời.
+- Giới hạn: mẫu rất dày (khởi động sao-tam giác, 40 dây) vẫn đông đúc, chỉ rõ hơn từng dây; xếp làn dựa trên quy tắc đơn giản, chưa tối ưu tuyệt đối số điểm cắt nhau.
+
+## 0.52.3 — iPhone: sửa vùng an toàn phía trên bị tính hai lần, nền tối dưới thanh trạng thái
+
+- Trên điện thoại, khung ngoài đã chừa vùng an toàn phía trên (Dynamic Island, thanh trạng thái) mà thanh tiêu đề còn chừa thêm một lần nữa, nên dải trống phía trên dày gấp đôi. Nay chỉ chừa một lần.
+- Nền trang (html) đặt màu tối, để phần nằm dưới thanh trạng thái hoặc khi kéo quá mép không lộ nền sáng. Dải xám mờ trong ảnh iPhone của bạn có thể là hiệu ứng làm mờ mép trên của chính iOS/Safari; web không tắt được hiệu ứng đó, nên bản này chỉ bảo đảm phần bên dưới là màu tối đặc.
+- Xoay ngang: thanh tiêu đề và nút chọn sơ đồ vốn đã cùng một hàng (ảnh gốc là chụp dọc), nên không cần thu gọn thêm.
+- Chưa thử trên iPhone thật; cần ảnh chụp mới để xác nhận.
+
+## 0.52.2 — Nút phóng to/thu nhỏ không còn đè lên thanh công cụ
+
+- Trên điện thoại (dọc và ngang), cụm phóng to/thu nhỏ/căn vừa nằm cùng hàng với thanh công cụ ở góc phải, thanh công cụ được giới hạn chiều rộng để hai bên không chồng nhau. Khung vẽ trống thêm một hàng khi xoay ngang.
+
+## 0.52.1 — Thanh công cụ gọn hơn: cài đặt đi dây gom vào nút bánh răng
+
+- Thanh công cụ chỉ còn xoay, nhân bản, xoá và nút bánh răng (ghi kiểu đi dây hiện tại). Bấm bánh răng mở bảng "Cài đặt đi dây": kiểu đi dây (tự động / thủ công), màu dây mới, công tắc "Nối liên tiếp" và "Chọn nhiều dây", nhãn trên dây, mở Bảng đấu dây. Bảng thu gọn khi màn hình thấp (iPhone xoay ngang).
+- Chưa làm trong bản này (các bước tiếp theo): gom nút phóng to/thu nhỏ khỏi chỗ đè lên thanh công cụ, thu gọn tiêu đề khi xoay ngang, bỏ dải mờ ở khu Dynamic Island.
+
+## 0.52.0 — Rẽ nhánh giữa dây, kéo đoạn dây, bỏ điểm gấp khúc
+
+- Rẽ nhánh: kéo từ thân một dây ra tới một chân là nối nhánh vào giữa dây đó, có chấm nối; hoặc kéo từ một chân thả lên thân dây. Thả ở đâu thì nhánh gắn ở đó và đi theo khi dây chủ đổi đường. Về điện, nhánh nối tới chân đầu gần hơn của dây chủ (mô phỏng, nhận biết mạng và kiểm tra không đổi); dữ liệu cũ mở bình thường (chỉ thêm trường `tap` cho dây mới). Xoá dây chủ thì nhánh trở lại là dây thường tới chân đó. Bảng đấu dây ghi "(rẽ nhánh)".
+- Kéo từng đoạn dây: chọn dây, kéo ô vàng giữa mỗi đoạn để dời đoạn đó (bám lưới 10 px); dây tự chuyển sang đi thủ công, không cho đoạn ra khỏi chân ngắn dưới 18 px hay đảo chiều. Bấm đúp (chạm đúp) chấm gấp khúc để bỏ điểm. "Về đi dây tự động" vẫn dùng để trả lại.
+- Gom dây song song: tách làn thử tới ±5 bước (35 px) thay vì ±3, nên bó dây dày ít chồng hơn. Vùng chạm dây trên màn hình cảm ứng rộng hơn.
+- Giới hạn: không có tài liệu công khai của SimuBus nên không sao chép chính xác cách của nó. Bó dây rất dày (hàng chục dây chung một hành lang) vẫn khá sát nhau và có thể phải kéo tay vài đoạn. Đoạn nối thẳng vào chân (L-shape ngắn) chưa có ô kéo. Nhánh rẽ từ dây trên sơ đồ này nằm ở vị trí tỉ lệ cùng chiều dài trên sơ đồ kia, chứ không cùng toạ độ.
+
+## 0.51.1 — Sửa lỗi tự triển khai lên GitHub Pages
+
+- Quy trình .github/workflows/pages.yml trước đây dùng `npm ci` và `cache: npm`, cả hai đều bắt buộc có package-lock.json, mà tệp này bị .gitignore loại nên không được đẩy lên GitHub; bước cài đặt báo lỗi và không triển khai được. Nay dùng `npm install`, bỏ cache, Node 22, thêm nút chạy tay (workflow_dispatch). Bỏ `npm test` khỏi quy trình triển khai (kiểm tra chạy ở máy; lỗi kiểm tra không còn chặn việc đưa trang lên). package-lock.json không còn bị .gitignore loại.
+- Cần làm một lần trên GitHub: Settings → Pages → Source chọn "GitHub Actions".
+
 ## 0.51.0 — Nâng cấp đi dây: dây không chồng nhau, không bị khuất, nhãn và bảng đấu dây
 
 - Dây vẽ TRÊN thiết bị (trước đây nằm dưới nên dây đi ngang qua thiết bị bị khuất). Lớp bắt chạm vẫn nằm dưới nên chân và thân thiết bị bấm được như cũ.

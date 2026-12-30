@@ -214,11 +214,12 @@ export function PropertiesPanel() {
           <p className="desc">
             {wire.route?.[view]?.length
               ? `Đang đi thủ công qua ${wire.route[view]!.length} điểm gấp khúc. Kéo các chấm tròn trên dây để chỉnh.`
-              : 'Đang đi tự động (tránh thiết bị). Chọn "Đi dây thủ công" ở thanh công cụ rồi nối dây mới để tự chọn đường đi.'}
+              : 'Dây đang tự tìm đường (tránh thiết bị). Chọn "Vẽ đường" ở nút bánh răng trên thanh công cụ rồi nối dây mới để tự chọn đường đi.'}
           </p>
           {wire.route?.[view]?.length ? (
-            <button className="btn" onClick={() => clearWireRoute(wire.id)}>Về đi dây tự động</button>
+            <button className="btn" onClick={() => clearWireRoute(wire.id)}>Về kiểu tự tìm đường</button>
           ) : null}
+          <p className="desc">Kéo từ thân dây ra tới một chân để rẽ nhánh (có chấm nối); kéo ô vàng giữa mỗi đoạn để dời đoạn đó (dây chuyển sang đi thủ công); bấm đúp chấm gấp khúc để bỏ.{wire.tap ? ' Dây này là nhánh rẽ từ một dây khác.' : ''}</p>
           <p className="desc">Dây này là một kết nối trong dữ liệu mạch, hiện ở cả Sơ đồ 2D và Sơ đồ nguyên lý.</p>
           <button className="btn danger" onClick={deleteSelected}>Xoá dây</button>
         </fieldset>

@@ -103,8 +103,8 @@ export function ambientSounds(res: SimResult | null, typeOf: (id: string) => str
     const cat = soundCat(type);
     if (cat === 'motor') {
       const sp = Math.abs(st.speed ?? (st.active ? 1 : 0));
-      if (!st.active && sp < 0.03) continue;
-      if (sp < 0.03) continue;
+      // Động cơ dừng (không active) thì không có tiếng, dù trạng thái còn ghi tốc độ danh định (motor3 dừng vẫn báo speed = 1).
+      if (!st.active || sp < 0.03) continue;
       out.push({ id, voice: 'motor', level: st.starting ? 1 : 0.7, pitch: Math.min(1.5, sp) });
     } else if (cat === 'drive') {
       const f = st.freq ?? 0;

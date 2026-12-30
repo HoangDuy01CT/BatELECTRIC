@@ -341,3 +341,103 @@ Thêm rơ le đế 8 chân, đế 11 chân, rơ le mỏng LED + cần test; 12 l
 
 ## Nâng cấp đi dây (0.51.0)
 - Dây vẽ trên thiết bị, định tuyến tránh thiết bị và tránh chồng dây (tách làn, cầu vượt, chấm nối), nối liên tiếp, chọn nhiều dây, nhãn tên mạng/tiết diện, bảng đấu dây xuất CSV, kiểm tra đấu dây khi thiết kế (src/wiring/layout.ts, nets.ts, src/ui/WiringDialog.tsx).
+
+## Rẽ nhánh và kéo đoạn dây (0.52.0)
+- Kéo từ thân dây ra chân để rẽ nhánh có chấm nối, kéo ô vàng để dời từng đoạn dây, bấm đúp điểm gấp khúc để bỏ (src/wiring/layout.ts: nearestOnWire, moveSegment; src/model/circuit.ts: addTapConnection).
+
+## Cài đặt đi dây gom vào bánh răng (0.52.1)
+- Nút bánh răng trên thanh công cụ mở bảng kiểu đi dây, màu, nối liên tiếp, chọn nhiều dây, nhãn, bảng đấu dây.
+
+## Thu phóng cùng hàng thanh công cụ (0.52.2)
+- Trên điện thoại, nút thu phóng nằm cùng hàng thanh công cụ, không đè lên nhau.
+
+## iPhone: vùng an toàn trên không tính hai lần (0.52.3)
+- Chỉ chừa vùng an toàn phía trên một lần; nền html tối.
+
+## Gom bó dây (0.52.4)
+- Xếp làn đều cho các đoạn dây song song chồng nhau (src/wiring/layout.ts: bundleLanes).
+
+## 0.52.5 – Contactor khối phụ hai bên
+
+- Thiết bị `contactor_mc`: 3 cực chính, cuộn A1/A2 phía trên, 4 tiếp điểm phụ ở hai khối bên (13-14, 21-22, 31-32, 43-44).
+
+## 0.52.6 – Gọn thư viện
+
+- Bỏ nhóm Khí nén, Thuỷ lực và mẫu mạch xi lanh khí nén. Thư viện còn 10 nhóm, 180 thiết bị.
+
+## 0.52.7 – Nhãn chân nằm trên dây
+
+- Lớp `PinLabels` vẽ sau `WireLayer` ở cả hai trang và khi xuất ảnh.
+
+## 0.52.8 – Đổi tên chế độ đi dây
+
+- Kéo dây (tự tìm đường) và Vẽ đường (bấm điểm gấp khúc) thay cho Tự động và Thủ công.
+
+## 0.52.9 — Chuyển động nút nhấn và công tắc
+- 25 thiết bị nhóm công tắc/nút nhấn: nhấn lún nảy lại, xoay mượt, tiếp điểm trong đóng mở, đèn và khoá cơ.
+
+## 0.52.10 — Tải điện giống thật hơn
+- Đèn báo, bóng đèn, đèn ống, còi và 8 động cơ vẽ lại; quay có quán tính, sáng tắt dần, đèn ống chớp, sóng âm của còi.
+
+## 0.52.11 — Khí cụ đóng cắt giống thật hơn (đợt 1)
+- 21 thiết bị: tay gạt lò xo, cửa sổ chỉ thị, tiếp điểm bên trong, cầu chì cháy hiện cờ đỏ, tay xoay dao cách ly.
+
+## 0.52.12 — Contactor chuyển động
+- Tiếp điểm chính và phụ đóng/hở bằng lưỡi dao có lò xo theo trạng thái cuộn dây; đèn hút sáng dần.
+
+## 0.52.13 — Rơ le chuyển động
+- Lưỡi tiếp điểm đổi động, cần TEST, nút RESET nhảy, nút xung trượt, LED sáng dần.
+
+## 0.52.14 — Timer chuyển động
+- Kim đếm đỏ theo thời gian mô phỏng, thanh tiến độ timer số.
+
+## 0.52.15 — PLC theo hãng
+- Đèn I/Q từng ngõ, PWR/RUN/ERR, công tắc RUN/STOP, thân theo kiểu từng hãng.
+
+## 0.52.16 — Rơ le/contactor còn thiếu
+- Lưỡi động cho rơ le áp/dòng/an toàn/mức, contactor vỏ đen; kim pha timer đôi; kim ngược OFF-delay.
+
+## 0.52.17 — PLC chung, mô-đun mở rộng, máy phát xung
+- Hình thật hơn, đèn ngõ ra mô-đun, sóng xung; sửa lệch chỉ số đèn khi có mô-đun mở rộng.
+
+## 0.52.18 — Gợi ý chân đối
+- Vòng xanh nhấp nháy ở chân đối khi kéo dây.
+
+## 0.52.19 — Truyền động
+- 8 thiết bị vẽ lại: servo/bước (trục quay theo góc), driver, khởi động mềm, DOL, sao-tam giác, phanh.
+
+## 0.52.20 — Cảm biến
+- 8 cảm biến vẽ lại; vật phát hiện tiến vào, nước dâng, tia laser, cần áp suất; đèn pwr/out theo trạng thái.
+
+## 0.52.21 — Nguồn điện
+- Biến áp, bộ nguồn, chỉnh lưu, bộ điều khiển nhiệt, van điện từ vẽ lại; số điện áp ra theo mô phỏng.
+
+## 0.52.22 — Đo lường
+- 14 thiết bị đo vẽ lại; 5 đồng hồ kim (V, A, W, Hz, cos φ) có kim quay theo giá trị mô phỏng và số đọc; 9 thiết bị còn lại hiện thông số, chưa mô phỏng số đọc.
+
+## 0.52.23 — Điện tử và bán dẫn
+- Vòng màu điện trở theo giá trị, tụ 4 loại, LED 5 màu, mã chip theo loại chọn; chỉ điện trở/biến trở/diode/Zener/LED có mô phỏng DC.
+
+## 0.52.24 — Linh kiện điện tử vẽ như thật
+- 16 linh kiện vẽ lại không khung thẻ (electronicArt.ts): chân hàn, vòng màu, LED sáng, TO-3/TO-220, IC DIP.
+
+## 0.52.25 — Đấu nối và Tự động hóa
+- 10 thiết bị vẽ lại (connectArt.ts); 6 thiết bị tự động hóa có trạng thái cấp nguồn (đèn PWR, màn sáng); chưa mô phỏng tín hiệu/truyền thông.
+
+## 0.52.26 — PID và bộ chuyển đổi tín hiệu
+- PID thật (PV từ đầu dò nhiệt, PID song song, đóng cắt tỉ lệ thời gian, AL1), mô hình lò một bậc; bộ chuyển đổi PT100/K/0-10 V → 4-20 mA / 0-10 V (0-10 V nối được vào AI của PLC).
+
+## 0.52.27 — Contactor chân thực
+Đầu cực có lồng kẹp dây + vít chữ thập, thân bóng khối, khe tản nhiệt cho 11 loại contactor. Chỉ thay đổi hình vẽ, không đổi mô phỏng.
+
+## 0.52.28 — HMI cỡ lớn
+HMI 320×240, giao diện lớn hơn; nút trên màn hình chưa mô phỏng thao tác.
+
+## 0.52.29 — Menu Dự án trên điện thoại
+Menu bám hai mép màn hình nhỏ, chữ xuống dòng, không bị cắt.
+
+## 0.52.30 — Sửa tiếng động cơ
+Động cơ dừng không còn phát tiếng chạy.
+
+## 0.52.31 — Xác nhận thay mạch mẫu
+Hộp xác nhận đặt đầu menu, luôn nhìn thấy.

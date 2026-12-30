@@ -9,6 +9,7 @@ import { pathD } from '../wiring/route';
 import { wireColor } from '../wiring/WireLayer';
 import { secondHalf } from '../wiring/paths';
 import { layoutWires } from '../wiring/layout';
+import { PinLabels } from '../renderers/common/PinLabels';
 
 const STYLE: Record<ViewMode, NodeStyle> = {
   view2d: { pinRadius: 5.5, pinFont: 9 },
@@ -62,6 +63,7 @@ function Scene({ project, view, result }: { project: CircuitProject; view: ViewM
           ];
         })}
       </g>
+      <PinLabels project={project} view={view} style={STYLE[view]} />
     </g>
   );
 }

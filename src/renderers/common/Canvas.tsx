@@ -1,3 +1,4 @@
+import { layoutWires, moveSegment, nearestOnWire } from '../../wiring/layout';
 import { useEffect, useRef, type DragEvent, type PointerEvent, type ReactNode } from 'react';
 import { DEVICE_MIME } from '../../library/constants';
 import { clampZoom, screenToWorld, zoomAt } from '../../model/camera';
@@ -14,6 +15,8 @@ type Gesture =
   | { kind: 'drag'; id: string; off: Point; start: Point; moved: boolean }
   | { kind: 'wire'; start: Point }
   | { kind: 'wp'; id: string; index: number; moved: boolean }
+  | { kind: 'branch'; wid: string; start: Point }
+  | { kind: 'seg'; id: string; index: number; moved: boolean; pts?: Point[] }
   | { kind: 'input'; id: string; momentary: boolean }
   | { kind: 'pinch'; d0: number; c0: Point; cam0: Camera };
 
@@ -37,6 +40,7 @@ export function Canvas({ view, className = '', children }: Props) {
   const cam = useStore((s) => s.cameras[view]);
   const pointers = useRef(new Map<number, Point>());
   const gesture = useRef<Gesture>({ kind: 'none' });
+  const lastWp = useRef({ key: '', t: 0 });
 
   useEffect(() => {
     const el = wrapRef.current;
@@ -139,8 +143,24 @@ export function Canvas({ view, className = '', children }: Props) {
     }
     const wpEl = (e.target as Element).closest('[data-waypoint]');
     if (wpEl && e.button === 0 && !st.wiring) {
-      const [id, idx] = wpEl.getAttribute('data-waypoint')!.split(':');
+      const key = wpEl.getAttribute('data-waypoint')!;
+      const [id, idx] = key.split(':');
+      const now = Date.now();
+      if (lastWp.current.key === key && now - lastWp.current.t < 400) {
+        // bấm đúp (hoặc chạm đúp) vào điểm gấp khúc: bỏ điểm đó
+        lastWp.current = { key: '', t: 0 };
+        st.removeWaypoint(id, Number(idx));
+        gesture.current = { kind: 'none' };
+        return;
+      }
+      lastWp.current = { key, t: now };
       gesture.current = { kind: 'wp', id, index: Number(idx), moved: false };
+      return;
+    }
+    const segEl = (e.target as Element).closest('[data-seg]');
+    if (segEl && e.button === 0 && !st.wiring && !st.sim) {
+      const [id, idx] = segEl.getAttribute('data-seg')!.split(':');
+      gesture.current = { kind: 'seg', id, index: Number(idx), moved: false };
       return;
     }
     const pinEl = (e.target as Element).closest('[data-device-pin]');
@@ -183,7 +203,7 @@ export function Canvas({ view, className = '', children }: Props) {
       const wid = wireEl.getAttribute('data-wire-id')!;
       if (e.shiftKey || e.ctrlKey || e.metaKey || st.multiWire) st.toggleWire(wid);
       else st.selectWire(wid);
-      gesture.current = { kind: 'none' };
+      gesture.current = st.sim || st.multiWire || e.shiftKey || e.ctrlKey || e.metaKey ? { kind: 'none' } : { kind: 'branch', wid, start: pt };
       return;
     }
     const target = (e.target as Element).closest('[data-device-id]');
@@ -217,7 +237,32 @@ export function Canvas({ view, className = '', children }: Props) {
     const g = gesture.current;
     const st = useStore.getState();
 
-    if (g.kind === 'wp') {
+    if (g.kind === 'branch') {
+      // kéo ra khỏi thân dây (quá 6 px) là bắt đầu rẽ nhánh từ chỗ đó
+      if (Math.hypot(pt.x - g.start.x, pt.y - g.start.y) < 6) return;
+      const cam = st.cameras[view];
+      const lw = layoutWires(st.project, view).find((w) => w.id === g.wid);
+      if (lw) {
+        const w0 = screenToWorld(g.start, cam);
+        const near = nearestOnWire(lw.pts, w0);
+        st.startBranch(g.wid, near.s, near.pt, screenToWorld(pt, cam));
+        gesture.current = { kind: 'wire', start: pt };
+      } else gesture.current = { kind: 'none' };
+    } else if (g.kind === 'seg') {
+      const cam = st.cameras[view];
+      // dùng đường đi lúc bắt đầu kéo để chỉ số đoạn không bị lệch khi dây chuyển sang thủ công
+      if (!g.pts) g.pts = layoutWires(st.project, view).find((w) => w.id === g.id)?.pts;
+      if (!g.pts) return;
+      const vertical = g.pts[g.index]?.x === g.pts[g.index + 1]?.x;
+      const w = screenToWorld(pt, cam);
+      const next = moveSegment(g.pts, g.index, snap(vertical ? w.x : w.y));
+      if (!next) return;
+      if (!g.moved) {
+        g.moved = true;
+        st.checkpoint();
+      }
+      st.setWireRoute(g.id, next);
+    } else if (g.kind === 'wp') {
       if (!g.moved) {
         g.moved = true;
         st.checkpoint();
@@ -235,7 +280,22 @@ export function Canvas({ view, className = '', children }: Props) {
       const ref = el ? parsePinKey(el.getAttribute('data-device-pin')!) : null;
       const from = st.wiring?.from;
       const hover = ref && from && !(ref.deviceId === from.deviceId && ref.pinId === from.pinId) ? ref : null;
-      st.moveWire(screenToWorld(pt, st.cameras[view]), hover);
+      const world = screenToWorld(pt, st.cameras[view]);
+      let tapTo: { wireId: string; s: number; pt: Point } | null = null;
+      if (!hover && !ref && !st.wiring?.manual) {
+        // rê tới thân một dây khác: thả ở đây để rẽ nhánh vào dây đó
+        const wEl = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-wire-id]');
+        const wid = wEl?.getAttribute('data-wire-id');
+        const own = st.wiring?.tapFrom?.wireId;
+        if (wid && wid !== own) {
+          const lw = layoutWires(st.project, view).find((x) => x.id === wid);
+          if (lw) {
+            const near = nearestOnWire(lw.pts, world);
+            tapTo = { wireId: wid, s: near.s, pt: near.pt };
+          }
+        }
+      }
+      st.moveWire(world, hover, tapTo);
     } else if (g.kind === 'drag') {
       if (!g.moved) {
         if (Math.hypot(pt.x - g.start.x, pt.y - g.start.y) < DRAG_THRESHOLD) return;
@@ -263,7 +323,7 @@ export function Canvas({ view, className = '', children }: Props) {
     if (g.kind === 'wire') {
       const st = useStore.getState();
       if (e.type !== 'pointerup') st.cancelWire();
-      else if (st.wiring?.hover) st.finishWire();
+      else if (st.wiring?.hover || st.wiring?.tapTo) st.finishWire();
       else if (st.wiring?.manual) {
         // Thủ công: thả ở vùng trống = thêm điểm gấp khúc và đi tiếp.
         const pt = local(e);

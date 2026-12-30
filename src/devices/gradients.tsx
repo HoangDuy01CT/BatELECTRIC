@@ -40,7 +40,15 @@ export const GRADIENT_DEFS =
   lin('teal', [[0, '#c9eef5'], [0.5, '#6fbacb'], [1, '#2f7f94']]) +
   lin('navy', [[0, '#7aa7e6'], [0.5, '#2f5fb8'], [1, '#17346f']]) +
   lin('gloss', [[0, 'rgba(255,255,255,0.38)'], [0.35, 'rgba(255,255,255,0.08)'], [0.7, 'rgba(0,0,0,0.05)'], [1, 'rgba(0,0,0,0.32)']]) +
-  lin('tube', [[0, '#f5f7f9'], [0.5, '#c9d0d8'], [1, '#8d96a2']]);
+  lin('tube', [[0, '#f5f7f9'], [0.5, '#c9d0d8'], [1, '#8d96a2']]) +
+  // Lớp bóng khối cho vỏ nhựa thiết bị đóng cắt (không phụ thuộc màu nền): sáng ở gờ trên, tối dần xuống dưới và hai bên cạnh
+  lin('cs-v', [[0, 'rgba(255,255,255,0.5)'], [0.1, 'rgba(255,255,255,0.14)'], [0.5, 'rgba(0,0,0,0)'], [0.88, 'rgba(0,0,0,0.10)'], [1, 'rgba(0,0,0,0.4)']]) +
+  lin('cs-h', [[0, 'rgba(0,0,0,0.30)'], [0.05, 'rgba(255,255,255,0.26)'], [0.16, 'rgba(255,255,255,0.03)'], [0.84, 'rgba(0,0,0,0.02)'], [0.95, 'rgba(0,0,0,0.12)'], [1, 'rgba(0,0,0,0.36)']], 1, 0) +
+  lin('cs-cage', [[0, '#f4f6f9'], [0.45, '#bcc3ce'], [1, '#7b8492']]) +
+  lin('cs-brass', [[0, '#f6dfa0'], [0.5, '#c9993a'], [1, '#7d5a14']]) +
+  lin('cs-dark', [[0, '#4a4f58'], [0.5, '#2a2e35'], [1, '#121418']]) +
+  lin('cs-yel', [[0, '#ffe27a'], [0.5, '#f2c230'], [1, '#b8870a']]) +
+  rad('cs-screw', [[0, '#ffffff'], [0.45, '#c8ced7'], [1, '#6f7886']]);
 
 /** SVG ẩn chứa các gradient; các SVG khác trong cùng trang tham chiếu bằng url(#bx-...). */
 export function GradientDefs() {

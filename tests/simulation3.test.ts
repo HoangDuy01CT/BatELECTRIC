@@ -217,39 +217,7 @@ describe('thiết bị mới có hành vi', () => {
   });
 });
 
-describe('khí nén và đồng hồ đo', () => {
-  it('xi lanh duỗi khi nhấn nút, cảm biến và đèn theo vị trí', () => {
-    const r = tpl('pneumatic');
-    expect(r.get('MC1').active).toBe(true);
-    expect(r.get('MA1').label).toBe('Thu về');
-    expect(r.get('HL1').active).toBe(false);
-    r.set('SB1', true);
-    expect(r.get('YV1').active).toBe(true);
-    expect(r.get('MA1').label).toBe('Duỗi ra');
-    expect(r.get('BM1').active).toBe(true);
-    expect(r.get('HL1').active).toBe(true);
-    r.set('SB1', false);
-    expect(r.get('MA1').label).toBe('Thu về');
-    expect(r.get('HL1').active).toBe(false);
-    expect(r.msgs()).toContain('Khí nén chỉ mô phỏng');
-    expect(r.msgs()).not.toContain('Chưa mô phỏng');
-  });
-  it('không có áp khi máy nén mất điện hoặc cuộn sai điện áp', () => {
-    const base = TEMPLATES.find((t) => t.id === 'pneumatic')!.build();
-    const r = new Run(base);
-    r.set('QF1', false);
-    r.set('SB1', true);
-    expect(r.get('MC1').active).toBe(false);
-    expect(r.get('MA1').label).toBe('Thu về'); // khí không có áp nên giữ nguyên vị trí
-    const r2 = new Run(withParam(base, 'YV1', 'coil', '220 V AC'));
-    r2.set('SB1', true);
-    expect(r2.get('YV1').active).toBe(false);
-    expect(r2.get('MA1').label).toBe('Thu về');
-  });
-  it('cảm biến chưa gắn xi lanh thì cảnh báo', () => {
-    const r = new Run(withParam(TEMPLATES.find((t) => t.id === 'pneumatic')!.build(), 'BM1', 'cylinder', ''));
-    expect(r.msgs()).toContain('chưa nhập');
-  });
+describe('đồng hồ đo', () => {
   it('volt kế đo điện áp thật và báo sai loại / quá thang', () => {
     const mk = (kind: string, range: number) =>
       make(

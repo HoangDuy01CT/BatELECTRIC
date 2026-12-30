@@ -1,8 +1,8 @@
 import { BELT_GEOM, BELT_PUSH_AT } from '../../devices/belt';
 import { memo } from 'react';
-import { deviceBounds, localToWorld, rotateSide, sizeOf } from '../../model/geometry';
+import { deviceBounds, localToWorld, sizeOf } from '../../model/geometry';
 import type { DeviceStatus } from '../../simulation/types';
-import type { DeviceDef, DeviceInstance, Placement, Side, ViewMode } from '../../model/types';
+import type { DeviceDef, DeviceInstance, Placement, ViewMode } from '../../model/types';
 import { ShapeView } from './ShapeView';
 import { pinLabelOf } from '../../devices/models';
 
@@ -27,19 +27,6 @@ export interface DeviceNodeProps {
   source?: string | null;
   /** Trạng thái khi đang mô phỏng. */
   status?: DeviceStatus;
-}
-
-function labelAt(side: Side, x: number, y: number, r: number) {
-  switch (side) {
-    case 'top':
-      return { x, y: y - r - 4, anchor: 'middle' as const };
-    case 'bottom':
-      return { x, y: y + r + 12, anchor: 'middle' as const };
-    case 'left':
-      return { x: x - r - 4, y: y + 3.5, anchor: 'end' as const };
-    default:
-      return { x: x + r + 4, y: y + 3.5, anchor: 'start' as const };
-  }
 }
 
 /**
@@ -120,8 +107,6 @@ export const DeviceNode = memo(function DeviceNode(props: DeviceNodeProps) {
       {def.pins.map((p) => {
         const local = view === 'view2d' ? p.pos2d : p.posSch;
         const w = localToWorld(local, size, placement);
-        const side = rotateSide(p.side, placement.rot);
-        const l = labelAt(side, w.x, w.y, style.pinRadius);
         return (
           <g
             key={p.id}
@@ -131,9 +116,6 @@ export const DeviceNode = memo(function DeviceNode(props: DeviceNodeProps) {
             <title>{`${device.tag} · chân ${pinLabelOf(device, p.id, p.label)}`}</title>
             <circle className="pin-hit" cx={w.x} cy={w.y} r={14} fill="transparent" />
             <circle className="pin-dot" cx={w.x} cy={w.y} r={style.pinRadius} />
-            <text x={l.x} y={l.y} textAnchor={l.anchor} fontSize={style.pinFont} className="pin-label">
-              {pinLabelOf(device, p.id, p.label)}
-            </text>
           </g>
         );
       })}

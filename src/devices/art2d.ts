@@ -65,15 +65,22 @@ function scope(b: Box): Shape[] {
   ];
 }
 
-const RES_BAND = ['#8a4b1f', '#111', '#d9423a', '#d9a82a'];
+const X = (sh: Shape, extra: Record<string, unknown>): Shape => ({ ...sh, ...extra }) as Shape;
+/** Chữ thay đổi theo giá trị một thông số chọn (hiện đúng một biến thể). */
+const byParam = (x: number, y: number, key: string, map: Record<string, string>, o: Parameters<typeof text>[3] = {}): Shape[] =>
+  Object.entries(map).map(([k, v]) => X(text(x, y, v, o), { when: { key, is: [k] } }));
+const bound = (x: number, y: number, key: string, o: Parameters<typeof text>[3], bind: Record<string, unknown> = {}): Shape =>
+  X(text(x, y, '', o), { bind: { src: 'param', key, ...bind } });
+
 function resistor(b: Box): Shape[] {
   const { cx, cy } = b;
   return [
     line(b.x0, cy, b.x1, cy, { stroke: '#aab2bd', sw: 3 }),
     rect(cx - 30, cy - 11, 60, 22, { r: 10, fill: '#e8cf9a', stroke: '#9c8350', sw: 1.2 }),
-    ...[-18, -8, 2].map((dx, i) => rect(cx + dx, cy - 11, 5, 22, { fill: RES_BAND[i], stroke: 'none' })),
-    rect(cx + 15, cy - 11, 4, 22, { fill: RES_BAND[3], stroke: 'none' }),
+    ...([-18, -9, 0] as const).map((dx, i) => X(rect(cx + dx, cy - 11, 5, 22, { fill: '#111', stroke: 'none' }), { resBand: i })),
+    X(rect(cx + 15, cy - 11, 4, 22, { fill: '#d9a82a', stroke: 'none' }), { resBand: 3 }),
     rect(cx - 26, cy - 8, 52, 5, { r: 2, fill: 'rgba(255,255,255,0.45)', stroke: 'none' }),
+    bound(cx, cy + 24, 'r', { size: 9, weight: 700, fill: DK }, { fmt: 'ohm' }),
   ];
 }
 
@@ -82,22 +89,47 @@ function pot(b: Box): Shape[] {
   return [
     rect(cx - 26, cy - 22, 52, 44, { r: 6, fill: '#2c5aa0', stroke: '#17325d', sw: 1.2 }),
     circle(cx, cy, 15, { fill: G.metal, stroke: '#6b7280', sw: 1.2 }),
-    line(cx, cy, cx + 9, cy - 9, { stroke: DK, sw: 3 }),
-    text(cx, cy + 20, '10k', { size: 9, fill: '#e7efff', weight: 700 }),
+    // vạch núm xoay theo vị trí con trượt (0-100 %) trên cung 270°
+    X(line(cx, cy, cx, cy - 11, { stroke: DK, sw: 3 }), { rot: { cx, cy, key: 'pos', max: 100, a0: -135, a1: 135 } }),
+    bound(cx, cy + 20, 'r', { size: 9, fill: '#e7efff', weight: 700 }, { fmt: 'ohm' }),
   ];
 }
 
 function capacitor(b: Box): Shape[] {
   const { cx, cy } = b;
+  const leg = [line(cx - 8, cy + 18, cx - 8, b.y1, { stroke: '#aab2bd', sw: 2.5 }), line(cx + 8, cy + 18, cx + 8, b.y1, { stroke: '#aab2bd', sw: 2.5 })];
+  const kind = (is: string[]) => ({ when: { key: 'kind', is } });
   return [
-    line(cx - 8, cy + 18, cx - 8, b.y1, { stroke: '#aab2bd', sw: 2.5 }),
-    line(cx + 8, cy + 18, cx + 8, b.y1, { stroke: '#aab2bd', sw: 2.5 }),
-    rect(cx - 20, cy - 26, 40, 46, { r: 6, fill: G.navy, stroke: '#17346f', sw: 1.2 }),
-    rect(cx - 20, cy - 26, 9, 46, { r: 4, fill: 'rgba(255,255,255,0.75)', stroke: 'none' }),
-    text(cx - 15, cy - 2, '−', { size: 12, weight: 700, fill: DK }),
-    text(cx + 6, cy - 6, '470µF', { size: 8, fill: '#fff', weight: 700 }),
-    text(cx + 6, cy + 6, '25V', { size: 8, fill: '#fff' }),
-    path(`M${cx - 20} ${cy - 24} h40`, { stroke: 'rgba(255,255,255,0.5)', sw: 1.2, fill: 'none' }),
+    ...leg,
+    // điện phân (trụ xanh, vạch cực âm, đỉnh có rãnh chữ K)
+    ...[
+      rect(cx - 20, cy - 26, 40, 46, { r: 6, fill: G.navy, stroke: '#17346f', sw: 1.2 }),
+      rect(cx - 20, cy - 26, 9, 46, { r: 4, fill: 'rgba(255,255,255,0.75)', stroke: 'none' }),
+      text(cx - 15, cy - 2, '−', { size: 12, weight: 700, fill: DK }),
+      bound(cx + 6, cy - 6, 'c', { size: 8, fill: '#fff', weight: 700 }, { suf: 'µF' }),
+      bound(cx + 6, cy + 6, 'voltage', { size: 8, fill: '#fff' }, { suf: 'V' }),
+      path(`M${cx - 20} ${cy - 24} h40`, { stroke: 'rgba(255,255,255,0.5)', sw: 1.2, fill: 'none' }),
+    ].map((sh) => X(sh, kind(['Điện phân']))),
+    // gốm (đĩa cam)
+    ...[
+      circle(cx, cy - 4, 20, { fill: '#d9a05b', stroke: '#8a5f2a', sw: 1.2 }),
+      circle(cx - 6, cy - 10, 6, { fill: 'rgba(255,255,255,0.35)', stroke: 'none' }),
+      bound(cx, cy - 2, 'c', { size: 8, fill: '#3a2a14', weight: 700 }, { suf: 'µF' }),
+    ].map((sh) => X(sh, kind(['Gốm']))),
+    // màng (hộp vàng)
+    ...[
+      rect(cx - 24, cy - 22, 48, 38, { r: 3, fill: '#e2b53a', stroke: '#8a6a12', sw: 1.2 }),
+      rect(cx - 24, cy - 22, 48, 8, { r: 3, fill: 'rgba(255,255,255,0.35)', stroke: 'none' }),
+      bound(cx, cy - 4, 'c', { size: 8, fill: DK, weight: 700 }, { suf: 'µF' }),
+      bound(cx, cy + 8, 'voltage', { size: 8, fill: DK }, { suf: 'V' }),
+    ].map((sh) => X(sh, kind(['Màng']))),
+    // tụ vận hành động cơ (lon nhôm tròn, 2 cọc dẹt)
+    ...[
+      rect(cx - 22, cy - 24, 44, 42, { r: 8, fill: '#b9c0ca', stroke: '#5a6472', sw: 1.2 }),
+      rect(cx - 22, cy - 24, 44, 9, { r: 6, fill: '#2b2f36', stroke: 'none' }),
+      bound(cx, cy - 2, 'c', { size: 8, fill: DK, weight: 700 }, { suf: 'µF' }),
+      bound(cx, cy + 10, 'voltage', { size: 8, fill: DK }, { suf: 'V~' }),
+    ].map((sh) => X(sh, kind(['Tụ vận hành']))),
   ];
 }
 
@@ -120,36 +152,49 @@ function diode(b: Box, zener = false): Shape[] {
     rect(cx - 24, cy - 11, 48, 22, { r: 4, fill: zener ? '#2b4b52' : G.black, stroke: '#0e1013', sw: 1.2 }),
     rect(cx + 12, cy - 11, 7, 22, { fill: '#d8dde4', stroke: 'none' }),
     rect(cx - 20, cy - 8, 28, 4, { r: 2, fill: 'rgba(255,255,255,0.25)', stroke: 'none' }),
-    text(cx - 6, cy + 4, zener ? 'Z5V1' : '1N4007', { size: 7, fill: '#cfd4db', weight: 600 }),
+    zener ? bound(cx - 6, cy + 4, 'vz', { size: 7, fill: '#cfd4db', weight: 600 }, { pre: 'Z', suf: 'V' }) : text(cx - 6, cy + 4, '1N4007', { size: 7, fill: '#cfd4db', weight: 600 }),
   ];
 }
 
+const LED_COL: Record<string, [string, string, string, string]> = {
+  'Đỏ': ['#9b2a24', '#6b1511', '#ff5b4f', 'rgba(255,60,50,0.35)'],
+  'Xanh lá': ['#1f7a3a', '#0f4d22', '#4ade80', 'rgba(60,220,110,0.35)'],
+  'Vàng': ['#b8901a', '#7a5d0a', '#ffd84a', 'rgba(255,210,60,0.38)'],
+  'Xanh dương': ['#2457b5', '#12306e', '#5aa0ff', 'rgba(80,150,255,0.38)'],
+  'Trắng': ['#c9ced6', '#8a909a', '#ffffff', 'rgba(255,255,255,0.45)'],
+};
 function led(b: Box): Shape[] {
   const { cx, cy } = b;
-  return [
+  const out: Shape[] = [
     line(cx - 7, cy + 8, cx - 7, b.y1, { stroke: '#aab2bd', sw: 2.5 }),
     line(cx + 7, cy + 8, cx + 7, b.y1 - 6, { stroke: '#aab2bd', sw: 2.5 }),
-    circle(cx, cy - 6, 30, { fill: 'rgba(255,60,50,0.35)', stroke: 'none', show: 'on' }),
-    path(`M${cx - 17} ${cy + 10} V${cy - 8} a17 17 0 0 1 34 0 V${cy + 10} Z`, { fill: '#9b2a24', stroke: '#6b1511', sw: 1.2, on: { fill: '#ff5b4f', stroke: '#ffb0a8' } }),
-    path(`M${cx - 10} ${cy - 10} q 3 -9 10 -10`, { stroke: 'rgba(255,255,255,0.7)', sw: 2, fill: 'none' }),
-    rect(cx - 19, cy + 10, 38, 4, { r: 1, fill: '#b9423b', stroke: 'none' }),
   ];
+  for (const [k, [dim, edge, lit, glow]] of Object.entries(LED_COL)) {
+    const w = { when: { key: 'color', is: [k] } };
+    out.push(
+      X(circle(cx, cy - 6, 30, { fill: glow, stroke: 'none', show: 'on' }), w),
+      X(path(`M${cx - 17} ${cy + 10} V${cy - 8} a17 17 0 0 1 34 0 V${cy + 10} Z`, { fill: dim, stroke: edge, sw: 1.2, on: { fill: lit, stroke: '#ffffffaa' } }), { ...w, fade: 220 }),
+      X(rect(cx - 19, cy + 10, 38, 4, { r: 1, fill: dim, stroke: 'none' }), w),
+    );
+  }
+  out.push(path(`M${cx - 10} ${cy - 10} q 3 -9 10 -10`, { stroke: 'rgba(255,255,255,0.7)', sw: 2, fill: 'none' }));
+  return out;
 }
 
 /** Linh kiện 3 chân dạng TO-220: thân đen, lưng kim loại có lỗ bắt vít. */
-function to220(b: Box, name: string): Shape[] {
+function to220(b: Box, name: string | Shape[]): Shape[] {
   const { cx, cy } = b;
   return [
     rect(cx - 22, cy - 28, 44, 20, { r: 3, fill: G.metal, stroke: '#6b7280', sw: 1.2 }),
     circle(cx, cy - 19, 4.5, { fill: '#e9ecf0', stroke: '#6b7280', sw: 1 }),
     rect(cx - 22, cy - 8, 44, 30, { r: 3, fill: G.black, stroke: '#0e1013', sw: 1.2 }),
-    text(cx, cy + 12, name, { size: 9, weight: 700, fill: '#d7dbe2' }),
+    ...(typeof name === 'string' ? [text(cx, cy + 12, name, { size: 9, weight: 700, fill: '#d7dbe2' })] : name),
     ...[-12, 0, 12].map((dx) => line(cx + dx, cy + 22, cx + dx, b.y1 + 4, { stroke: '#aab2bd', sw: 2.5 })),
   ];
 }
 
 /** Vi mạch DIP: thân đen, khuyết nửa tròn, chân hai bên. */
-function dip(b: Box, name: string, pinsPerSide = 4, extra: Shape[] = []): Shape[] {
+function dip(b: Box, name: string | Shape[], pinsPerSide = 4, extra: Shape[] = []): Shape[] {
   const { cx, cy } = b;
   const w = 66, h = 48;
   const pins: Shape[] = [];
@@ -162,7 +207,7 @@ function dip(b: Box, name: string, pinsPerSide = 4, extra: Shape[] = []): Shape[
     rect(cx - w / 2, cy - h / 2, w, h, { r: 4, fill: G.black, stroke: '#0e1013', sw: 1.2 }),
     path(`M${cx - 6} ${cy - h / 2} a6 6 0 0 0 12 0`, { fill: '#0b0d10', stroke: '#555a63', sw: 1 }),
     circle(cx - w / 2 + 8, cy - h / 2 + 10, 2.5, { fill: '#555a63', stroke: 'none' }),
-    text(cx, cy + 4, name, { size: 11, weight: 700, fill: '#d7dbe2' }),
+    ...(typeof name === 'string' ? [text(cx, cy + 4, name, { size: 11, weight: 700, fill: '#d7dbe2' })] : name),
     ...extra,
   ];
 }
@@ -780,9 +825,9 @@ export const ART: Record<string, ArtFn> = {
   dmm: (b) => digital(b, 'V·A·Ω'), kwh: (b) => digital(b, 'kWh'), freqmeter: (b) => digital(b, 'Hz'),
   scope, ct, pt,
   resistor, pot, capacitor, inductor, diode: (b) => diode(b), zener: (b) => diode(b, true), led,
-  igbt: (b) => to220(b, 'IGBT'), bjt: (b) => to220(b, '2N3055'), mosfet: (b) => to220(b, 'IRF540'), reg_ic: (b) => to220(b, '7805'),
-  opto: (b) => dip(b, 'PC817', 2), ic555: (b) => dip(b, 'NE555', 4), opamp: (b) => dip(b, 'LM358', 4, [tri(b.cx + 28, b.cy)]),
-  gate: (b) => dip(b, '74HC08', 5), flipflop: (b) => dip(b, '74HC74', 5),
+  igbt: (b) => to220(b, 'IGBT'), bjt: (b) => to220(b, byParam(b.cx, b.cy + 12, 'polarity', { NPN: '2N3055', PNP: 'MJ2955' }, { size: 9, weight: 700, fill: '#d7dbe2' })), mosfet: (b) => to220(b, byParam(b.cx, b.cy + 12, 'channel', { 'Kênh N': 'IRF540', 'Kênh P': 'IRF9540' }, { size: 9, weight: 700, fill: '#d7dbe2' })), reg_ic: (b) => to220(b, [bound(b.cx, b.cy + 12, 'model', { size: 9, weight: 700, fill: '#d7dbe2' })]),
+  opto: (b) => dip(b, 'PC817', 2), ic555: (b) => dip(b, 'NE555', 4, byParam(b.cx, b.cy + 17, 'mode', { Astable: 'astable', Monostable: 'monostable', Bistable: 'bistable' }, { size: 7, fill: '#9aa3ad' })), opamp: (b) => dip(b, [bound(b.cx - 4, b.cy + 4, 'model', { size: 11, weight: 700, fill: '#d7dbe2' })], 4, [tri(b.cx + 28, b.cy)]),
+  gate: (b) => dip(b, byParam(b.cx, b.cy + 4, 'gate', { AND: '74HC08', OR: '74HC32', NOT: '74HC04', NAND: '74HC00', NOR: '74HC02', XOR: '74HC86', XNOR: '74HC266' }, { size: 11, weight: 700, fill: '#d7dbe2' }), 5, byParam(b.cx, b.cy + 17, 'gate', { AND: 'AND', OR: 'OR', NOT: 'NOT', NAND: 'NAND', NOR: 'NOR', XOR: 'XOR', XNOR: 'XNOR' }, { size: 7, fill: '#9aa3ad' })), flipflop: (b) => dip(b, byParam(b.cx, b.cy + 4, 'kind', { D: '74HC74', JK: '74HC73', SR: '74HC279', T: '74HC74' }, { size: 11, weight: 700, fill: '#d7dbe2' }), 5, byParam(b.cx, b.cy + 17, 'kind', { D: 'D', JK: 'JK', SR: 'SR', T: 'T' }, { size: 7, fill: '#9aa3ad' })),
   compressor, airfilter: (b) => fru(b, 'filter'), regulator: (b) => fru(b, 'reg'), lubricator: (b) => fru(b, 'lub'),
   valve32: (b) => valve(b, '3/2'), valve52: (b) => valve(b, '5/2'), valve53: (b) => valve(b, '5/3'),
   throttle, checkvalve: checkv, quickexhaust: (b) => valve(b, 'QE'), silencer,

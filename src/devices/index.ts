@@ -10,13 +10,24 @@ import { operatorDevices } from './definitions/operator';
 import { REDRAW } from './protectArt';
 import { CONTROL_REDRAW } from './controlArt';
 import { ROTARY_REDRAW } from './rotaryArt';
+import { OPERATOR_REDRAW } from './operatorArt';
+import { LOAD_REDRAW } from './loadArt';
+import { SWITCH_REDRAW } from './switchArt';
+import { PLC_REDRAW } from './plcArt';
+import { RELAY_EXTRA_REDRAW } from './relayExtra';
+import { DRIVE_REDRAW } from './driveArt';
+import { SENSOR_REDRAW } from './sensorArt';
+import { POWER_REDRAW } from './powerArt';
+import { METER_REDRAW } from './meterArt';
+import { ELECTRONIC_REDRAW } from './electronicArt';
+import { CONNECT_REDRAW, applyHmiLayout } from './connectArt';
 import { BREAKER_REDRAW } from './breakerArt';
 import { applyContactorLayout } from './contactorLayout';
 import { applyRelayLayout } from './relayLayout';
 import { kindOf } from './variants';
 import { contactorSeriesOptions } from './contactorSeries';
 import type { ParamDef } from '../model/types';
-const ALL_REDRAW = { ...REDRAW, ...CONTROL_REDRAW, ...BREAKER_REDRAW, ...ROTARY_REDRAW };
+const ALL_REDRAW = { ...REDRAW, ...CONTROL_REDRAW, ...BREAKER_REDRAW, ...ROTARY_REDRAW, ...OPERATOR_REDRAW, ...LOAD_REDRAW, ...SWITCH_REDRAW, ...PLC_REDRAW, ...RELAY_EXTRA_REDRAW, ...DRIVE_REDRAW, ...SENSOR_REDRAW, ...POWER_REDRAW, ...METER_REDRAW, ...ELECTRONIC_REDRAW, ...CONNECT_REDRAW };
 import { protect2Devices } from './definitions/protect2';
 import { powerDevices } from './definitions/power';
 import { switchingDevices } from './definitions/switching';
@@ -95,7 +106,7 @@ function withRealism(d: DeviceDef): DeviceDef {
   return extra.length ? { ...d, params: [...d.params, ...extra] } : d;
 }
 
-export const DEVICES: DeviceDef[] = OVERLAID.map((d) => withRealism(applyRelayLayout(applyContactorLayout(ALL_REDRAW[d.type] ? { ...d, shapes2d: ALL_REDRAW[d.type](d) } : d))));
+export const DEVICES: DeviceDef[] = OVERLAID.map((d) => withRealism(applyRelayLayout(applyContactorLayout(applyHmiLayout(ALL_REDRAW[d.type] ? { ...d, shapes2d: ALL_REDRAW[d.type](d) } : d)))));
 
 export const CATEGORIES: CategoryDef[] = [
   { id: 'operator', name: 'Công tắc và nút nhấn' },
@@ -106,10 +117,8 @@ export const CATEGORIES: CategoryDef[] = [
   { id: 'power', name: 'Nguồn điện và biến đổi năng lượng' },
   { id: 'meter', name: 'Đo lường điện' },
   { id: 'electronic', name: 'Điện tử và bán dẫn' },
-  { id: 'pneumatic', name: 'Khí nén' },
   { id: 'wiring', name: 'Đấu nối và phân phối điện' },
   { id: 'automation', name: 'Tự động hóa và truyền thông' },
-  { id: 'hydraulic', name: 'Thủy lực' },
 ];
 
 const MAP: Record<string, DeviceDef> = Object.fromEntries(DEVICES.map((d) => [d.type, d]));

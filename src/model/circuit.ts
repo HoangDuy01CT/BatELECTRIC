@@ -316,6 +316,26 @@ export function addConnection(
   };
 }
 
+/** Chân mà một điểm rẽ nhánh trên dây `host` tại vị trí s nối tới về mặt điện (đầu gần hơn của dây). */
+export function tapHostPin(project: CircuitProject, tap: { wireId: string; s: number }): PinRef | null {
+  const h = project.connections.find((c) => c.id === tap.wireId);
+  return h ? (tap.s < 0.5 ? h.from : h.to) : null;
+}
+
+/** Nối chân `a` vào giữa một dây có sẵn (rẽ nhánh). Không kiểm tra trùng: nhiều nhánh có thể cùng một chỗ. */
+export function addTapConnection(
+  project: CircuitProject,
+  a: PinRef,
+  tap: { wireId: string; s: number },
+): { project: CircuitProject; result: ConnectResult; id?: string } {
+  const host = tapHostPin(project, tap);
+  if (!host || !pinExists(project, a)) return { project, result: 'missing' };
+  if (pinKey(a) === pinKey(host)) return { project, result: 'same-pin' };
+  const id = uid('wire');
+  const s = Math.min(1, Math.max(0, tap.s));
+  return { id, result: 'ok', project: { ...project, connections: [...project.connections, { id, from: a, to: host, tap: { wireId: tap.wireId, s } }] } };
+}
+
 export function removeConnection(project: CircuitProject, id: string): CircuitProject {
   if (!project.connections.some((c) => c.id === id)) return project;
   return { ...project, connections: project.connections.filter((c) => c.id !== id) };

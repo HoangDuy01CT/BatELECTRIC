@@ -4,8 +4,8 @@ import { DEVICES } from '../src/devices';
 const KM = DEVICES.filter((d) => d.type.startsWith('contactor'));
 
 describe('bố cục contactor thực tế (0.22.0)', () => {
-  it('có 10 loại contactor, mỗi chân nằm trong hộp và không hai chân trùng chỗ', () => {
-    expect(KM.length).toBe(10);
+  it('có 11 loại contactor, mỗi chân nằm trong hộp và không hai chân trùng chỗ', () => {
+    expect(KM.length).toBe(11);
     for (const d of KM) {
       const seen = new Set<string>();
       for (const p of d.pins) {

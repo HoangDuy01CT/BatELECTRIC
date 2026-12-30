@@ -2,6 +2,8 @@ import { create } from 'zustand';
 import { getDef } from '../devices';
 import {
   addConnection,
+  addTapConnection,
+  tapHostPin,
   addDevice as addDeviceToProject,
   changeDeviceType,
   type ConnectResult,
@@ -40,6 +42,10 @@ export interface WiringState {
   points: Point[];
   /** Trang đang đi dây (điểm gấp khúc chỉ lưu cho trang này). */
   view: ViewMode;
+  /** Rẽ nhánh bắt đầu từ giữa một dây: dây chủ, vị trí s và toạ độ điểm xuất phát. `from` khi đó là chân đầu của dây chủ. */
+  tapFrom?: { wireId: string; s: number; pt: Point };
+  /** Đang rê tới thân một dây khác: thả ở đây là rẽ nhánh vào dây đó. */
+  tapTo?: { wireId: string; s: number; pt: Point } | null;
 }
 
 const HISTORY_LIMIT = 100;
@@ -136,7 +142,13 @@ export interface AppState {
   select: (id: string | null) => void;
   selectWire: (id: string | null) => void;
   startWire: (from: PinRef, cursor: Point) => void;
-  moveWire: (cursor: Point, hover: PinRef | null) => void;
+  moveWire: (cursor: Point, hover: PinRef | null, tapTo?: { wireId: string; s: number; pt: Point } | null) => void;
+  /** Bắt đầu rẽ nhánh từ điểm (wireId, s) giữa một dây. */
+  startBranch: (wireId: string, s: number, pt: Point, cursor: Point) => void;
+  /** Đặt cả đường đi thủ công của một dây (trang hiện tại), không lưu mốc hoàn tác. */
+  setWireRoute: (id: string, pts: Point[]) => void;
+  /** Bỏ một điểm gấp khúc của đường đi thủ công. */
+  removeWaypoint: (id: string, index: number) => void;
   /** Kết thúc kéo dây: tạo kết nối nếu thả đúng chân hợp lệ. */
   finishWire: () => ConnectResult | 'cancelled';
   cancelWire: () => void;
@@ -472,23 +484,67 @@ export const useStore = create<AppState>()((set, get) => {
         }),
       });
     },
-    moveWire: (cursor, hover) =>
-      set((s) => (s.wiring ? { wiring: { ...s.wiring, cursor, hover } } : {})),
+    moveWire: (cursor, hover, tapTo = null) =>
+      set((s) => (s.wiring ? { wiring: { ...s.wiring, cursor, hover, tapTo: hover ? null : tapTo } } : {})),
+    startBranch: (wireId, s0, pt, cursor) => {
+      const { project, sim, view } = get();
+      const host = tapHostPin(project, { wireId, s: s0 });
+      if (sim || !host) return;
+      set({
+        wiring: { from: host, cursor, hover: null, manual: false, points: [], view, tapFrom: { wireId, s: s0, pt }, tapTo: null },
+        selectedId: null,
+        selectedWireId: null,
+        extraWires: [],
+      });
+    },
+    setWireRoute: (id, pts) => {
+      const { project, view } = get();
+      set({
+        project: {
+          ...project,
+          connections: project.connections.map((c) => (c.id === id ? { ...c, route: { ...c.route, [view]: pts } } : c)),
+        },
+      });
+    },
+    removeWaypoint: (id, index) => {
+      if (get().sim) return;
+      const { project, view } = get();
+      commit({
+        ...project,
+        connections: project.connections.map((c) => {
+          const via = c.route?.[view];
+          if (c.id !== id || !via) return c;
+          const next = via.filter((_, i) => i !== index);
+          const route = { ...c.route };
+          if (next.length) route[view] = next;
+          else delete route[view];
+          const { route: _r, ...rest } = c;
+          void _r;
+          return route.view2d || route.schematic ? { ...rest, route } : rest;
+        }),
+      });
+    },
     cancelWire: () => set({ wiring: null }),
     finishWire: () => {
       if (get().sim) return 'cancelled';
       const { wiring, project } = get();
       set({ wiring: null });
-      if (!wiring || !wiring.hover) return 'cancelled';
-      const res = addConnection(project, wiring.from, wiring.hover);
+      const tap = wiring?.tapFrom ?? wiring?.tapTo ?? null;
+      if (!wiring || (!wiring.hover && !(tap && !wiring.tapFrom))) return 'cancelled';
+      const a = wiring.tapFrom ? wiring.hover : wiring.from;
+      if (!a) return 'cancelled';
+      const res = tap && !(wiring.hover && !wiring.tapFrom)
+        ? addTapConnection(project, a, { wireId: tap.wireId, s: tap.s })
+        : addConnection(project, wiring.from, wiring.hover!);
       if (res.result === 'ok') {
-        const bad = shortIfJoined(project, wiring.from, wiring.hover);
+        const other = tap ? tapHostPin(project, { wireId: tap.wireId, s: tap.s }) : wiring.hover;
+        const bad = other ? shortIfJoined(project, a, other) : null;
         if (bad) get().notify(bad + ' Dây vẫn được nối; xoá dây nếu đấu nhầm.', 'error');
         if (get().chain) set({ chainFrom: wiring.from });
         const { wireColor } = get();
         const extra: { color?: string; route?: { view2d?: Point[]; schematic?: Point[] } } = {};
         if (wireColor) extra.color = wireColor;
-        if (wiring.points.length > 0) extra.route = { [wiring.view]: wiring.points };
+        if (wiring.points.length > 0 && !tap) extra.route = { [wiring.view]: wiring.points };
         commit(
           Object.keys(extra).length
             ? { ...res.project, connections: res.project.connections.map((c) => (c.id === res.id ? { ...c, ...extra } : c)) }

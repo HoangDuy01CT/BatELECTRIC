@@ -117,7 +117,7 @@ function ssr(d: DeviceDef): Shape[] {
     rect(0, h - 22, w, 22, { r: 6, fill: '#101114', stroke: 'none' }),
     rect(12, 28, w - 24, h - 56, { r: 4, fill: '#2a2d33', stroke: '#0b0c0e', sw: 1 }),
     tag(w / 2, 40, 'INPUT  4-32 V DC', '#d7dbe2', 5.5),
-    rect(w / 2 - 22, 48, 44, 18, { r: 5, fill: '#3a1210', stroke: '#000', sw: 1, on: { fill: '#ff3b30' } }),
+    { ...rect(w / 2 - 22, 48, 44, 18, { r: 5, fill: '#3a1210', stroke: '#000', sw: 1, on: { fill: '#ff3b30' } }), fade: 250 } as Shape,
     tag(w / 2, 59, 'LED', '#ffd2cf', 5.5),
     text(w / 2, 82, 'SSR 25 A', { size: 11, weight: 700, fill: '#f4f5f7' }),
     tag(w / 2, 96, 'LOAD  24-380 V AC', '#d7dbe2', 5.5),
@@ -153,8 +153,7 @@ function pulse(d: DeviceDef): Shape[] {
     text(w / 2, 41, 'IMPULSE RELAY', { size: 7.5, weight: 700, fill: '#fff' }),
     tag(w / 2, 52, 'Bistable  16 A', '#dbe6ff', 6),
     rect(w / 2 - 26, 66, 52, 22, { r: 4, fill: '#2b2f36', stroke: '#0e1013', sw: 1.2 }),
-    rect(w / 2 - 23, 69, 22, 16, { r: 3, fill: '#7d8591', stroke: '#2b2f36', sw: 1, show: 'off' }),
-    rect(w / 2 + 1, 69, 22, 16, { r: 3, fill: '#4ade80', stroke: '#14391f', sw: 1, show: 'on' }),
+    { ...rect(w / 2 - 23, 69, 22, 16, { r: 3, fill: '#7d8591', stroke: '#2b2f36', sw: 1, on: { fill: '#4ade80' } }), move: { off: {}, on: { dx: 24 }, cx: w / 2, cy: 77, ms: 140, ease: 'spring' }, fade: 200 } as Shape,
     tag(w / 2 - 12, 98, 'OFF', DK, 5.5), tag(w / 2 + 12, 98, 'ON', DK, 5.5),
     ...terms(d),
   ];

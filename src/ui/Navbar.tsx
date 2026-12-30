@@ -102,6 +102,15 @@ export function Navbar() {
             <>
               <div className="menu-backdrop" onClick={() => setMenu(false)} />
               <div className="menu" role="menu">
+                {pending && (
+                  <div className="menu-confirm" role="alert">
+                    <span>Thay dự án hiện tại bằng «{pending === 'blank' ? 'Dự án trống mới' : TEMPLATES.find((t) => t.id === pending)?.name}»? Thay đổi chưa lưu có thể bị mất.</span>
+                    <div>
+                      <button className="btn danger" onClick={() => apply(pending)}>Thay thế</button>
+                      <button className="btn" onClick={() => setPending(null)}>Huỷ</button>
+                    </div>
+                  </div>
+                )}
                 <button role="menuitem" className="menu-item" onClick={() => choose('blank')} aria-label="Dự án trống mới">
                   <b>Dự án trống mới</b>
                   <span>Bắt đầu một mạch mới từ đầu</span>
@@ -150,15 +159,6 @@ export function Navbar() {
                     <span>{t.summary}</span>
                   </button>
                 ))}
-                {pending && (
-                  <div className="menu-confirm" role="alert">
-                    <span>Dự án hiện tại sẽ bị thay thế (có thể mất thay đổi chưa lưu).</span>
-                    <div>
-                      <button className="btn danger" onClick={() => apply(pending)}>Thay thế</button>
-                      <button className="btn" onClick={() => setPending(null)}>Huỷ</button>
-                    </div>
-                  </div>
-                )}
               </div>
             </>
           )}

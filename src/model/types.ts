@@ -41,6 +41,31 @@ export interface TextBind {
   suf?: string;
   /** Số chữ số thập phân khi giá trị là số. */
   dec?: number;
+  /** 'ohm': tự đổi Ω → kΩ / MΩ theo giá trị (điện trở, biến trở). */
+  fmt?: 'ohm';
+}
+
+/** Phép biến đổi mượt cho chuyển động: dời (dx, dy), xoay (độ) và co giãn quanh tâm (cx, cy) của `move`. */
+export interface Tf {
+  dx?: number;
+  dy?: number;
+  rot?: number;
+  sx?: number;
+  sy?: number;
+}
+
+/**
+ * Chuyển động mượt của một hình theo trạng thái thiết bị: `off` khi nghỉ, `on` khi tác động,
+ * `flags` = tư thế riêng cho từng cờ trạng thái (vị trí công tắc xoay). `spring` nảy nhẹ khi tới nơi, `smooth` êm.
+ */
+export interface Move {
+  off?: Tf;
+  on?: Tf;
+  flags?: Record<string, Tf>;
+  cx?: number;
+  cy?: number;
+  ease?: 'spring' | 'smooth';
+  ms?: number;
 }
 
 export type Shape = (
@@ -72,6 +97,8 @@ export type Shape = (
     /** Xoay quanh (cx, cy) theo giá trị một thông số số: góc = a0 + (a1 - a0) × giá trị / max (núm xoay chỉ thời gian đặt). */
     rot?: { cx: number; cy: number; key: string; max: number; a0: number; a1: number };
     dash?: string;
+    /** Vòng màu điện trở (0-2: chữ số/bội số, 3: sai số) tính từ thông số r và tol. */
+    resBand?: 0 | 1 | 2 | 3;
     cls?: string;
     /** Số thứ tự nút (từ 1) trong thiết bị nhiều nút: vùng bấm riêng và trạng thái nhấn riêng. */
     btn?: number;
@@ -81,6 +108,14 @@ export type Shape = (
     shake?: number;
     /** Trượt qua lại dọc theo trục x (băng tải): dx = quãng đường (px), period = giây cho một lượt ở tốc độ định mức; chiều theo chiều quay. */
     slide?: { dx: number; period: number };
+    /** Chuyển động mượt giữa hai tư thế nghỉ / tác động (nhấn lún, gạt cần, xoay núm, đóng mở lưỡi tiếp điểm). */
+    move?: Move;
+    /** Sáng/tắt dần (ms): hình giữ nguyên trên màn hình và đổi độ mờ, màu mượt (bóng đèn nóng dần, nguội dần). */
+    fade?: number;
+    /** Chớp lúc khởi động (đèn huỳnh quang): chạy một lần mỗi khi hình xuất hiện. */
+    flicker?: boolean;
+    /** Vòng sóng lan ra (còi): bán kính nở `grow` lần, mờ dần, lặp mỗi `period` giây, trễ `delay` giây. */
+    ripple?: { period: number; delay?: number; grow?: number };
   };
 
 /* ------------------------------ Thiết bị ------------------------------ */
@@ -179,6 +214,11 @@ export interface Connection {
   /** Tiết diện ruột dẫn (mm²) và chiều dài dây (m): dùng tính sụt áp khi mô phỏng. Không có = bỏ qua sụt áp. */
   section?: number;
   length?: number;
+  /**
+   * Rẽ nhánh: đầu B (`to`) nằm giữa dây `wireId` tại vị trí s (0..1 theo chiều dài dây). Về điện đầu B vẫn là một
+   * chân (chân đầu gần nhất của dây đó), nên mô phỏng và kiểm tra không đổi; tap chỉ quyết định hình vẽ.
+   */
+  tap?: { wireId: string; s: number };
 }
 
 export interface Layouts {
