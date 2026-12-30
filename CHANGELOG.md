@@ -1,5 +1,10 @@
 # Nhật ký thay đổi
 
+## 0.52.34 — iPhone: ép khung đúng màn hình, chừa chỗ dưới Dynamic Island
+- Ảnh chụp lần 3 vẫn cho thấy trang chỉ bằng khoảng một nửa cỡ thật, thanh trên bị đè dưới thanh trạng thái, dưới đáy dư dải xám. Nay: nếu khung trang rộng hơn màn hình quá 15 % thì ép thẻ viewport `width` đúng bằng chiều rộng màn hình; nếu iOS không báo vùng an toàn phía trên (đo được 0) khi chạy toàn màn hình thì tự chừa 54 px (20 px cho iPhone cũ) để đẩy khung xuống dưới đảo động.
+- Chân thư viện có thêm dòng chẩn đoán nhỏ: kích thước màn hình, khung trang, tỉ lệ, mép trên (để biết iOS đang báo gì).
+- Giới hạn: không giả lập được lỗi thu nhỏ của iOS; chưa thử trên iPhone thật.
+
 ## 0.52.33 — iPhone: khoá thu/phóng cả trang
 - Ảnh chụp cho thấy cả trang bị thu nhỏ/phóng to so với màn hình iPhone (chạy từ biểu tượng ngoài màn hình chính): thanh trên lọt xuống dưới Dynamic Island nên bị làm mờ, đáy hở dải trống. iOS bỏ qua user-scalable=no.
 - Nay chặn cử chỉ thu/phóng cả trang (gesturestart/change/end, touch-action pan-x pan-y); sơ đồ vẫn thu/phóng được bằng hai ngón vì có vùng riêng. Nếu trang đã lỡ bị thu/phóng (scale khác 1) thì tự đặt lại thẻ viewport để về tỉ lệ 1.

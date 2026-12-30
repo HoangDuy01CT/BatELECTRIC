@@ -1,4 +1,5 @@
 import { APP_VERSION } from '../pwa';
+import { viewportInfo } from '../viewportGuard';
 import { useMemo, useRef, useState } from 'react';
 import { CATEGORIES, DEVICES } from '../devices';
 import type { DeviceDef } from '../model/types';
@@ -139,6 +140,7 @@ export function Library({ onAdded, onClose }: Props) {
       </div>
       <p className="lib-hint">
         <span className="app-version" style={{ display: 'block' }}>Phiên bản {APP_VERSION}</span>
+        <span className="app-version" style={{ display: 'block', fontSize: 10 }}>{viewportInfo()}</span>
       </p>
     </aside>
   );

@@ -22,6 +22,16 @@ export function keyboardInset(innerHeight: number, vvHeight: number, vvOffsetTop
 const isTextField = (el: Element | null): boolean =>
   !!el && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && !['checkbox', 'radio', 'range', 'button'].includes((el as HTMLInputElement).type)) || el.tagName === 'SELECT');
 
+/** Thông tin khung nhìn để chẩn đoán trên điện thoại: kích thước màn hình, khung trang, tỉ lệ thu/phóng, vùng an toàn trên. */
+export function viewportInfo(): string {
+  const vv = window.visualViewport;
+  const probe = document.getElementById('bx-sat-probe');
+  const sat = probe ? Math.round(parseFloat(getComputedStyle(probe).paddingTop) || 0) : 0;
+  return `màn hình ${screen.width}×${screen.height} · khung ${window.innerWidth}×${window.innerHeight} · tỉ lệ ${vv ? vv.scale.toFixed(2) : '1'} · mép trên ${sat}`;
+}
+
+const isIOS = (): boolean => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
 export function installViewportGuard(onBlockedBack?: () => void): () => void {
   const root = document.documentElement;
   const vv = window.visualViewport;
@@ -55,6 +65,39 @@ export function installViewportGuard(onBlockedBack?: () => void): () => void {
   window.addEventListener('orientationchange', pin);
   window.addEventListener('pageshow', pin);
   off.push(() => { window.removeEventListener('scroll', pin); window.removeEventListener('orientationchange', pin); window.removeEventListener('pageshow', pin); });
+  // Phần tử đo vùng an toàn phía trên (env(safe-area-inset-top)).
+  if (!document.getElementById('bx-sat-probe')) {
+    const pr = document.createElement('div');
+    pr.id = 'bx-sat-probe';
+    pr.style.cssText = 'position:fixed;top:0;left:0;width:0;height:0;visibility:hidden;pointer-events:none;padding-top:env(safe-area-inset-top,0px)';
+    document.body.appendChild(pr);
+  }
+  // Điện thoại iOS đôi khi dựng trang với khung rộng gấp đôi màn hình (trang bị thu nhỏ còn nửa): ép chiều rộng khung đúng bằng màn hình.
+  const META_FIX = (w: string) => `width=${w}, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover`;
+  const fitWidth = () => {
+    if (!isIOS() || screen.width > 700) return;
+    const meta = document.querySelector('meta[name="viewport"]');
+    if (!meta) return;
+    const want = window.innerWidth > screen.width * 1.15 ? String(screen.width) : 'device-width';
+    const cur = meta.getAttribute('content') ?? '';
+    if (!cur.startsWith(`width=${want},`)) meta.setAttribute('content', META_FIX(want));
+  };
+  // Nếu iOS không báo vùng an toàn phía trên (đo được 0) mà ứng dụng chạy toàn màn hình thì thanh trên bị đè dưới thanh trạng thái/đảo động:
+  // tự chừa chỗ (54 px cho iPhone có tai thỏ/đảo động, 20 px cho iPhone cũ).
+  const fixTop = () => {
+    const standaloneNow = window.matchMedia?.('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
+    const pr = document.getElementById('bx-sat-probe');
+    const real = pr ? parseFloat(getComputedStyle(pr).paddingTop) || 0 : 0;
+    if (isIOS() && standaloneNow && real < 10 && screen.width <= 700) root.style.setProperty('--sat', screen.height >= 780 ? '54px' : '20px');
+    else root.style.removeProperty('--sat');
+  };
+  fixTop();
+  window.addEventListener('resize', fixTop);
+  off.push(() => window.removeEventListener('resize', fixTop));
+  fitWidth();
+  window.addEventListener('resize', fitWidth);
+  window.addEventListener('pageshow', fitWidth);
+  off.push(() => { window.removeEventListener('resize', fitWidth); window.removeEventListener('pageshow', fitWidth); });
   // Khoá thu/phóng cả trang của iOS (nhúm hai ngón, chạm đúp): iOS bỏ qua user-scalable=no nên trang có thể bị thu nhỏ/phóng to
   // so với màn hình, đẩy thanh trên xuống dưới Dynamic Island và hở dải trống ở đáy. Thu/phóng sơ đồ vẫn dùng sự kiện con trỏ riêng.
   const noGesture = (e: Event) => e.preventDefault();
@@ -69,7 +112,7 @@ export function installViewportGuard(onBlockedBack?: () => void): () => void {
     fixing = true;
     const orig = meta.getAttribute('content') ?? '';
     meta.setAttribute('content', 'width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover');
-    window.setTimeout(() => { meta.setAttribute('content', orig); fixing = false; pin(); }, 250);
+    window.setTimeout(() => { meta.setAttribute('content', orig); fixing = false; fitWidth(); pin(); }, 250);
   };
   if (vv) { vv.addEventListener('resize', resetScale); off.push(() => vv.removeEventListener('resize', resetScale)); }
   window.addEventListener('pageshow', resetScale);

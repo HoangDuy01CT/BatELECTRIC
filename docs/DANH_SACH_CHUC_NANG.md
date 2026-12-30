@@ -447,3 +447,6 @@ Khung app fixed, khoá cuộn trang, dải tối phủ vùng an toàn phía trê
 
 ## 0.52.33 — Khoá thu/phóng trang trên iPhone
 Chặn nhúm hai ngón/chạm đúp thu phóng cả trang, tự đặt lại tỉ lệ 1.
+
+## 0.52.34 — Khung iPhone
+Ép viewport đúng màn hình, tự chừa vùng an toàn trên, dòng chẩn đoán kích thước ở chân thư viện.
