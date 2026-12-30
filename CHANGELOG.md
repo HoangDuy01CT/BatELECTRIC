@@ -1,5 +1,9 @@
 # Nhật ký thay đổi
 
+## 0.52.32 — iPhone: hết mờ vùng Dynamic Island
+- iOS có thể trượt cả trang lên khiến thanh trên lọt vào vùng Dynamic Island và bị làm mờ, đồng thời hở dải trống ở đáy. Nay khung ứng dụng cố định (fixed) kín màn hình, trang luôn bị kéo về vị trí gốc khi bị trượt, và có dải tối cố định phủ vùng thanh trạng thái.
+- Kiểm tra trên khung iPhone 13 giả lập: ép cuộn trang 80 px thì trang tự về 0, bố cục đủ chiều cao. Chưa thử trên iPhone thật.
+
 ## 0.52.31 — Chuyển mạch mẫu khi đang có dự án
 - Bấm một mạch mẫu khác lúc đang có dự án thì hộp xác nhận "Thay thế / Huỷ" nằm cuối menu, ngoài tầm nhìn nên trông như không chuyển được. Nay hộp xác nhận nằm ở đầu menu, dính trên cùng khi cuộn, nêu rõ tên mạch sẽ nạp.
 - Kiểm tra trên khung iPhone 13 khi đang chạy mô phỏng: chọn mạch khác, bấm Thay thế, mạch mới được nạp.

@@ -45,6 +45,16 @@ export function installViewportGuard(onBlockedBack?: () => void): () => void {
     });
     apply();
   }
+  // iOS có thể trượt cả trang lên (sau khi bàn phím/menu/phóng to) làm thanh trên lọt vào vùng Dynamic Island và bị làm mờ:
+  // luôn kéo trang về vị trí gốc, ứng dụng tự cuộn bên trong.
+  const pin = () => {
+    if (window.scrollX !== 0 || window.scrollY !== 0) window.scrollTo(0, 0);
+    if (document.scrollingElement && document.scrollingElement.scrollTop !== 0) document.scrollingElement.scrollTop = 0;
+  };
+  window.addEventListener('scroll', pin, { passive: true });
+  window.addEventListener('orientationchange', pin);
+  window.addEventListener('pageshow', pin);
+  off.push(() => { window.removeEventListener('scroll', pin); window.removeEventListener('orientationchange', pin); window.removeEventListener('pageshow', pin); });
   const onFocus = (e: FocusEvent) => {
     if (!isTextField(e.target as Element)) return;
     // Bàn phím hiện sau khi lấy tiêu điểm một chút: đợi rồi cuộn ô vào vùng nhìn thấy.

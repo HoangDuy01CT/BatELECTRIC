@@ -905,3 +905,7 @@ select.btn.small { padding-right: 6px; }
 
 /* 0.52.31 — hộp xác nhận thay dự án luôn nằm đầu menu, dính trên cùng khi cuộn */
 .menu .menu-confirm { position: sticky; top: 0; z-index: 2; margin: 0 0 6px; background: var(--bg2); box-shadow: 0 0 0 2px var(--danger), 0 6px 14px rgba(0,0,0,.25); }
+
+/* ===== 0.52.32 — iPhone: khoá trang tại chỗ, dải tối phủ vùng Dynamic Island/thanh trạng thái ===== */
+.app { position: fixed; inset: 0; height: auto; }
+body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: var(--sat, 0px); background: #0f1013; z-index: 300; pointer-events: none; }
